@@ -1,8 +1,10 @@
 data/
 /passifyd
+/passify-bridge
 *.exe
 web/node_modules/
 web/dist/
+web/dist-bridge/
 *.log
 dist/
 *~

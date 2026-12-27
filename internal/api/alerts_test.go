@@ -37,7 +37,7 @@ func TestNotificationsAPI(t *testing.T) {
 	sub, _ := json.Marshal(map[string]any{"endpoint": "https://push.example.com/abc", "expirationTime": nil, "keys": map[string]string{
 		"p256dh": base64.RawURLEncoding.EncodeToString(k.PublicKey().Bytes()), "auth": base64.RawURLEncoding.EncodeToString(make([]byte, 16))}})
 	rec := call("POST", "/api/v1/system/alerts/devices", string(sub), s.subscribePush, "")
-	var d deviceView
+	var d alert.DeviceView
 	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &d) != nil || d.Label != "Chrome on Android" {
 		t.Fatalf("subscribe: %d %s", rec.Code, rec.Body)
 	}

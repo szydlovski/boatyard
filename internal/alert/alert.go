@@ -65,6 +65,8 @@ type Alert struct {
 	Instance string `json:"instance,omitempty"`
 	// Own is about the relay itself: it never goes through it.
 	Own bool `json:"-"`
+	// Ref is the sender's own note on what it is about, for OnSent.
+	Ref string `json:"-"`
 }
 
 // Result is how one destination took an alert.
@@ -93,11 +95,12 @@ type Notifier struct {
 	Relay func(context.Context, Sent) (Result, bool)
 	// OnSent hears of every alert this Notifier delivered itself.
 	OnSent func(Sent)
+	// Now is the clock, for how long problems last.
+	Now func() time.Time
 	// resendURL is Resend's API, swapped in tests.
 	resendURL string
 	// telegramURL is Telegram's bot API, and now the clock, for tests.
 	telegramURL string
-	now         func() time.Time
 
 	mu   sync.Mutex
 	last map[string]time.Time // dedup key → last sent
@@ -122,7 +125,7 @@ type Sent struct {
 func New(st settings.Store, log *slog.Logger) *Notifier {
 	return &Notifier{st: st, log: log, http: &http.Client{Timeout: 20 * time.Second}, last: map[string]time.Time{},
 		PanelURL: func() string { return "" }, Instance: func() string { return "Passify" }, resendURL: "https://api.resend.com/emails",
-		telegramURL: "https://api.telegram.org", now: time.Now}
+		telegramURL: "https://api.telegram.org", Now: time.Now}
 }
 
 func (n *Notifier) Config(ctx context.Context) (Config, error) {
@@ -216,9 +219,8 @@ func (n *Notifier) deliver(ctx context.Context, a Alert, only Only) ([]Result, e
 }
 
 // DeliverOwn sends an alert that a relay took but couldn't pass on.
-func (n *Notifier) DeliverOwn(ctx context.Context, s Sent) error {
-	_, err := n.deliverOwn(ctx, s, Only{})
-	return err
+func (n *Notifier) DeliverOwn(ctx context.Context, s Sent) ([]Result, error) {
+	return n.deliverOwn(ctx, s, Only{})
 }
 
 // Record puts an alert among the recent ones, or changes the one there.

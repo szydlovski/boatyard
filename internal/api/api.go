@@ -197,7 +197,7 @@ func (s *Server) Handler() http.Handler {
 	m.Handle("GET /brand/{file}", s.wrap(s.brandIcon))
 	if s.panel != nil {
 		m.Handle("GET /manifest.json", s.wrap(s.manifest))
-		m.Handle("/", httpx.SPA(s.panel, s.index))
+		m.Handle("/", httpx.SPA(s.panel, s.look().Index))
 	}
 
 	m.Handle("PUT /api/v1/uploads/{token}", s.wrap(s.receiveUpload))  // the single-use token is the permission

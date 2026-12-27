@@ -69,7 +69,7 @@ func (n *Notifier) OpenKeys(ctx context.Context, prefix string) []string {
 func (n *Notifier) Raise(ctx context.Context, key string, since time.Time, a Alert) {
 	n.probMu.Lock()
 	p, open := n.loadProblems(ctx)[key]
-	now := n.now()
+	now := n.Now()
 	if open && now.Sub(p.Sent) < repeatEvery {
 		n.probMu.Unlock()
 		return

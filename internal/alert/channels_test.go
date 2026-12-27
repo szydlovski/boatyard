@@ -110,7 +110,7 @@ func TestProblems(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
-	n.now = func() time.Time { return clock }
+	n.Now = func() time.Time { return clock }
 	start := clock
 	raise := func() { n.Raise(ctx, "server:a", start, Alert{Title: "offline"}) }
 	// Once, then once a day.
@@ -123,7 +123,7 @@ func TestProblems(t *testing.T) {
 	}
 	// A restart of Passify remembers it: no repeat, and it can end.
 	again := New(n.st, n.log)
-	again.now = n.now
+	again.Now = n.Now
 	again.Raise(ctx, "server:a", clock, Alert{Title: "offline"})
 	if len(hook.body) != 3 {
 		t.Fatal("repeated after a restart")
@@ -165,7 +165,7 @@ func TestUndeliveredProblems(t *testing.T) {
 	n := notifier(t)
 	ctx := context.Background()
 	now := time.Now()
-	n.now = func() time.Time { return now }
+	n.Now = func() time.Time { return now }
 	n.Raise(ctx, "site:a", now, Alert{Kind: "site_down", Title: "a is down"}) // nowhere to send it yet
 	var c captured
 	up := make(chan struct{}, 1)

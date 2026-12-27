@@ -18,7 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"passify/internal/store"
+	"passify/internal/settings"
 )
 
 const (
@@ -110,10 +110,10 @@ func (a Appearance) Normalize() (Appearance, error) {
 }
 
 // Load reads the instance's appearance; never fails on a missing setting.
-func Load(ctx context.Context, st *store.Store) (Appearance, error) {
+func Load(ctx context.Context, st settings.Store) (Appearance, error) {
 	a := Default()
 	b, err := st.Setting(ctx, keyAppearance)
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, settings.ErrNotFound) {
 		return a, nil
 	}
 	if err != nil {
@@ -130,7 +130,7 @@ func Load(ctx context.Context, st *store.Store) (Appearance, error) {
 
 // Save stores a (except the icon, which SetIcon and ClearIcon own) and
 // returns what was stored.
-func Save(ctx context.Context, st *store.Store, a Appearance) (Appearance, error) {
+func Save(ctx context.Context, st settings.Store, a Appearance) (Appearance, error) {
 	a, err := a.Normalize()
 	if err != nil {
 		return a, err
@@ -143,13 +143,13 @@ func Save(ctx context.Context, st *store.Store, a Appearance) (Appearance, error
 	return a, put(ctx, st, a)
 }
 
-func put(ctx context.Context, st *store.Store, a Appearance) error {
+func put(ctx context.Context, st settings.Store, a Appearance) error {
 	b, _ := json.Marshal(a)
 	return st.SetSetting(ctx, keyAppearance, b)
 }
 
 // SetIcon stores a square PNG (at least 192 px) as the instance icon.
-func SetIcon(ctx context.Context, st *store.Store, pngBytes []byte, meta Icon) (Appearance, error) {
+func SetIcon(ctx context.Context, st settings.Store, pngBytes []byte, meta Icon) (Appearance, error) {
 	if len(pngBytes) > MaxIconBytes {
 		return Appearance{}, errors.New("icon: at most 1 MB")
 	}
@@ -187,7 +187,7 @@ func SetIcon(ctx context.Context, st *store.Store, pngBytes []byte, meta Icon) (
 }
 
 // ClearIcon goes back to the Passify icon.
-func ClearIcon(ctx context.Context, st *store.Store) (Appearance, error) {
+func ClearIcon(ctx context.Context, st settings.Store) (Appearance, error) {
 	a, err := Load(ctx, st)
 	if err != nil {
 		return a, err
@@ -200,7 +200,7 @@ func ClearIcon(ctx context.Context, st *store.Store) (Appearance, error) {
 }
 
 // IconPNG returns the custom icon scaled to size×size, or ErrNotFound.
-func IconPNG(ctx context.Context, st *store.Store, size int) ([]byte, error) {
+func IconPNG(ctx context.Context, st settings.Store, size int) ([]byte, error) {
 	b, err := st.Setting(ctx, keyIcon)
 	if err != nil {
 		return nil, err

@@ -1,61 +1,11 @@
 package api
 
 import (
-	"bytes"
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
-	"strings"
-	"time"
 
 	"passify/internal/alert"
 )
-
-type smtpView struct {
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
-	Username    string `json:"username"`
-	Security    string `json:"security"`
-	HasPassword bool   `json:"hasPassword"`
-}
-
-type emailView struct {
-	Provider        string    `json:"provider"`
-	From            string    `json:"from"`
-	To              []string  `json:"to"`
-	SMTP            *smtpView `json:"smtp,omitempty"`
-	HasResendAPIKey bool      `json:"hasResendApiKey"`
-}
-
-type deviceView struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Service string `json:"service"` // the push service's host
-	// EndpointHash lets a browser find itself in the list without the
-	// endpoint being shown: hex SHA-256 of the endpoint, first 16 chars.
-	EndpointHash string    `json:"endpointHash"`
-	CreatedAt    time.Time `json:"createdAt"`
-	LastSentAt   time.Time `json:"lastSentAt,omitzero"`
-	LastError    string    `json:"lastError,omitempty"`
-}
-
-type alertsView struct {
-	PushPublicKey    string       `json:"pushPublicKey"`
-	Devices          []deviceView `json:"devices"`
-	Email            *emailView   `json:"email,omitempty"`
-	WebhookURL       string       `json:"webhookUrl"`
-	FailedOperations bool         `json:"failedOperations"`
-	DiskFreePercent  int          `json:"diskFreePercent"`
-	CPUPercent       int          `json:"cpuPercent"`
-	MemoryPercent    int          `json:"memoryPercent"`
-	Restarts         bool         `json:"restarts"`
-	channelsView
-	Recent []alert.Sent `json:"recent"`
-}
 
 func (s *Server) alertsOff() error {
 	if s.alerts == nil {
@@ -64,41 +14,8 @@ func (s *Server) alertsOff() error {
 	return nil
 }
 
-func (s *Server) alertsView(ctx context.Context, c alert.Config) (alertsView, error) {
-	recent := s.alerts.Recent()
-	if recent == nil {
-		recent = []alert.Sent{}
-	}
-	key, err := s.alerts.PublicKey(ctx)
-	if err != nil {
-		return alertsView{}, err
-	}
-	ds, err := s.alerts.Devices(ctx)
-	if err != nil {
-		return alertsView{}, err
-	}
-	v := alertsView{PushPublicKey: key, Devices: []deviceView{}, WebhookURL: c.WebhookURL,
-		FailedOperations: c.FailedOperations, DiskFreePercent: c.DiskFreePercent, CPUPercent: c.CPUPercent,
-		MemoryPercent: c.MemoryPercent, Restarts: c.Restarts, channelsView: viewChannels(c.Channels), Recent: recent}
-	for _, d := range ds {
-		host := d.Endpoint
-		if u, err := url.Parse(d.Endpoint); err == nil {
-			host = u.Host
-		}
-		sum := sha256.Sum256([]byte(d.Endpoint))
-		v.Devices = append(v.Devices, deviceView{ID: d.ID, Label: d.Label, Service: host, EndpointHash: hex.EncodeToString(sum[:])[:16], CreatedAt: d.CreatedAt, LastSentAt: d.LastSentAt, LastError: d.LastError})
-	}
-	if e := c.Email; e != nil {
-		v.Email = &emailView{Provider: e.Provider, From: e.From, To: e.To, HasResendAPIKey: e.ResendAPIKey != ""}
-		if e.SMTP != nil {
-			v.Email.SMTP = &smtpView{Host: e.SMTP.Host, Port: e.SMTP.Port, Username: e.SMTP.Username, Security: e.SMTP.Security, HasPassword: e.SMTP.Password != ""}
-		}
-	}
-	return v, nil
-}
-
 func (s *Server) writeAlerts(w http.ResponseWriter, r *http.Request, c alert.Config) error {
-	v, err := s.alertsView(r.Context(), c)
+	v, err := s.alerts.View(r.Context(), c)
 	if err != nil {
 		return err
 	}
@@ -131,22 +48,11 @@ func (s *Server) putAlerts(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var req alert.Config
-	if err := readJSON(&http.Request{Body: io.NopCloser(bytes.NewReader(body))}, &req); err != nil {
-		return err
-	}
-	cur, err := s.alerts.Config(r.Context())
-	if err != nil {
-		return err // saving now could wipe what can't be read
-	}
-	var sent map[string]json.RawMessage
-	if err := json.Unmarshal(body, &sent); err != nil {
-		return errf(400, "bad_request", "", "invalid JSON: %s", err)
-	}
-	keepAlerts(sent, cur, &req)
-	c, err := s.alerts.SetConfig(r.Context(), req)
-	if err != nil {
+	c, bad, err := s.alerts.Update(r.Context(), body)
+	if err != nil && bad {
 		return errf(400, "invalid", "", "%s", err)
+	} else if err != nil {
+		return err
 	}
 	s.log.Info("notification settings saved", "by", actor(r), "email", c.Email != nil, "webhook", c.WebhookURL != "")
 	return s.writeAlerts(w, r, c)
@@ -189,29 +95,16 @@ func (s *Server) subscribePush(w http.ResponseWriter, r *http.Request) error {
 	if err := s.alertsOff(); err != nil {
 		return err
 	}
-	var req struct {
-		Endpoint string `json:"endpoint"`
-		Keys     struct {
-			P256dh string `json:"p256dh"`
-			Auth   string `json:"auth"`
-		} `json:"keys"`
-		// Browsers send their PushSubscription as is; it may expire.
-		ExpirationTime *float64 `json:"expirationTime"`
-		Label          string   `json:"label"`
-	}
+	var req alert.Subscription
 	if err := readJSON(r, &req); err != nil {
 		return err
 	}
-	label := req.Label
-	if label == "" {
-		label = deviceLabel(r.UserAgent())
-	}
-	d, err := s.alerts.Subscribe(r.Context(), alert.Device{Endpoint: req.Endpoint, P256dh: req.Keys.P256dh, Auth: req.Keys.Auth, Label: label})
+	d, err := s.alerts.Subscribe(r.Context(), req.Device(r.UserAgent()))
 	if err != nil {
 		return errf(400, "invalid", "", "%s", err)
 	}
 	s.log.Info("device subscribed to notifications", "device", d.Label, "by", actor(r))
-	writeJSON(w, 201, deviceView{ID: d.ID, Label: d.Label, CreatedAt: d.CreatedAt})
+	writeJSON(w, 201, alert.DeviceView{ID: d.ID, Label: d.Label, CreatedAt: d.CreatedAt})
 	return nil
 }
 
@@ -225,29 +118,6 @@ func (s *Server) unsubscribePush(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.WriteHeader(204)
 	return nil
-}
-
-// deviceLabel names a browser from its user agent: "Chrome on Android".
-func deviceLabel(ua string) string {
-	osName := "a computer"
-	for _, o := range [][2]string{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"Windows", "Windows"}, {"Mac OS X", "Mac"}, {"Macintosh", "Mac"}, {"CrOS", "ChromeOS"}, {"Linux", "Linux"}} {
-		if strings.Contains(ua, o[0]) {
-			osName = o[1]
-			break
-		}
-	}
-	b := "Browser"
-	switch {
-	case strings.Contains(ua, "Edg/"):
-		b = "Edge"
-	case strings.Contains(ua, "Firefox/"), strings.Contains(ua, "FxiOS/"):
-		b = "Firefox"
-	case strings.Contains(ua, "Chrome/"), strings.Contains(ua, "CriOS/"):
-		b = "Chrome"
-	case strings.Contains(ua, "Safari/"):
-		b = "Safari"
-	}
-	return b + " on " + osName
 }
 
 // pruneImages removes old built images and stale build cache:

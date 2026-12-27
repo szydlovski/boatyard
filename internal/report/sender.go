@@ -354,7 +354,7 @@ func (s *Sender) own(ctx context.Context, a alert.Sent) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	a.Results = nil
-	_ = s.Alerts.DeliverOwn(ctx, a)
+	_, _ = s.Alerts.DeliverOwn(ctx, a)
 }
 
 // ---- the loop ----
