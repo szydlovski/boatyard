@@ -90,10 +90,10 @@ func (s Web) Manifest(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	m["name"], m["short_name"] = a.Name, a.Name
-	if a.Name != DefaultName {
+	if a.Name != m["name"] {
 		m["description"] = a.Name + s.About
 	}
+	m["name"], m["short_name"] = a.Name, a.Name
 	m["theme_color"], m["background_color"] = Background[a.Theme], Background[a.Theme]
 	if a.Icon != nil {
 		v := "?v=" + strconv.FormatInt(a.Icon.Updated.Unix(), 10)
