@@ -4,6 +4,25 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.1.0 (2026-12-27)
+
+Alerts now cover every server, not only the main one. Settings and history stay as they are. Your other servers update by themselves within a few minutes, and their alerts start then.
+
+### New
+
+- **Alerts for every server.** A full disk, high CPU or memory and containers that keep restarting are reported on all your servers. The alert names the server and links to its page.
+- **History for services on other servers.** Their CPU and memory show on the service's **Observe** tab and on the server's page. Both stayed empty before.
+
+### Better
+
+- A server that was cut off sends the figures of the last hour once it is back, so the charts have no gap. Late figures raise no alerts.
+- Two folders on the same disk raise one alert, not two.
+- The overview and agents over MCP now show the same list of what needs attention.
+
+### Works differently
+
+- **The alert for a server that goes offline is on by default.** If you saved your alert settings in 2.0, they stay as you saved them. To get this alert, check that **Servers that go offline** is ticked under Settings → Alerts.
+
 ## 2.0.0 (2026-12-23)
 
 Settings, services and history are taken over. There is nothing to do, unless a compose stack uses a GPU, mounts `./` or needs a rare option (see Works differently). The next deploy of an app without a Dockerfile builds everything again.
