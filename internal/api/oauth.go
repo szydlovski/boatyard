@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"passify/internal/httpx"
 	"passify/internal/store"
 )
 
@@ -91,7 +92,7 @@ func (s *Server) identify(r *http.Request, allowApp bool) (identity, bool) {
 		return identity{}, false
 	}
 	se, ok := s.current(r)
-	if !ok || !sameOrigin(r) {
+	if !ok || !httpx.SameOrigin(r) {
 		return identity{}, false
 	}
 	a := "you"

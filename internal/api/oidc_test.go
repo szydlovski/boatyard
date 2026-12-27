@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"passify/internal/oidc"
 	"passify/internal/store"
 )
 
@@ -39,7 +40,7 @@ func TestOIDCFlow(t *testing.T) {
 	issuer = idp.URL
 
 	s := testServer(t)
-	cfg := &oidcSettings{Name: "Pipeville ID", Issuer: issuer, ClientID: "passify", ClientSecret: "shh", Groups: []string{"admin"}}
+	cfg := &oidc.Settings{Name: "Pipeville ID", Issuer: issuer, ClientID: "passify", ClientSecret: "shh", Groups: []string{"admin"}}
 
 	// start
 	rec := httptest.NewRecorder()
@@ -76,7 +77,7 @@ func TestOIDCFlow(t *testing.T) {
 	// is refused too: only cookies Passify signed start a session.
 	v64, sig, _ := strings.Cut(flow.Value, ".")
 	rawFlow, _ := base64.RawURLEncoding.DecodeString(v64)
-	var fl oidcFlow
+	var fl oidc.Flow
 	if err := json.Unmarshal(rawFlow, &fl); err != nil || fl.State != q.Get("state") {
 		t.Fatalf("flow cookie %s: %v", rawFlow, err)
 	}
@@ -95,7 +96,7 @@ func TestOIDCFlow(t *testing.T) {
 	if rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		t.Fatalf("callback: %d %v", rec.Code, rec.Header())
 	}
-	if gotVerifier == "" || pkceChallenge(gotVerifier) != q.Get("code_challenge") {
+	if gotVerifier == "" || oidc.Challenge(gotVerifier) != q.Get("code_challenge") {
 		t.Fatal("PKCE verifier does not match the challenge")
 	}
 	if !strings.HasPrefix(gotAuth, "Basic ") {

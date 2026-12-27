@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"passify/internal/httpx"
+	"passify/internal/oidc"
 	"passify/internal/proxy"
 	"passify/internal/spec"
 	"passify/internal/store"
@@ -177,7 +179,7 @@ func (s *Server) gateCheck(w http.ResponseWriter, r *http.Request, g gate, host 
 		http.Error(w, "This "+g.what+" is only open to certain addresses, and yours isn't one of them.", http.StatusForbidden)
 		return
 	}
-	if !localPath(uri) {
+	if !oidc.LocalPath(uri) {
 		uri = "/"
 	}
 	if m := r.Header.Get("X-Forwarded-Method"); m != "" && m != http.MethodGet && m != http.MethodHead {
@@ -210,7 +212,7 @@ func (s *Server) gateAuth(w http.ResponseWriter, r *http.Request, g gate, host s
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		ret = r.PostFormValue("return")
 	}
-	if !localPath(ret) {
+	if !oidc.LocalPath(ret) {
 		ret = "/"
 	}
 	if code := r.URL.Query().Get("code"); code != "" {
@@ -241,13 +243,13 @@ func (s *Server) gateAuth(w http.ResponseWriter, r *http.Request, g gate, host s
 	}
 	msg := ""
 	if r.Method == http.MethodPost {
-		key := g.what + ":" + g.service + ":" + guessKey(s.clientIP(r))
-		if wait := s.limit.take(key); wait > 0 {
+		key := g.what + ":" + g.service + ":" + httpx.GuessKey(s.clientIP(r))
+		if wait := s.limit.Take(key); wait > 0 {
 			http.Error(w, "Too many wrong passwords. Try again in a minute.", http.StatusTooManyRequests)
 			return
 		}
 		if g.password(r.Context(), r.PostFormValue("password")) {
-			s.limit.record(key, true)
+			s.limit.Record(key, true)
 			s.setGateCookie(w, g)
 			http.Redirect(w, r, ret, http.StatusSeeOther)
 			return
@@ -267,7 +269,7 @@ func (s *Server) gateAuth(w http.ResponseWriter, r *http.Request, g gate, host s
 func (s *Server) previewSignin(w http.ResponseWriter, r *http.Request) error {
 	host := hostOnly(r.URL.Query().Get("host"))
 	ret := r.URL.Query().Get("return")
-	if !localPath(ret) {
+	if !oidc.LocalPath(ret) {
 		ret = "/"
 	}
 	var g gate

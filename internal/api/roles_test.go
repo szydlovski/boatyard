@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"passify/internal/oidc"
 	"passify/internal/routetest"
 	"passify/internal/store"
 )
@@ -130,7 +131,7 @@ func TestReadOnlyAnswersHideSecrets(t *testing.T) {
 }
 
 func TestProviderRoles(t *testing.T) {
-	c := &oidcSettings{Name: "ID", Groups: []string{"admin"}, ReadOnlyGroups: []string{"staff"}}
+	c := &oidc.Settings{Name: "ID", Groups: []string{"admin"}, ReadOnlyGroups: []string{"staff"}}
 	for _, tc := range []struct {
 		groups []string
 		role   string
@@ -141,15 +142,15 @@ func TestProviderRoles(t *testing.T) {
 		{[]string{"other"}, ""},
 		{nil, ""},
 	} {
-		role, err := c.roleFor(idClaims{Sub: "x", Groups: tc.groups})
+		role, err := c.RoleFor(oidc.Claims{Sub: "x", Groups: tc.groups})
 		if role != tc.role || (tc.role == "") != (err != nil) {
 			t.Errorf("groups %v: role %q err %v, want %q", tc.groups, role, err, tc.role)
 		}
 	}
-	if role, _ := (&oidcSettings{AllowAnyone: true}).roleFor(idClaims{Sub: "x"}); role != store.RoleAdmin {
+	if role, _ := (&oidc.Settings{AllowAnyone: true}).RoleFor(oidc.Claims{Sub: "x"}); role != store.RoleAdmin {
 		t.Errorf("allowAnyone: %q", role)
 	}
-	if _, err := (&oidcSettings{ReadOnlyGroups: []string{"staff"}}).roleFor(idClaims{Sub: "x", Groups: []string{"staff"}}); err != nil {
+	if _, err := (&oidc.Settings{ReadOnlyGroups: []string{"staff"}}).RoleFor(oidc.Claims{Sub: "x", Groups: []string{"staff"}}); err != nil {
 		t.Errorf("read-only groups alone: %v", err)
 	}
 }

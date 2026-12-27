@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"passify/internal/oidc"
 	"sync"
 	"testing"
 )
@@ -71,7 +72,7 @@ func TestAllowOnTheGeneratedAddressKeepsThePassword(t *testing.T) {
 func TestLocalPathTricks(t *testing.T) {
 	for p, want := range map[string]bool{"/": true, "/a?b=c#d": true, "//evil.example": false, "/\\evil.example": false,
 		"/\t/evil.example": false, "/\n/evil.example": false, "/\x7f": false, "https://evil.example": false, "": false} {
-		if localPath(p) != want {
+		if oidc.LocalPath(p) != want {
 			t.Errorf("%q: %v", p, !want)
 		}
 	}

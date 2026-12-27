@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"passify/internal/engine"
+	"passify/internal/httpx"
 	"passify/internal/spec"
 	"passify/internal/store"
 )
@@ -192,7 +193,7 @@ func (s *Server) publicBase(r *http.Request) string {
 		return ""
 	}
 	scheme := "http"
-	if ip, _ := peerAddr(r); r.TLS != nil || (s.trusted(ip) && r.Header.Get("X-Forwarded-Proto") == "https") {
+	if ip, _ := httpx.PeerAddr(r); r.TLS != nil || (s.trusted(ip) && r.Header.Get("X-Forwarded-Proto") == "https") {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host

@@ -15,6 +15,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"passify/internal/mcp"
+	"passify/internal/oidc"
 )
 
 type bearerRT struct{ token string }
@@ -242,8 +243,8 @@ func TestOAuthRejectsBadPKCEAndBearerApproval(t *testing.T) {
 func TestLocalPath(t *testing.T) {
 	for p, ok := range map[string]bool{"/oauth/authorize?client_id=x": true, "/": true, "//evil.dev": false,
 		"https://evil.dev": false, "/\\evil.dev": false, "": false} {
-		if localPath(p) != ok {
-			t.Errorf("localPath(%q) = %v", p, !ok)
+		if oidc.LocalPath(p) != ok {
+			t.Errorf("oidc.LocalPath(%q) = %v", p, !ok)
 		}
 	}
 }

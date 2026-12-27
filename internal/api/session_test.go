@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"passify/internal/httpx"
+	"passify/internal/oidc"
 	"passify/internal/secret"
 	"passify/internal/store"
 )
@@ -34,7 +36,7 @@ func testStore(t *testing.T) *store.Store {
 
 func testServer(t *testing.T) *Server {
 	st := testStore(t)
-	s := &Server{st: st, sessions: st, token: "tok_123", log: slog.New(slog.NewTextHandler(io.Discard, nil)), limit: &limiter{fails: map[string]*failState{}}}
+	s := &Server{st: st, sessions: st, token: "tok_123", log: slog.New(slog.NewTextHandler(io.Discard, nil)), limit: httpx.NewLimiter()}
 	return s.With(Options{})
 }
 
@@ -85,7 +87,7 @@ func TestSignInWithToken(t *testing.T) {
 	if rec := login(s, "open sesame"); rec.Code != 401 {
 		t.Fatalf("non-token secret: %d", rec.Code)
 	}
-	s.limit = &limiter{fails: map[string]*failState{}}
+	s.limit = httpx.NewLimiter()
 	for _, secret := range []string{"tok_123"} {
 		rec := login(s, secret)
 		if rec.Code != 200 {
@@ -303,10 +305,10 @@ func idToken(claims string) string {
 }
 
 func TestCheckIDToken(t *testing.T) {
-	c := &oidcSettings{Name: "Pipeville ID", Issuer: "https://id.example", ClientID: "passify", AllowAnyone: true}
+	c := &oidc.Settings{Name: "Pipeville ID", Issuer: "https://id.example", ClientID: "passify", AllowAnyone: true}
 	now := time.Unix(1000, 0)
 	good := `{"iss":"https://id.example","sub":"u1","aud":"passify","exp":2000,"nonce":"n1","email":"a@b.c","groups":["admin"]}`
-	if cl, _, err := checkIDToken(idToken(good), c, "n1", now); err != nil || cl.Email != "a@b.c" {
+	if cl, _, err := oidc.CheckIDToken(idToken(good), c, "n1", now); err != nil || cl.Email != "a@b.c" {
 		t.Fatalf("good token refused: %v", err)
 	}
 	bad := map[string]string{
@@ -317,17 +319,17 @@ func TestCheckIDToken(t *testing.T) {
 		"nonce":    `{"iss":"https://id.example","sub":"u1","aud":"passify","exp":2000,"nonce":"n2"}`,
 	}
 	for name, claims := range bad {
-		if _, _, err := checkIDToken(idToken(claims), c, "n1", now); err == nil {
+		if _, _, err := oidc.CheckIDToken(idToken(claims), c, "n1", now); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	c.Groups = []string{"ops"}
-	if _, _, err := checkIDToken(idToken(good), c, "n1", now); err == nil {
+	if _, _, err := oidc.CheckIDToken(idToken(good), c, "n1", now); err == nil {
 		t.Error("user outside the allowed groups accepted")
 	}
 	// Neither groups nor an explicit "anyone": nobody gets in.
 	c.Groups, c.AllowAnyone = nil, false
-	if _, _, err := checkIDToken(idToken(good), c, "n1", now); err == nil || !strings.Contains(err.Error(), "no groups") {
+	if _, _, err := oidc.CheckIDToken(idToken(good), c, "n1", now); err == nil || !strings.Contains(err.Error(), "no groups") {
 		t.Errorf("provider without groups let someone in: %v", err)
 	}
 }
@@ -341,7 +343,7 @@ func TestSavingProviderNeedsGroups(t *testing.T) {
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "groups_required") {
 		t.Fatalf("saved without groups: %d %s", rec.Code, rec.Body)
 	}
-	v := s.oidcView(httptest.NewRequest("GET", "/", nil), &oidcSettings{Name: "Pipeville ID"})
+	v := s.oidcView(httptest.NewRequest("GET", "/", nil), &oidc.Settings{Name: "Pipeville ID"})
 	if v.Warning == "" {
 		t.Fatal("no warning for a stored provider without groups")
 	}
@@ -362,15 +364,15 @@ func TestSessionCarriesWho(t *testing.T) {
 
 func TestFlowCookieTamper(t *testing.T) {
 	s := testServer(t)
-	v := s.sealFlow(oidcFlow{State: "s", Exp: timeAhead().Unix()})
+	v := s.oidc.Seal(oidc.Flow{State: "s", Exp: timeAhead().Unix()})
 	req := httptest.NewRequest("GET", "/x", nil)
-	req.AddCookie(&http.Cookie{Name: oidcCookie, Value: v})
-	if f, err := s.openFlow(req); err != nil || f.State != "s" {
+	req.AddCookie(&http.Cookie{Name: "passify_oidc", Value: v})
+	if f, err := s.oidc.Open(req); err != nil || f.State != "s" {
 		t.Fatalf("flow refused: %v", err)
 	}
 	req = httptest.NewRequest("GET", "/x", nil)
-	req.AddCookie(&http.Cookie{Name: oidcCookie, Value: "e30." + strings.Split(v, ".")[1]})
-	if _, err := s.openFlow(req); err == nil {
+	req.AddCookie(&http.Cookie{Name: "passify_oidc", Value: "e30." + strings.Split(v, ".")[1]})
+	if _, err := s.oidc.Open(req); err == nil {
 		t.Fatal("tampered flow accepted")
 	}
 }

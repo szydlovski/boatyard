@@ -28,8 +28,10 @@ import (
 	"passify/internal/engine"
 	"passify/internal/fleet"
 	"passify/internal/github"
+	"passify/internal/httpx"
 	"passify/internal/mcp"
 	"passify/internal/metrics"
+	"passify/internal/oidc"
 	"passify/internal/ops"
 	"passify/internal/proxy"
 	"passify/internal/report"
@@ -65,9 +67,9 @@ type Server struct {
 	panel    fs.FS // built panel to serve, if any
 	version  string
 	started  time.Time
-	limit    *limiter
-	oidc     oidcCache
-	withOIDC *oidcSettings // tests: provider settings without a store
+	limit    *httpx.Limiter
+	oidc     *oidc.Client
+	withOIDC *oidc.Settings // tests: provider settings without a store
 
 	sessions      sessionStore
 	trustProxy    func(netip.Addr) bool
@@ -118,7 +120,7 @@ type Options struct {
 
 func New(st *store.Store, eng *engine.Engine, runner *ops.Runner, hub *ops.Hub, gh *github.Client, log *slog.Logger, token, hookKey string) *Server {
 	s := &Server{st: st, eng: eng, runner: runner, hub: hub, gh: gh, log: log, token: token, hookKey: hookKey,
-		limit: &limiter{fails: map[string]*failState{}}, previews: newPreviewState(), redeployTurn: map[string]int{}}
+		limit: httpx.NewLimiter(), previews: newPreviewState(), redeployTurn: map[string]int{}}
 	if st != nil {
 		s.sessions = st
 		s.intake = s.newIntake()
@@ -135,6 +137,9 @@ func New(st *store.Store, eng *engine.Engine, runner *ops.Runner, hub *ops.Hub, 
 
 // With applies panel options.
 func (s *Server) With(o Options) *Server {
+	if s.oidc == nil {
+		s.oidc = s.newOIDC()
+	}
 	s.panel, s.dns, s.version, s.started = o.Panel, o.DNS, o.Version, time.Now().UTC()
 	s.trustProxy = o.TrustedProxy
 	s.backups, s.alerts = o.Backups, o.Alerts
@@ -192,7 +197,7 @@ func (s *Server) Handler() http.Handler {
 	m.Handle("GET /brand/{file}", s.wrap(s.brandIcon))
 	if s.panel != nil {
 		m.Handle("GET /manifest.json", s.wrap(s.manifest))
-		m.Handle("/", spa(s.panel, s.index))
+		m.Handle("/", httpx.SPA(s.panel, s.index))
 	}
 
 	m.Handle("PUT /api/v1/uploads/{token}", s.wrap(s.receiveUpload))  // the single-use token is the permission
