@@ -70,13 +70,14 @@ jobs:
           done
           for f in dist/*; do (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256"); done
           test "$(./dist/passify-bridge-linux-amd64 version)" = "$VERSION"
+          CGO_ENABLED=0 go build -tags embedbridge -ldflags "-X main.version=99.0.0" -o build/passify-bridge-later ./cmd/passify-bridge
           CGO_ENABLED=0 go build -tags embedpanel -o build/passifyd ./cmd/passifyd
           CGO_ENABLED=0 go build -o build/passify ./cmd/passify
 
       # Release gates: it installs and upgrades on clean systems, and two real
       # Passify servers join it, report, go quiet and send through it.
       - name: Install on Alpine and Ubuntu
-        run: scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64
+        run: scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64 build/passify-bridge-later
 
       - name: With two Passify servers
         run: scripts/e2e-bridge/run.sh build/passifyd build/passify dist/passify-bridge-linux-amd64

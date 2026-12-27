@@ -1,3 +1,4 @@
+import { inBridge } from "./app";
 import { createContext, memo, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -52,7 +53,8 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths | string; s
 
 // ---------- brand ----------
 // Two halves of a rounded square with a diagonal gap between them: the
-// passage traffic goes through.
+// passage traffic goes through. Passify Bridge's is the same square as a
+// bridge over an arch (public-bridge has it as files).
 export function BrandMark({ size = 28 }: { size?: number }) {
   // Each copy needs its own gradient id: a hidden copy's gradient would
   // leave the others unpainted.
@@ -66,8 +68,8 @@ export function BrandMark({ size = 28 }: { size?: number }) {
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="15" fill="#16181f" />
-      <path d="M24 12h22L12 46V24a12 12 0 0 1 12-12z" fill={`url(#${g})`} />
-      <path d="M40 52H18l34-34v22a12 12 0 0 1-12 12z" fill="#e6e7ea" />
+      <path d={inBridge ? "M24 12h16a12 12 0 0 1 12 12H12a12 12 0 0 1 12-12z" : "M24 12h22L12 46V24a12 12 0 0 1 12-12z"} fill={`url(#${g})`} />
+      <path d={inBridge ? "M12 32h40v20h-8a12 12 0 0 0-24 0h-8z" : "M40 52H18l34-34v22a12 12 0 0 1-12 12z"} fill="#e6e7ea" />
     </svg>
   );
 }

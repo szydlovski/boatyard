@@ -90,5 +90,5 @@ export function Shell() {
 }
 
 function Link({ to }: { to: string }) {
-  return <NavLink to="/settings/instances" style={{ color: "var(--ok)" }}> · {to} is out</NavLink>;
+  return <NavLink to="/settings/update" style={{ color: "var(--ok)" }}> · {to} is out</NavLink>;
 }

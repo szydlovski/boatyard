@@ -15,7 +15,8 @@
 # What it sets up:
 #   /usr/local/bin/passify-bridge   the app, one file; .prev is the last one
 #   /etc/passify-bridge.env         settings
-#   /var/lib/passify-bridge/        its data
+#   /var/lib/passify-bridge/        its data, and in update/ the version it
+#                                   updated itself to, which runs instead
 #   the service passify-bridge      run by a user of the same name
 set -eu
 
@@ -100,6 +101,9 @@ if [ ! -f "$CONF" ]; then
     echo
     echo "# Proxies whose word on a visitor's address counts, with commas."
     setting BRIDGE_TRUSTED_PROXIES "${BRIDGE_TRUSTED_PROXIES:-}" 127.0.0.1
+    echo
+    echo "# Where updates come from, if not from szydlovski/passify."
+    setting BRIDGE_REPO "${BRIDGE_REPO:-}" owner/name
   } > "$TMP/conf"
   install -m 0644 "$TMP/conf" "$CONF"
 fi
@@ -111,6 +115,7 @@ if [ "$INIT" = systemd ]; then
 Description=Passify Bridge
 Wants=network-online.target
 After=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=$NAME
@@ -176,8 +181,19 @@ answers() { # within 15 seconds
 # put FILE: the binary is replaced in one step, never written over.
 put() { install -m 0755 "$1" "$BIN.new" && mv -f "$BIN.new" "$BIN"; }
 
+# What Bridge updated itself to runs instead of $BIN, so it steps aside.
+MOVED=""
 OLD=""
-if [ -x "$BIN" ]; then OLD="$("$BIN" version || echo unknown)"; cp -p "$BIN" "$BIN.prev"; fi
+if [ -x "$BIN" ]; then
+  OLD="$(sed -n 's/.*"current": *"\([^"]*\)".*/\1/p' "$DATA/update/state.json" 2>/dev/null || true)"
+  [ -n "$OLD" ] || OLD="$("$BIN" version || echo unknown)"
+  cp -p "$BIN" "$BIN.prev"
+fi
+if [ -d "$DATA/update" ]; then
+  rm -rf "$DATA/update.old"
+  mv "$DATA/update" "$DATA/update.old"
+  MOVED=1
+fi
 echo "▸ Starting Passify Bridge $NEW"
 mkdir -p "$(dirname "$BIN")"
 put "$TMP/bin"
@@ -188,12 +204,14 @@ if ! answers; then
   else tail -n 10 /var/log/$NAME.log >&2 || true; fi
   if [ -n "$OLD" ]; then
     put "$BIN.prev"
+    if [ -n "$MOVED" ]; then rm -rf "$DATA/update"; mv "$DATA/update.old" "$DATA/update"; fi
     restart || true
     if answers; then die "Put $OLD back, which runs."; fi
     die "Put $OLD back, but it doesn't answer either. See $CONF and: $LOGS"
   fi
   die "Correct $CONF and run this again."
 fi
+rm -rf "$DATA/update.old"
 
 echo
 if [ -n "$OLD" ]; then

@@ -52,6 +52,7 @@ They are in `/etc/passify-bridge.env`. Restart the service after a change (`syst
 | `BRIDGE_LISTEN` | `127.0.0.1:7272` | Address and port |
 | `BRIDGE_TLS_CERT`, `BRIDGE_TLS_KEY` | | Certificate and key files, to serve HTTPS itself |
 | `BRIDGE_TRUSTED_PROXIES` | | Addresses of proxies in front of it, with commas |
+| `BRIDGE_REPO` | `szydlovski/passify` | GitHub repository that updates come from |
 | `BRIDGE_DATA` | `/var/lib/passify-bridge` | Where everything is kept |
 
 ## Add an instance
@@ -85,9 +86,13 @@ The token always works. Print it on the server with `sudo cat /var/lib/passify-b
 
 Under **Settings → Sign-in** you can add your own provider (OpenID Connect), with groups that may only look. Its redirect address is `https://bridge.example.com/api/v1/auth/oidc/callback`.
 
-## Upgrade
+## Update
 
-Bridge says when a new version is out. Run the install command again: it checks the download, keeps your settings and data, and puts the old version back if the new one doesn't start. `BRIDGE_VERSION=0.1.0` picks a version.
+Bridge looks for a new version once a day. **Settings → Update** shows what changed and has a button to install it. That takes a few seconds and works from a phone. If the new version doesn't start, the one before it comes back with its data, and the page says why.
+
+The button doesn't need root: the new version goes to `/var/lib/passify-bridge/update`, and the installed `/usr/local/bin/passify-bridge` starts it from there. So `passify-bridge version` in a terminal still names the installed one.
+
+You can also run the install command again. It checks the download, keeps your settings and data, and puts the old version back if the new one doesn't start. `BRIDGE_VERSION=0.1.0` picks a version. Do this when the release notes ask for it, since the button doesn't change the service itself.
 
 ## Back up
 

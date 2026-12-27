@@ -35,7 +35,8 @@ bridge:
 e2e-bridge: bridge panel
 	CGO_ENABLED=0 $(GO) build -tags embedpanel -o dist/passifyd-fleet ./cmd/passifyd
 	CGO_ENABLED=0 $(GO) build -o dist/passify-fleet ./cmd/passify
-	scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64
+	for v in 0.0.1 99.0.0; do CGO_ENABLED=0 $(GO) build -trimpath -tags embedbridge -ldflags "-s -w -X main.version=$$v" -o dist/passify-bridge-$$v ./cmd/passify-bridge || exit 1; done
+	scripts/e2e-bridge/install.sh dist/passify-bridge-0.0.1 dist/passify-bridge-99.0.0
 	scripts/e2e-bridge/run.sh dist/passifyd-fleet dist/passify-fleet dist/passify-bridge-linux-amd64
 
 test:

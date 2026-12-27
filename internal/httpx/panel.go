@@ -3,6 +3,7 @@ package httpx
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
@@ -94,4 +95,23 @@ func takesGzip(r *http.Request) bool {
 		}
 	}
 	return false
+}
+
+// JSON writes v, gzipped when it is worth it and the caller takes it.
+func JSON(w http.ResponseWriter, r *http.Request, status int, v any) {
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Vary", "Accept-Encoding")
+	b, _ := json.Marshal(v)
+	if len(b) >= 2048 && takesGzip(r) {
+		var small bytes.Buffer
+		z, _ := gzip.NewWriterLevel(&small, gzip.BestSpeed)
+		_, _ = z.Write(b)
+		_ = z.Close()
+		h.Set("Content-Encoding", "gzip")
+		b = small.Bytes()
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(b)
 }

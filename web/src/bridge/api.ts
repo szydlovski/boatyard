@@ -1,6 +1,7 @@
 // What Bridge itself answers. Sign-in, notifications and the look have the
 // same paths and shapes as in Passify, so those come from ../api.
 import { call } from "../api/client";
+import type { VersionNote } from "../api";
 
 export interface Item { kind: string; level: "bad" | "warn" | "hint"; what?: string; message: string; service?: string; server?: string }
 export interface Instance {
@@ -29,6 +30,11 @@ export interface Alert {
 }
 export interface InstancePage extends Instance { servers: Server[]; services: Service[]; backups: Backups; sites: Site[]; alerts: Alert[] }
 
+export interface UpdateInfo {
+  current: string; latest?: string; url?: string; publishedAt?: string; versions?: VersionNote[]; devBuild?: boolean; checkedAt?: string; error?: string;
+  cannot?: string; installing?: string; failed?: { version: string; at: string; error: string };
+}
+
 const q = (o: Record<string, string | number | undefined>) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "") p.set(k, String(v));
@@ -42,5 +48,9 @@ export const bridge = {
   stats: (id: string, server: string, hours: number) => call<{ step: number; points: Stat[] }>("GET", `/instances/${encodeURIComponent(id)}/stats${q({ server, hours })}`),
   remove: (id: string) => call<void>("DELETE", `/instances/${encodeURIComponent(id)}`),
   joinCode: () => call<{ code: string; expires: string }>("POST", "/join-codes", { url: window.location.origin }),
+  system: () => call<{ version: string; startedAt: string }>("GET", "/system"),
+  // check: "now" asks GitHub again, "no" doesn't ask at all.
+  update: (check?: "now" | "no") => call<UpdateInfo>("GET", "/system/update" + q({ check }), undefined, false, 45_000),
+  install: (version: string) => call<UpdateInfo>("POST", "/system/update", { version }),
   alerts: (o: { instance?: string; before?: number }) => call<{ alerts: Alert[]; more: boolean }>("GET", `/alerts${q(o)}`),
 };

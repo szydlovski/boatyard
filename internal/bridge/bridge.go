@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -51,7 +52,6 @@ type Bridge struct {
 	instances map[string]*instance
 	byToken   map[string]*instance // by the token's hash
 	grace     time.Time            // silence counts from here at the earliest
-	newer     string               // a newer Bridge that is out
 }
 
 type instance struct {
@@ -61,6 +61,7 @@ type instance struct {
 	twice  time.Time  // when two machines were last seen to report as this one
 	tokens float64    // reports it may still send
 	filled time.Time
+	stored time.Time // when its report was last written to the database
 }
 
 // New loads what st knows. url is Bridge's own address, "" to learn it from
@@ -196,7 +197,12 @@ func (b *Bridge) allowed(in *instance) bool {
 	return true
 }
 
-// Accept takes a report: once it returns, all of it is stored.
+// storeEvery is how often an instance's state goes to the database. The next
+// report replaces it, so in between it is enough to know it.
+const storeEvery = 5 * time.Minute
+
+// Accept takes a report: once it returns, its alerts and history are stored,
+// since the instance forgets them then.
 func (b *Bridge) Accept(ctx context.Context, in *instance, r report.Report) (report.Reply, error) {
 	in.saving.Lock()
 	defer in.saving.Unlock()
@@ -223,11 +229,22 @@ func (b *Bridge) Accept(ctx context.Context, in *instance, r report.Report) (rep
 	}
 	stats := r.Stats
 	r.Alerts, r.Stats = nil, nil
-	if err := b.st.saveReport(ctx, in.ID, now, &r, alerts, stats); err != nil {
-		return report.Reply{}, err
+	b.mu.Lock()
+	known, store := b.instances[in.ID] == in, len(alerts)+len(stats) > 0 || now.Sub(in.stored) >= storeEvery
+	b.mu.Unlock()
+	if !known { // removed meanwhile
+		return report.Reply{}, settings.ErrNotFound
+	}
+	if store {
+		if err := b.st.saveReport(ctx, in.ID, now, &r, alerts, stats); err != nil {
+			return report.Reply{}, err
+		}
 	}
 
 	b.mu.Lock()
+	if store {
+		in.stored = now
+	}
 	in.Name, in.LastSeen, in.Report = r.Instance.Name, now, &r
 	if k := len(in.boots); r.Boot != "" && (k == 0 || in.boots[k-1] != r.Boot) {
 		// A start that was over is back: another machine, such as a
@@ -289,6 +306,28 @@ func (b *Bridge) Run(ctx context.Context) {
 		})
 	}
 	wg.Wait()
+	b.store()
+}
+
+// store writes what is only known in memory, before Bridge stops.
+func (b *Bridge) store() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	b.mu.Lock()
+	all := slices.Collect(maps.Values(b.instances))
+	b.mu.Unlock()
+	for _, in := range all {
+		in.saving.Lock()
+		b.mu.Lock()
+		rep, seen, stored := in.Report, in.LastSeen, in.stored
+		b.mu.Unlock()
+		if rep != nil && seen.After(stored) && !stored.IsZero() {
+			if err := b.st.saveReport(ctx, in.ID, seen, rep, nil, nil); err != nil && !errors.Is(err, settings.ErrNotFound) {
+				b.log.Warn("store the last report", "instance", in.ID, "err", err)
+			}
+		}
+		in.saving.Unlock()
+	}
 }
 
 type silence struct {

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { cpSync } from "node:fs";
 
 // A stylesheet in the head holds back everything, so on a slow connection the
 // page stays blank until it is there. At the end of the body it only holds
@@ -18,10 +19,12 @@ const stylesLast: Plugin = {
   },
 };
 
-// Passify Bridge's panel (--mode bridge) is the same page with another script.
+// Passify Bridge's panel (--mode bridge) is the same page with another script
+// and, from public-bridge, another icon.
 const bridgePage: Plugin = {
   name: "bridge-page",
-  transformIndexHtml: { order: "pre", handler: (html) => html.replace("/src/main.tsx", "/src/bridge/main.tsx") },
+  transformIndexHtml: { order: "pre", handler: (html) => html.replace("/src/main.tsx", "/src/bridge/main.tsx").replace("/favicon.svg?v=131", "/favicon.svg?v=b1") },
+  writeBundle: () => cpSync("public-bridge", "dist-bridge", { recursive: true }),
 };
 
 // In development the panel talks to a local passifyd and signs in like it

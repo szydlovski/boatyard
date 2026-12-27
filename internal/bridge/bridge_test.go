@@ -457,3 +457,43 @@ func TestPrune(t *testing.T) {
 		}
 	}
 }
+
+// Reports aren't all written to the disk, but nothing may get lost by that.
+func TestWhatIsStored(t *testing.T) {
+	x := newBench(t)
+	x.listen()
+	a := x.join("Alpha")
+	stored := func() (name string, seen time.Time) {
+		t.Helper()
+		rows, err := x.st.instances(context.Background())
+		if err != nil || len(rows) != 1 {
+			t.Fatal(rows, err)
+		}
+		return rows[0].Name, rows[0].LastSeen
+	}
+	named := func(n string) func(*report.Report) { return func(r *report.Report) { r.Instance.Name = n } }
+	x.report(a, named("one"))
+	x.clock = x.clock.Add(30 * time.Second)
+	x.report(a, named("two"))
+	if n, _ := stored(); n != "one" {
+		t.Errorf("stored %q right away", n)
+	}
+	x.clock = x.clock.Add(30 * time.Second)
+	x.report(a, named("three"), func(r *report.Report) {
+		r.Alerts = []report.Alert{{ID: "alr_1", At: x.clock, Title: "Deploy failed", Send: true}}
+	})
+	if n, _ := stored(); n != "three" {
+		t.Errorf("an alert came, but %q is stored", n)
+	}
+	x.clock = x.clock.Add(30 * time.Second)
+	x.report(a, named("four"))
+	x.b.store() // Bridge stops
+	if n, seen := stored(); n != "four" || !seen.Equal(x.clock) {
+		t.Errorf("after stopping, %q of %s is stored", n, seen)
+	}
+	x.clock = x.clock.Add(storeEvery)
+	x.report(a, named("five"))
+	if n, _ := stored(); n != "five" {
+		t.Errorf("after %s, %q is stored", storeEvery, n)
+	}
+}

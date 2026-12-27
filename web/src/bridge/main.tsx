@@ -1,6 +1,7 @@
 import { createBrowserRouter, Link, RouterProvider } from "react-router";
 import { start } from "../start";
 import "./bridge.css";
+import { UpdatingScreen } from "../updating";
 import { Crash } from "../crash";
 import { Crumbs, Empty } from "../ui";
 import { Shell } from "./shell";
@@ -23,4 +24,4 @@ start(<RouterProvider router={createBrowserRouter([{
     { path: "/settings/:section", element: <SettingsPage /> },
     { path: "*", element: nothing },
   ] }],
-}])} />);
+}])} />, <UpdatingScreen />);

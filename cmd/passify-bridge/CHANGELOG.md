@@ -13,6 +13,7 @@ The first version. Passify Bridge shows several Passify instances in one place a
 - **Silence is noticed.** An alert when an instance hasn't reported for two minutes, and one when it is back. If all go quiet at once, you get a single alert.
 - **Notifications through Bridge**, if you turn that on in an instance. If Bridge doesn't take an alert within two minutes, the instance sends it itself.
 - **It only looks.** Instances report to Bridge, and it can't change anything in them. It never gets variables, logs or passwords.
+- **Updates with a button.** Bridge says when a new version is out and what changed, and installs it. If it doesn't start, the previous one comes back with its data.
 - Sign in with a token or your own sign-in provider, with a read-only role. Works on a phone, with push notifications.
 
 Install it with `scripts/install-bridge.sh` on any small Linux server, outside the ones it watches. The guide is in the documentation under Passify Bridge.

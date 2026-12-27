@@ -32,6 +32,8 @@ type Server struct {
 	log     *slog.Logger
 	token   string // the access token
 	version string
+	started time.Time
+	updates *Updates // nil in tests that don't need them
 	panel   fs.FS
 	proxies httpx.Proxies
 	limit   *httpx.Limiter // wrong tokens
@@ -43,13 +45,14 @@ type Server struct {
 type Options struct {
 	Token   string // what one signs in with
 	Version string
+	Updates *Updates
 	Panel   fs.FS // the built panel, or nil
 	Proxies httpx.Proxies
 }
 
 // NewServer serves b.
 func NewServer(b *Bridge, o Options) *Server {
-	s := &Server{b: b, log: b.log, token: o.Token, version: o.Version, panel: o.Panel, proxies: o.Proxies, limit: httpx.NewLimiter(), joins: httpx.NewLimiter()}
+	s := &Server{b: b, log: b.log, token: o.Token, version: o.Version, started: time.Now().UTC(), updates: o.Updates, panel: o.Panel, proxies: o.Proxies, limit: httpx.NewLimiter(), joins: httpx.NewLimiter()}
 	s.oidc = s.newOIDC()
 	return s
 }
@@ -132,6 +135,9 @@ func (s *Server) Handler() http.Handler {
 
 	// Signed in; whoever may only read gets the GETs alone.
 	h := func(p string, fn handler) { m.Handle(p, s.auth(s.wrap(fn))) }
+	h("GET /api/v1/system", s.system)
+	h("GET /api/v1/system/update", s.getUpdate)
+	h("POST /api/v1/system/update", s.postUpdate)
 	h("GET /api/v1/overview", s.overview)
 	h("GET /api/v1/services", s.services)
 	h("GET /api/v1/instances/{id}", s.instance)
@@ -363,14 +369,16 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) error {
 		Destinations int `json:"destinations"`
 	}{Version: s.version, Instances: []instanceView{}, AllQuiet: all, Destinations: n}
 	now := s.b.now()
+	if s.updates != nil {
+		out.Newer = s.updates.Info().Latest
+	}
 	s.b.mu.Lock()
-	out.Newer = s.b.newer
 	for _, in := range s.b.instances {
 		out.Instances = append(out.Instances, s.b.view(in, now))
 	}
 	s.b.mu.Unlock()
 	sortBy(out.Instances, func(v instanceView) string { return strings.ToLower(v.Name) + v.ID })
-	writeJSON(w, 200, out)
+	httpx.JSON(w, r, 200, out)
 	return nil
 }
 
@@ -405,7 +413,7 @@ func (s *Server) instance(w http.ResponseWriter, r *http.Request) error {
 	if rep != nil {
 		out.Servers, out.Services, out.Backups, out.Sites = rep.Servers, rep.Services, rep.Backups, rep.Sites
 	}
-	writeJSON(w, 200, out)
+	httpx.JSON(w, r, 200, out)
 	return nil
 }
 
@@ -424,7 +432,7 @@ func (s *Server) instanceStats(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, 200, map[string]any{"step": step, "points": st})
+	httpx.JSON(w, r, 200, map[string]any{"step": step, "points": st})
 	return nil
 }
 
@@ -460,7 +468,7 @@ func (s *Server) services(w http.ResponseWriter, r *http.Request) error {
 	sortBy(out, func(v serviceView) string {
 		return strings.ToLower(strings.Join([]string{v.InstanceName, v.Instance, v.Project, v.Environment, v.Name}, "\x00"))
 	})
-	writeJSON(w, 200, out)
+	httpx.JSON(w, r, 200, out)
 	return nil
 }
 
@@ -483,7 +491,7 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	more := len(list) > page
-	writeJSON(w, 200, map[string]any{"alerts": list[:min(page, len(list))], "more": more})
+	httpx.JSON(w, r, 200, map[string]any{"alerts": list[:min(page, len(list))], "more": more})
 	return nil
 }
 

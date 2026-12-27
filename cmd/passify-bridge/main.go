@@ -18,10 +18,12 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"passify/internal/bridge"
+	"passify/internal/bridge/self"
 	"passify/internal/secret"
 	"passify/web"
 )
@@ -47,6 +49,8 @@ Settings are environment variables:
   BRIDGE_TLS_CERT          certificate and key files, to serve https itself;
   BRIDGE_TLS_KEY           read again when they change
   BRIDGE_TRUSTED_PROXIES   addresses of proxies in front of it, with commas
+  BRIDGE_REPO              GitHub repository to update from, owner/name
+                           (default: szydlovski/passify)
 `
 
 func main() {
@@ -54,7 +58,7 @@ func main() {
 	switch arg := strings.Join(os.Args[1:], " "); arg {
 	case "":
 		log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-		if err := run(log); err != nil {
+		if err := start(log); err != nil {
 			log.Error("Passify Bridge stopped", "err", err)
 			os.Exit(1)
 		}
@@ -113,13 +117,36 @@ func panel() fs.FS {
 	return web.BridgePanel()
 }
 
-func run(log *slog.Logger) error {
-	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(64 << 20) // it is meant for small servers
-	}
+// errAgain ends run for the version that was just installed.
+var errAgain = errors.New("start again")
+
+// start runs the version that Bridge last updated itself to, or this one.
+func start(log *slog.Logger) error {
 	dir, err := filepath.Abs(dataDir())
 	if err != nil {
 		return err
+	}
+	me, err := self.Start(dir, version, log)
+	if err != nil {
+		return err
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go me.Prove(ctx, health)
+	err = run(log, dir, me)
+	stop()
+	switch {
+	case errors.Is(err, errAgain):
+		return me.Again()
+	case err != nil && me.Trial():
+		me.Fail(err)
+	}
+	return err
+}
+
+func run(log *slog.Logger, dir string, me *self.Self) error {
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(64 << 20) // it is meant for small servers
 	}
 	token, err := accessToken(dir)
 	if err != nil {
@@ -148,8 +175,14 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	var again atomic.Bool
+	updates, err := bridge.NewUpdates(b, me, version, env("BRIDGE_REPO", "szydlovski/passify"), os.Getenv("BRIDGE_GITHUB"),
+		func() { again.Store(true); stop() })
+	if err != nil {
+		return fmt.Errorf("BRIDGE_REPO: %w", err)
+	}
 	srv := &http.Server{
-		Handler: bridge.NewServer(b, bridge.Options{Token: token, Version: version, Panel: panel(),
+		Handler: bridge.NewServer(b, bridge.Options{Token: token, Version: version, Panel: panel(), Updates: updates,
 			Proxies: func(a netip.Addr) bool {
 				for _, p := range proxies {
 					if p.Contains(a.Unmap()) {
@@ -180,7 +213,7 @@ func run(log *slog.Logger) error {
 
 	var wg sync.WaitGroup
 	wg.Go(func() { b.Run(ctx) })
-	go b.CheckNewer(ctx, "szydlovski/passify", version)
+	go updates.Run(ctx)
 	wg.Go(func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -195,6 +228,9 @@ func run(log *slog.Logger) error {
 	}
 	stop()
 	wg.Wait()
+	if again.Load() {
+		return errAgain
+	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

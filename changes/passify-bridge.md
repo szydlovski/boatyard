@@ -22,8 +22,13 @@ Bridge itself (`cmd/passify-bridge`, `internal/bridge`, `web/src/bridge`):
   part doesn't go into Passify's.
 - `scripts/install-bridge.sh` for systemd and OpenRC. Guide: `site/…/bridge.md`.
 - **Decisions:** while Bridge has nowhere to send alerts it doesn't take them,
-  and the instance sends them itself. It doesn't update itself; it says when a
-  new version is out.
+  and the instance sends them itself.
+- **Updates itself** from its settings, only when someone presses the button. It
+  needs no root: the new version lives in the data folder and the installed one
+  starts it (`internal/bridge/self`). A version that doesn't answer is taken back
+  together with the database. Root never starts a file another user could write.
+- **Light:** about 20 MB of memory. An instance's state is written to the disk
+  every 5 minutes instead of every report; alerts and history still at once.
 - **Tested** by `make e2e-bridge`: two real Passify servers in containers, a cut
   network, Bridge down, and installing on clean systems.
 - **Not tested:** push notifications on a real phone, a real sign-in provider,
