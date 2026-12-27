@@ -85,6 +85,7 @@ type Server struct {
 	registrations regLimit
 	deliveries    deliverySeen
 	viewer        viewerCache
+	slow          slowAttention
 }
 
 // Options are the panel-facing settings of the API server.

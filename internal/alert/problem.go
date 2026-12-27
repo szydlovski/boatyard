@@ -50,6 +50,20 @@ func (n *Notifier) Open(ctx context.Context, key string) (Problem, bool) {
 	return p, ok
 }
 
+// OpenKeys lists the open problems under a prefix.
+func (n *Notifier) OpenKeys(ctx context.Context, prefix string) []string {
+	n.probMu.Lock()
+	defer n.probMu.Unlock()
+	var out []string
+	for k := range n.loadProblems(ctx) {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Raise reports a problem that has lasted since then: at once when it is
 // new, then once a day.
 func (n *Notifier) Raise(ctx context.Context, key string, since time.Time, a Alert) {

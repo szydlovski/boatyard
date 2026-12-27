@@ -21,6 +21,7 @@ func (s *Server) systemRoutes(h handle) {
 	h("GET /api/v1/deploy-tokens", s.listDeployTokens)
 	h("POST /api/v1/deploy-tokens", s.createDeployToken)
 	h("DELETE /api/v1/deploy-tokens/{id}", s.deleteDeployToken)
+	h("GET /api/v1/attention", s.getAttention)
 	h("GET /api/v1/system", s.getSystem)
 	h("POST /api/v1/system/update", s.update)
 	h("GET /api/v1/system/auto-update", s.getAutoUpdate)

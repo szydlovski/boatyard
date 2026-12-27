@@ -58,6 +58,8 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `[{"id":"prj_1","name":"demos","environments":[{"name":"production"}]}]`)
 	case "GET /api/v1/projects/demos/variables":
 		io.WriteString(w, `{"environments":["production"],"variables":[],"needed":[{"environment":"production","name":"STRIPE_KEY"}]}`)
+	case "GET /api/v1/attention":
+		io.WriteString(w, `[{"kind":"input","level":"warn","message":"demos needs input STRIPE_KEY in production"},{"kind":"failed","level":"warn","message":"twice"},{"kind":"unprotected","level":"hint","message":"demos.production.redis (database) has no backups"}]`)
 	case "GET /api/v1/operations":
 		io.WriteString(w, `[]`)
 	case "GET /api/v1/services/demos.production.redis", "GET /api/v1/services/svc_1":

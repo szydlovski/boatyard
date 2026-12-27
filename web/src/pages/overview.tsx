@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Operation } from "../api";
+import { api, type AttentionItem, type Operation, type Service } from "../api";
 import { GetStarted } from "../onboarding";
 import { ago, Crumbs, describeError, OpProgress, OpRow, statusOf, useOperation, useReadOnly, useTick, useToast } from "../ui";
 import { SkelCard, SkelRows, Waiting } from "../loading";
@@ -12,53 +12,25 @@ export function Overview() {
   const services = useQuery({ queryKey: ["services"], queryFn: api.services });
   const projects = useQuery({ queryKey: ["projects"], queryFn: api.projects });
   const routes = useQuery({ queryKey: ["routes"], queryFn: api.routes });
-  const servers = useQuery({ queryKey: ["servers"], queryFn: api.servers });
-  const backups = useQuery({ queryKey: ["backups"], queryFn: api.backups, staleTime: 60_000 });
+  const needs = useQuery({ queryKey: ["attention"], queryFn: api.attention, refetchInterval: 30_000 });
   const ops = useQuery({ queryKey: ["ops", "all"], queryFn: () => api.operations({ limit: 30 }) });
 
   const svcs = services.data ?? [];
   const deployed = svcs.filter((s) => s.deployedRevision > 0);
   const running = deployed.filter((s) => s.status.state === "running").length;
-  const down = deployed.filter((s) => s.desired === "running" && s.status.state !== "running" && !s.activeOperationId);
-  let pending = svcs.filter((s) => s.pendingChanges && !s.activeOperationId);
-  const dayAgo = Date.now() - 86_400_000;
-  // A failure counts while it is the service's latest operation.
-  const latest = new Map<string, NonNullable<typeof ops.data>[number]>();
-  for (const o of ops.data ?? []) if (!latest.has(o.target)) latest.set(o.target, o);
-  const failedAll = [...latest.values()].filter((o) => o.state === "failed" && o.error !== "cancelled" && Date.parse(o.createdAt) > dayAgo);
-  const failed = failedAll.filter((o) => !o.dismissedAt);
-  // A dismissed failed deploy also hides the "changes not deployed" it left.
-  const dismissed = new Set(failedAll.filter((o) => o.dismissedAt).map((o) => o.serviceId));
-  const offline = (servers.data ?? []).filter((s) => s.remote && s.status !== "online" && s.status !== "waiting");
-  const warnings = [backups.data?.system.warning, backups.data?.apps.warning].filter((w, i, a): w is string => !!w && a.indexOf(w) === i);
+  // The server works out what needs attention: the MCP overview and Passify
+  // Bridge show the same list.
+  const items = (needs.data ?? []).filter((x) => x.level !== "hint");
   const live = svcs.filter((s) => s.activeOperationId);
   const liveIds = new Set(live.map((s) => s.activeOperationId));
-  pending = pending.filter((s) => !dismissed.has(s.id));
   const byId = new Map(svcs.map((s) => [s.id, s]));
-  const downIds = new Set(down.map((s) => s.id));
-  const failedFor = new Map(failed.map((o) => [o.serviceId, o]));
-  // tries counts the failed deploys (of any commit) or failures of this
-  // kind in a row, newest first, up to the service's last operation that
-  // didn't fail.
-  const tries = (o: Operation) => {
-    let n = 0;
-    for (const x of ops.data ?? []) {
-      if (x.target !== o.target) continue;
-      if (x.state !== "failed") break;
-      if (isDeploy(x) ? isDeploy(o) : x.kind === o.kind) n++;
-    }
-    return n;
-  };
-  const rejected = failed.filter((o) => !downIds.has(o.serviceId)).length;
-  const pendingOnly = pending.filter((s) => !failedFor.has(s.id)).length;
-  const issues = down.length + rejected + pendingOnly + offline.length + warnings.length;
+  const count = (...kinds: AttentionItem["kind"][]) => items.filter((x) => kinds.includes(x.kind)).length;
+  const down = count("down", "site"), rejected = count("failed"), pending = count("undeployed");
   const summary = [
-    down.length && `${down.length} down`,
+    down && `${down} down`,
     rejected && `${rejected} ${rejected === 1 ? "change" : "changes"} rejected`,
-    pendingOnly && `${pendingOnly} not deployed`,
+    pending && `${pending} not deployed`,
   ].filter(Boolean).join(" · ");
-  // Without the services and the operations there is no telling whether all is well.
-  const unknown = !services.data ? services : !ops.data ? ops : undefined;
   const hosts = routes.data ? new Set(routes.data.map((r) => r.host)).size : 0;
 
   return (
@@ -74,7 +46,7 @@ export function Overview() {
         </div>
       </div>
       <GetStarted />
-      {unknown && issues === 0 ? <Waiting q={unknown} what="what needs attention" skel={<SkelCard lines={1} />} /> : issues === 0 ? (
+      {!needs.data ? <Waiting q={needs} what="what needs attention" skel={<SkelCard lines={1} />} /> : items.length === 0 ? (
         <div className="card card-pad" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14, paddingBottom: 14 }}>
           <span style={{ color: "var(--ok)" }}>●</span> <span>All good: everything that should run is running, and nothing failed today.</span>
         </div>
@@ -84,53 +56,7 @@ export function Overview() {
             <span className="card-title">Needs attention</span>
             <span className="muted" style={{ fontSize: 13 }}>{summary}</span>
           </div>
-          {down.map((s) => {
-            const o = failedFor.get(s.id);
-            return (
-              <Attention key={"d" + s.id} tone="bad" to={`/p/${s.project}/${s.environment}/${s.name}`} what={<><span className="muted">{s.project} / </span>{s.name}</>}
-                label={`Down · ${statusOf(s).label.toLowerCase()}`}>
-                <div style={{ color: "var(--bad-text)" }}>Nothing is serving.{o ? ` Last ${verb(o).toLowerCase()} failed: ${o.error ?? "unknown error"}.` : ""}</div>
-                {o && <Output op={o} />}
-                {o && <Actions op={o} />}
-              </Attention>
-            );
-          })}
-          {failed.filter((o) => !downIds.has(o.serviceId)).map((o) => {
-            const [p, e, n] = o.target.split(".");
-            const s = byId.get(o.serviceId);
-            const deploy = isDeploy(o);
-            const what = o.kind.startsWith("deploy ") ? o.kind.slice(7) : o.revision ? `Revision ${o.revision}` : "The new version";
-            const n2 = tries(o);
-            const serving = s && s.deployedRevision > 0 && s.status.state === "running" && s.status.health !== "unhealthy";
-            return (
-              <Attention key={"f" + o.id} tone="warn" to={`/p/${p}/${e}/${n}`} what={<><span className="muted">{p} / </span>{n}</>}
-                label={deploy ? "New version rejected" : `${verb(o)} failed`}>
-                <div style={{ color: "var(--text-2)" }}>
-                  {deploy ? <><span className="mono" style={{ fontSize: 12 }}>{what}</span> didn't go live: </> : null}
-                  {o.error ?? "unknown error"}{n2 > 1 ? ` · ${n2} tries` : ""} · {ago(o.createdAt)}
-                </div>
-                {deploy && serving && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", color: "var(--ok)" }}>
-                    <span className="dot" style={{ background: "var(--ok)" }} />
-                    <span>Still serving rev {s.deployedRevision}<span style={{ color: "var(--text-3)" }}> · healthy, no downtime</span></span>
-                    {s.liveImage && <span className="mono" style={{ fontSize: 12, color: "var(--text-3)" }}>{shortImage(s.liveImage)}</span>}
-                  </div>
-                )}
-                <Output op={o} />
-                <Actions op={o} dismiss />
-              </Attention>
-            );
-          })}
-          {pending.filter((s) => !failedFor.has(s.id)).map((s) => (
-            <Attention key={"p" + s.id} tone="warn" to={`/p/${s.project}/${s.environment}/${s.name}`} what={<><span className="muted">{s.project} / </span>{s.name}</>}
-              label="Changes not deployed" />
-          ))}
-          {offline.map((s) => (
-            <Attention key={"s" + s.id} tone="bad" to={`/servers/${s.id}`} what={<>Server {s.name}</>} label={s.status} />
-          ))}
-          {warnings.map((w) => (
-            <Attention key={w} tone="warn" to="/settings/backups" what={<>Backups</>} label="Not safe yet"><div style={{ color: "var(--text-2)" }}>{w}</div></Attention>
-          ))}
+          {items.map((x, i) => <Item key={x.kind + (x.serviceId ?? x.serverId ?? i) + x.message} x={x} s={x.serviceId ? byId.get(x.serviceId) : undefined} />)}
         </div>
       )}
       <div>
@@ -147,6 +73,56 @@ export function Overview() {
       </div>
     </>
   );
+}
+
+// Item draws one entry of the list, with what the panel knows beyond it:
+// a failed deploy's output, and what still serves.
+function Item({ x, s }: { x: AttentionItem; s?: Service }) {
+  const [p, e, n] = (x.what ?? "").split(".");
+  const what = <><span className="muted">{p} / </span>{n}</>;
+  const to = `/p/${p}/${e}/${n}`;
+  const o = x.operation;
+  const text = (t: string) => <div style={{ color: "var(--text-2)" }}>{t.charAt(0).toUpperCase() + t.slice(1)}</div>;
+  switch (x.kind) {
+    case "down":
+      return (
+        <Attention tone="bad" to={to} what={what} label={s ? `Down · ${statusOf(s).label.toLowerCase()}` : "Down"}>
+          <div style={{ color: "var(--bad-text)" }}>Nothing is serving.{o ? ` Last ${verb(o).toLowerCase()} failed: ${o.error ?? "unknown error"}.` : ""}</div>
+          {o && <Output op={o} />}
+          {o && <Actions op={o} />}
+        </Attention>
+      );
+    case "failed": {
+      if (!o) return null;
+      const deploy = isDeploy(o);
+      const version = o.kind.startsWith("deploy ") ? o.kind.slice(7) : o.revision ? `Revision ${o.revision}` : "The new version";
+      const serving = s && s.deployedRevision > 0 && s.status.state === "running" && s.status.health !== "unhealthy";
+      return (
+        <Attention tone="warn" to={to} what={what} label={deploy ? "New version rejected" : `${verb(o)} failed`}>
+          <div style={{ color: "var(--text-2)" }}>
+            {deploy ? <><span className="mono" style={{ fontSize: 12 }}>{version}</span> didn't go live: </> : null}
+            {o.error ?? "unknown error"}{(x.tries ?? 0) > 1 ? ` · ${x.tries} tries` : ""} · {ago(o.createdAt)}
+          </div>
+          {deploy && serving && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", color: "var(--ok)" }}>
+              <span className="dot" style={{ background: "var(--ok)" }} />
+              <span>Still serving rev {s.deployedRevision}<span style={{ color: "var(--text-3)" }}> · healthy, no downtime</span></span>
+              {s.liveImage && <span className="mono" style={{ fontSize: 12, color: "var(--text-3)" }}>{shortImage(s.liveImage)}</span>}
+            </div>
+          )}
+          <Output op={o} />
+          <Actions op={o} dismiss />
+        </Attention>
+      );
+    }
+    case "unhealthy": return <Attention tone="bad" to={to} what={what} label="Unhealthy">{text("It runs, but its health check fails.")}</Attention>;
+    case "site": return <Attention tone="bad" to={to + "/observe"} what={what} label="Site down">{text(x.message)}</Attention>;
+    case "undeployed": return <Attention tone="warn" to={to} what={what} label="Changes not deployed" />;
+    case "input": return <Attention tone="warn" to={`/p/${p}`} what={p} label="Needs a value">{text(x.message)}</Attention>;
+    case "server": return <Attention tone="bad" to={`/servers/${x.serverId}`} what={<>Server {x.what}</>} label="Out of reach">{text(x.message)}</Attention>;
+    case "backups": return <Attention tone="warn" to="/settings/backups" what={<>Backups</>} label="Not safe yet">{text(x.message)}</Attention>;
+  }
+  return null;
 }
 
 // Attention is one thing to look at. Red means users are affected right
@@ -178,7 +154,7 @@ function Actions({ op, dismiss }: { op: Operation; dismiss?: boolean }) {
     setBusy(true);
     try {
       await api.dismiss(op.id);
-      await qc.invalidateQueries({ queryKey: ["ops"] });
+      await Promise.all([qc.invalidateQueries({ queryKey: ["ops"] }), qc.invalidateQueries({ queryKey: ["attention"] })]);
     } catch (err) {
       toast({ title: describeError(err).title, body: describeError(err).body, bad: true });
     } finally {

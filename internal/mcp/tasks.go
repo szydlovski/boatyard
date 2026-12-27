@@ -69,20 +69,8 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 		return nil, nil, err
 	}
 	services := make([]map[string]any, 0, len(svcs))
-	var problems []string
 	for _, v := range svcs {
-		s := summary(v)
-		services = append(services, s)
-		name, state := str(s, "service"), fmt.Sprint(s["state"])
-		switch {
-		case str(v, "desired") == "running" && state != "running" && state != "<nil>":
-			problems = append(problems, fmt.Sprintf("%s is %s", name, state))
-		case s["health"] == "unhealthy":
-			problems = append(problems, name+" is unhealthy")
-		}
-		if s["pendingChanges"] == true {
-			problems = append(problems, name+" has saved changes that aren't deployed")
-		}
+		services = append(services, summary(v))
 	}
 	ps := make([]map[string]any, 0, len(projects))
 	for _, p := range projects {
@@ -108,16 +96,21 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 			pm["managedByFile"] = managed
 		}
 		ps = append(ps, pm)
-		var vars struct {
-			Needed []map[string]any `json:"needed"`
-		}
-		if err := t.c.JSON(ctx, "GET", "/projects/"+esc(str(p, "name"))+"/variables", nil, nil, &vars); err == nil {
-			for _, n := range vars.Needed {
-				problems = append(problems, fmt.Sprintf("%s needs input %s in %s", p["name"], str(n, "name"), str(n, "environment")))
-			}
+	}
+	// The same list as the panel's overview.
+	var needs []struct {
+		Kind    string `json:"kind"`
+		Message string `json:"message"`
+	}
+	var problems []string
+	if err := t.c.JSON(ctx, "GET", "/attention", q, nil, &needs); err != nil {
+		problems = append(problems, "couldn't work out what needs attention: "+err.Error()) // such as a Passify before 2.2
+	}
+	for _, n := range needs {
+		if n.Kind != "failed" { // listed on their own, as failedLastDay
+			problems = append(problems, n.Message)
 		}
 	}
-	problems = append(problems, t.unprotected(ctx, svcs)...)
 	oq := url.Values{"limit": {"30"}}
 	if in.Project != "" {
 		oq.Set("project", in.Project)
@@ -445,38 +438,6 @@ func (t *tools) ensureProject(ctx context.Context, project, env string) error {
 		}
 	}
 	return t.c.JSON(ctx, "POST", "/projects/"+esc(project)+"/environments", nil, map[string]string{"name": env}, nil)
-}
-
-// unprotected lists databases and buckets among svcs that have no daily
-// backup, so an agent that just created one is nudged to turn it on.
-func (t *tools) unprotected(ctx context.Context, svcs []map[string]any) []string {
-	var state struct {
-		Apps struct {
-			Services []struct {
-				ServiceID string         `json:"serviceId"`
-				Service   string         `json:"service"`
-				Kind      string         `json:"kind"`
-				Policy    map[string]any `json:"policy"`
-			} `json:"services"`
-		} `json:"apps"`
-	}
-	if err := t.c.JSON(ctx, "GET", "/backups", nil, nil, &state); err != nil {
-		return nil // backups turned off or not reachable: say nothing
-	}
-	shown := map[string]bool{}
-	for _, v := range svcs {
-		shown[str(v, "id")] = true
-	}
-	var out []string
-	for _, j := range state.Apps.Services {
-		if !shown[j.ServiceID] || (j.Kind != "database" && j.Kind != "bucket") {
-			continue
-		}
-		if j.Policy == nil || j.Policy["enabled"] != true {
-			out = append(out, fmt.Sprintf("%s (%s) has no backups: backups service=%s enabled=true turns on a daily one", j.Service, j.Kind, j.Service))
-		}
-	}
-	return out
 }
 
 // stackWhere names the stack file an environment follows.

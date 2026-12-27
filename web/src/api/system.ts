@@ -18,6 +18,12 @@ export interface SystemInfo {
   panelDomain?: string; panelDomainBlocked?: string;
 }
 
+// AttentionItem is one entry of the server's "needs attention" list, worst first.
+export interface AttentionItem {
+  kind: "down" | "unhealthy" | "site" | "failed" | "undeployed" | "input" | "server" | "backups" | "unprotected";
+  level: "bad" | "warn" | "hint";
+  what?: string; message: string; serviceId?: string; serverId?: string; operation?: Operation; tries?: number;
+}
 export type Role = "admin" | "viewer";
 export interface Session { signedIn: boolean; methods: string[]; user?: string; role?: Role; provider?: { name: string; issuer: string } }
 
@@ -68,6 +74,7 @@ export type AutoUpdate = {
 };
 
 export const systemApi = {
+  attention: () => call<AttentionItem[]>("GET", "/attention"),
   session: () => call<Session>("GET", "/auth/session"),
   appearance: () => call<Appearance>("GET", "/appearance"),
   setAppearance: (body: AppearanceInput) => call<Appearance>("PUT", "/appearance", body),

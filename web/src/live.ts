@@ -108,7 +108,7 @@ function onOp(qc: QueryClient, op: Operation) {
     return;
   }
   // Anything that shows status or activity may have changed.
-  refresh(qc, [["services"], ["service"], ["project"], ["ops"], ["routes"], ["servers"], ["dns"], ["activity"], ["system"]]);
+  refresh(qc, [["attention"], ["services"], ["service"], ["project"], ["ops"], ["routes"], ["servers"], ["dns"], ["activity"], ["system"]]);
 }
 
 export type Connection = "connecting" | "live" | "offline";
