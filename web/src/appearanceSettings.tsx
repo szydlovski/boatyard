@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, type Appearance, type AppearanceInput, type ThemeId } from "./api";
 import { accentPresets, dataURLBase64, imageIcon, InstanceMark, letterIcon, presetShade, setPreview, textOn, themeInfo, themeOf, useAppearance } from "./appearance";
+import { appName, inBridge } from "./app";
 import { BrandMark, describeError, useToast } from "./ui";
 
 // Settings → Appearance: what this instance is called, its icon, and how
@@ -26,7 +27,7 @@ export function AppearanceSection() {
   // leaving without saving.
   const savedRef = useRef(saved);
   savedRef.current = saved;
-  useEffect(() => { if (draft) setPreview({ ...draft, name: draft.name.trim() || "Passify" }, savedRef.current); }, [draft]);
+  useEffect(() => { if (draft) setPreview({ ...draft, name: draft.name.trim() || appName }, savedRef.current); }, [draft]);
   useEffect(() => () => setPreview(null, savedRef.current), []);
 
   const set = (patch: Partial<AppearanceInput>) => setDraft({ ...form, ...patch });
@@ -58,15 +59,15 @@ export function AppearanceSection() {
         <div>
           <div className="card-title">Name and icon</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            Tell your Passify instances apart. The name shows in the sidebar, the browser tab, the sign-in page, the installed app and alert emails.
+            {inBridge ? "" : "Tell your Passify instances apart. "}The name shows in the sidebar, the browser tab, the sign-in page, the installed app and alert emails.
           </div>
         </div>
         <label className="field">
           <span>Name</span>
-          <input className="input" value={form.name} maxLength={40} placeholder="Passify" onChange={(e) => set({ name: e.target.value })} />
+          <input className="input" value={form.name} maxLength={40} placeholder={appName} onChange={(e) => set({ name: e.target.value })} />
           <small>For example “Client sites”, “Homelab” or “Staging”.</small>
         </label>
-        <IconEditor appearance={saved} name={form.name.trim() || "Passify"} accent={form.accent || undefined} />
+        <IconEditor appearance={saved} name={form.name.trim() || appName} accent={form.accent || undefined} />
       </div>
 
       <div className="card card-pad">

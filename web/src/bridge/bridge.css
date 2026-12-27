@@ -1,0 +1,33 @@
+/* Passify Bridge's own; the rest is the panel's styles.css. */
+.block { display: flex; flex-direction: column; gap: calc(12px * var(--d)); }
+.block h2 { margin: 0; font-size: 16px; font-weight: 600; }
+
+.attention { display: flex; gap: 12px; align-items: flex-start; padding: calc(12px * var(--d)) 0; border-top: 1px solid var(--line); font-size: 13px; }
+.lines { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.lines .attention:first-child { border-top: 0; }
+.attention > .dot { margin-top: 7px; }
+.attention-body { flex: 1; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 4px; }
+.attention-head { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; font-size: 14px; }
+.attention-head > :last-child:not(:first-child) { font-size: 13px; }
+.attention-what { color: var(--text); font-weight: 600; }
+.alert-how { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; margin-top: 4px; }
+
+.instance-card { color: inherit; }
+.instance-card:hover { border-color: var(--line-3); text-decoration: none; }
+.instance-card .card-title, .chosen .card-title { overflow-wrap: anywhere; }
+.card.chosen { border-color: var(--line-3); }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; font-size: 13px; }
+.facts dt { color: var(--muted); font-size: 12px; }
+.facts dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.warn-text { color: var(--warn); }
+
+.share { display: grid; grid-template-columns: minmax(64px, auto) 1fr 38px; gap: 10px; align-items: center; font-size: 12px; }
+.share > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.filters .input { flex: 1 1 260px; max-width: 460px; }
+.th-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.th-btn:hover, .th-btn.on { color: var(--text); }
+.t td.cut { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.t td.wrap { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .t td.cut { max-width: none; } .filters .input { max-width: none; } }

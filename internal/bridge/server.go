@@ -142,6 +142,7 @@ func (s *Server) Handler() http.Handler {
 
 	h("GET /api/v1/auth/sessions", s.listSessions)
 	h("DELETE /api/v1/auth/sessions/{id}", s.revokeSession)
+	h("POST /api/v1/auth/sessions/revoke", s.revokeSessions)
 	h("GET /api/v1/auth/oidc", s.getOIDC)
 	h("PUT /api/v1/auth/oidc", s.putOIDC)
 	h("DELETE /api/v1/auth/oidc", s.deleteOIDC)

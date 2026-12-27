@@ -7,6 +7,7 @@ import { useQueryClient, type Query } from "@tanstack/react-query";
 import { ApiError } from "./api";
 import type { Connection } from "./live";
 import { ago, describeError } from "./ui";
+import { appName } from "./app";
 
 // ---------- skeletons ----------
 export function Skel({ w = "100%", h = 12, style }: { w?: number | string; h?: number; style?: CSSProperties }) {
@@ -159,8 +160,8 @@ export function HealthBar({ conn }: { conn: Connection }) {
 
   if (health.kind === "ok") return null;
   const again = () => void qc.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" });
-  const text = health.kind === "slow" ? "Passify is taking longer than usual to answer."
-    : conn === "offline" ? "Can't reach Passify. Trying again by itself."
+  const text = health.kind === "slow" ? `${appName} is taking longer than usual to answer.`
+    : conn === "offline" ? `Can't reach ${appName}. Trying again by itself.`
     : health.kind === "stale" ? `Couldn't refresh this page. Showing what loaded ${ago(new Date(health.since).toISOString())}.`
     : "Part of this page couldn't be loaded.";
   return (

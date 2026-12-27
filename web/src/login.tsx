@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Session } from "./api";
+import { inBridge, tokenName } from "./app";
 import { describeError } from "./ui";
 import { AppearanceSync, InstanceMark, useAppearance } from "./appearance";
 
@@ -15,7 +16,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div className="login">
         <div className="login-card">
           <Brand />
-          <div className="error-box">Can't reach the Passify daemon. {describeError(session.error).title}</div>
+          <div className="error-box">Can't reach {inBridge ? "Passify Bridge" : "the Passify daemon"}. {describeError(session.error).title}</div>
           <button type="button" className="btn" onClick={() => session.refetch()}>Try again</button>
         </div>
       </div>
@@ -97,10 +98,10 @@ function Login({ session }: { session: Session }) {
           <>
             {provider && <hr className="login-sep" />}
             <label className="field">
-              <span>API token</span>
+              <span>{tokenName.charAt(0).toUpperCase() + tokenName.slice(1)}</span>
               <input className="input" type="password" autoFocus autoComplete="current-password" value={secret}
                 onChange={(e) => setSecret(e.target.value)} />
-              <small>Or a read-only token from Settings → Access.</small>
+              <small>{inBridge ? "It is in the file access-token in Bridge's data folder." : "Or a read-only token from Settings → Access."}</small>
             </label>
             <button type="submit" className={"btn" + (provider ? "" : " primary")} disabled={!secret || sending}>
               {sending ? <><span className="spinner" /> Signing in…</> : "Sign in"}

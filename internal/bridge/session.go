@@ -179,6 +179,25 @@ func (s *Server) revokeSession(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		KeepCurrent bool `json:"keepCurrent"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		return err
+	}
+	keep := ""
+	if cur, ok := s.current(r); ok && req.KeepCurrent {
+		keep = cur.ID
+	}
+	n, err := s.b.st.deleteSessions(r.Context(), `id<>?`, keep)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, map[string]any{"revoked": n})
+	return nil
+}
+
 // ---------- the provider ----------
 
 func (s *Server) newOIDC() *oidc.Client {

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:bridge": "tsc -b && vite build --mode bridge",
     "typecheck": "tsc -b --noEmit",
     "test": "node --test test/*.test.ts"
   },

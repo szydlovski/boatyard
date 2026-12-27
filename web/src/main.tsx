@@ -1,21 +1,14 @@
-import { StrictMode, useEffect } from "react";
-import { createRoot } from "react-dom/client";
+import { useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import "./styles.css";
 import { Shell } from "./shell";
-import { ConfirmProvider, ToastProvider } from "./ui";
-import { AuthGate } from "./login";
-import { registerServiceWorker } from "./serviceWorker";
 import { UpdatingScreen } from "./updating";
-import { ApiError, setUnauthorizedHandler, type Session } from "./api";
+import { start } from "./start";
 import { Overview } from "./pages/overview";
 import { Projects } from "./pages/projects";
 import { Later } from "./pages/later";
 import { Crash } from "./crash";
 import { SkelPage } from "./loading";
-import { loadPartsWhenIdle, part, reloadOnMissingPart } from "./part";
-import { trackVisibleArea } from "./viewport";
+import { loadPartsWhenIdle, part } from "./part";
 
 // The first page needs little of the panel; each of these is a file of its
 // own, fetched ahead once the browser has nothing else to do.
@@ -30,22 +23,6 @@ const VersionsPage = part(() => import("./pages/update"), "VersionsPage");
 const Settings = part(() => import("./pages/settings"), "Settings", <SkelPage tabs={6} />);
 const GitHubCallback = part(() => import("./pages/settings"), "GitHubCallback");
 const Consent = part(() => import("./pages/consent"), "Consent");
-
-const qc = new QueryClient({
-  defaultOptions: { queries: {
-    staleTime: 5_000, refetchOnWindowFocus: true,
-    // One more try when the server broke or didn't answer in time to matter;
-    // a refusal (not found, not allowed) won't change by asking again.
-    retry: (n: number, e: Error) => n < 1 && !(e instanceof ApiError && ((e.status >= 400 && e.status < 500) || e.code === "timeout")),
-    // The server may be on this machine or network, so ask it even when the
-    // browser thinks it is offline.
-    networkMode: "always",
-  }, mutations: { networkMode: "always" } },
-});
-
-setUnauthorizedHandler(() => qc.setQueryData(["session"], (old: Session | undefined) => ({
-  ...old, signedIn: false, user: undefined, methods: old?.methods ?? ["token"],
-})));
 
 // PreviewSignin finishes a preview visitor's sign-in: once signed in to the
 // panel, the daemon hands the preview a one-time code and sends them back.
@@ -90,32 +67,5 @@ const router = createBrowserRouter([
   },
 ]);
 
-registerServiceWorker();
-
-reloadOnMissingPart();
 loadPartsWhenIdle();
-trackVisibleArea();
-
-// Not every browser holds the script back until the styles are there. If they
-// don't come at all, a plain panel is better than none.
-async function styles() {
-  const late = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].filter((l) => !l.sheet);
-  if (!late.length) return;
-  const loaded = late.map((l) => new Promise((done) => { l.onload = l.onerror = done; }));
-  await Promise.race([Promise.all(loaded), new Promise((done) => setTimeout(done, 10_000))]);
-}
-
-void styles().then(() => createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={qc}>
-      <ToastProvider>
-        <ConfirmProvider>
-          <AuthGate>
-            <RouterProvider router={router} />
-          </AuthGate>
-          <UpdatingScreen />
-        </ConfirmProvider>
-      </ToastProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-));
+start(<RouterProvider router={router} />, <UpdatingScreen />);

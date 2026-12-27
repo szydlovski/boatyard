@@ -154,18 +154,21 @@ export function describeError(e: unknown): { title: string; body?: string } {
 export const isStale = (e: unknown) => e instanceof ApiError && e.code === "stale_revision";
 
 // ---------- status ----------
-export function statusOf(s: Service): { label: string; tone: "ok" | "warn" | "bad" | "info" | "idle" } {
-  if (s.activeOperationId) return { label: "Working", tone: "info" };
-  switch (s.status.state) {
+export type Tone = "ok" | "warn" | "bad" | "info" | "idle";
+export type State = { busy?: boolean; desired: string; state: string; health?: string; running?: number; total?: number };
+export const statusOf = (s: Service) => stateOf({ ...s.status, busy: !!s.activeOperationId, desired: s.desired });
+export function stateOf(s: State): { label: string; tone: Tone } {
+  if (s.busy) return { label: "Working", tone: "info" };
+  switch (s.state) {
     case "running":
       if (s.desired === "stopped") return { label: "Running", tone: "warn" };
-      return { label: s.status.health === "unhealthy" ? "Unhealthy" : "Running", tone: s.status.health === "unhealthy" ? "bad" : "ok" };
+      return { label: s.health === "unhealthy" ? "Unhealthy" : "Running", tone: s.health === "unhealthy" ? "bad" : "ok" };
     case "stopped":
       return { label: "Stopped", tone: "idle" };
     case "restarting":
       return { label: "Crash-looping", tone: "bad" };
     case "partial":
-      return { label: `${s.status.running}/${s.status.total} running`, tone: "warn" };
+      return { label: s.total ? `${s.running}/${s.total} running` : "Partly running", tone: "warn" };
     case "new":
       return { label: "Not deployed", tone: "idle" };
     case "unreachable":
@@ -174,7 +177,7 @@ export function statusOf(s: Service): { label: string; tone: "ok" | "warn" | "ba
       return { label: "Missing", tone: "bad" };
   }
 }
-const toneColor = { ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", info: "var(--accent)", idle: "var(--faint)" };
+export const toneColor = { ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", info: "var(--accent)", idle: "var(--faint)" };
 
 export function StatusDot({ s }: { s: Service }) {
   const st = statusOf(s);

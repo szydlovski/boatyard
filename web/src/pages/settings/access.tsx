@@ -5,6 +5,7 @@ import { ago as agoTime, describeError, useConfirm, useToast } from "../../ui";
 import { ago } from "./github";
 import { CopyField } from "./copyField";
 import { Waiting } from "../../loading";
+import { appName, inBridge, tokenName } from "../../app";
 
 // SignInCard connects any OpenID Connect provider as a way to sign in to
 // the panel. The API token keeps working, so the panel stays reachable
@@ -20,7 +21,7 @@ export function SignInCard() {
         <div>
           <div className="card-title">{d.configured ? `Sign-in with ${d.name}` : "Sign-in with an identity provider"}</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            Any OpenID Connect provider. The API token keeps working when the provider is down.
+            Any OpenID Connect provider. The {tokenName} keeps working when the provider is down.
           </div>
         </div>
         {d.configured && <span className="pill ok">on</span>}
@@ -43,7 +44,7 @@ function OIDCSummary({ info, onEdit }: { info: OIDCInfo; onEdit: () => void }) {
   const remove = async () => {
     const ok = await ask({
       title: `Turn off sign-in with ${info.name}?`, confirmLabel: "Turn off", busyLabel: "Turning off", danger: true,
-      body: <>The sign-in screen stops offering {info.name}; the API token still works. People signed in through it stay signed in until their session ends or the API token is rotated.</>,
+      body: <>The sign-in screen stops offering {info.name}; the {tokenName} still works. People signed in through it are signed out.</>,
       run: async () => {
         qc.setQueryData(["oidc"], await api.removeOIDC());
         qc.invalidateQueries({ queryKey: ["session"] });
@@ -62,7 +63,7 @@ function OIDCSummary({ info, onEdit }: { info: OIDCInfo; onEdit: () => void }) {
             : info.allowAnyone ? <>Anyone {info.name} lets into this app</> : info.readOnlyGroups.length ? <>Nobody with full access</> : <>Nobody: no groups are set</>}</dd></div>
         {info.readOnlyGroups.length > 0 && <div><dt>Read-only</dt><dd>Members of {groupNames(info.readOnlyGroups)}</dd></div>}
         <div><dt>You</dt>
-          <dd>{viaProvider ? <>Signed in as <b>{info.signedInAs}</b></> : <>Signed in with the API token · <a href="/api/v1/auth/oidc/start">try {info.name}</a></>}</dd></div>
+          <dd>{viaProvider ? <>Signed in as <b>{info.signedInAs}</b></> : <>Signed in with the {tokenName} · <a href="/api/v1/auth/oidc/start">try {info.name}</a></>}</dd></div>
       </dl>
       {info.warning && <div className="error-box">{info.warning.charAt(0).toUpperCase() + info.warning.slice(1)}.</div>}
       <CopyField label="Redirect URI" value={info.redirectUri} hint={`Registered for this app in ${info.name}.`} />
@@ -101,7 +102,7 @@ function OIDCForm({ info, onDone, canCancel }: { info: OIDCInfo; onDone: () => v
       const out = await api.setOIDC({ name, issuer, clientId, clientSecret: secret, groups: groupList, readOnlyGroups: roList, allowAnyone: noGroups && anyone });
       qc.setQueryData(["oidc"], out);
       qc.invalidateQueries({ queryKey: ["session"] });
-      toast({ title: `Sign-in with ${out.name} saved`, body: "Sign out to try it; the API token still works." });
+      toast({ title: `Sign-in with ${out.name} saved`, body: `Sign out to try it; the ${tokenName} still works.` });
       onDone();
     } catch (err) {
       setError(describeError(err));
@@ -113,7 +114,7 @@ function OIDCForm({ info, onDone, canCancel }: { info: OIDCInfo; onDone: () => v
   return (
     <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <CopyField label="Redirect URI" value={info.redirectUri}
-        hint="Create a confidential app for Passify in the provider with this redirect URI, and grant it the groups that may sign in." />
+        hint={`Create a confidential app for ${appName} in the provider with this redirect URI, and grant it the groups that may sign in.`} />
       <div className="row">
         <label className="field" style={{ flex: 1 }}><span>Provider name</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Company SSO" /></label>
@@ -129,10 +130,10 @@ function OIDCForm({ info, onDone, canCancel }: { info: OIDCInfo; onDone: () => v
       </div>
       <label className="field"><span>Groups that may sign in</span>
         <input className="input mono" value={groups} onChange={(e) => setGroups(e.target.value)} placeholder="admin" />
-        <small>Comma-separated. Members control this server.</small></label>
+        <small>Comma-separated. {inBridge ? "Members can add and remove instances and change the settings." : "Members control this server."}</small></label>
       <label className="field"><span>Read-only groups</span>
         <input className="input mono" value={roGroups} onChange={(e) => setROGroups(e.target.value)} placeholder="staff" />
-        <small>Members can look at everything (secret values hidden) but change nothing. Someone in both lists gets full access.</small></label>
+        <small>Members can look at everything{inBridge ? "" : " (secret values hidden)"} but change nothing. Someone in both lists gets full access.</small></label>
       {noGroups && (
         <label className="check"><input type="checkbox" checked={anyone} onChange={(e) => setAnyone(e.target.checked)} />
           Let in anyone {name || "the provider"} lets in, without a group</label>
@@ -231,8 +232,8 @@ export function SessionsCard() {
       title: keepCurrent ? "Sign out every other browser?" : "Sign out everywhere?", danger: true,
       confirmLabel: "Sign out", busyLabel: "Signing out",
       body: keepCurrent
-        ? <>Every other browser has to sign in again. Agents using the API token are not affected; rotate <span className="mono">data/api-token</span> for that.</>
-        : <>Every browser, this one included, has to sign in again. Agents using the API token are not affected.</>,
+        ? <>Every other browser has to sign in again. {!inBridge && <>Agents using the API token are not affected; rotate <span className="mono">data/api-token</span> for that.</>}</>
+        : <>Every browser, this one included, has to sign in again. {!inBridge && "Agents using the API token are not affected."}</>,
       run: async () => {
         const r = await api.revokeSessions(keepCurrent);
         toast({ title: `${r.revoked} session${r.revoked === 1 ? "" : "s"} signed out` });
@@ -256,7 +257,7 @@ export function SessionsCard() {
           <tbody>
             {q.data.map((x) => (
               <tr key={x.id}>
-                <td>{x.method === "oidc" ? x.who : x.method === "token" ? "API token" : x.method === "viewer-token" ? "Read-only token" : "Password"}
+                <td>{x.method === "oidc" ? x.who : x.method === "token" ? tokenName.charAt(0).toUpperCase() + tokenName.slice(1) : x.method === "viewer-token" ? "Read-only token" : "Password"}
                   {x.role === "viewer" && <> <span className="pill">read-only</span></>}</td>
                 <td className="muted" title={x.userAgent}>{device(x.userAgent)}</td>
                 <td className="mono muted" style={{ fontSize: 12 }}>{x.ip}</td>

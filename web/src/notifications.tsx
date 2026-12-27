@@ -4,6 +4,7 @@ import { api, type AlertChannel, type AlertResult, type Alerts, type AlertsInput
 import { ChatFields, type Chat } from "./chatChannels";
 import { ago, describeError, Icon, useConfirm, useToast } from "./ui";
 import { Waiting } from "./loading";
+import { appName, inBridge } from "./app";
 
 // Notifications: this panel is a PWA, and each browser that turns them on
 // gets alerts as Web Push notifications (phones too, once Passify is added
@@ -158,7 +159,9 @@ function DevicesCard({ a }: { a: Alerts }) {
         <div>
           <div className="card-title">Notifications</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            Hear about failed deploys and backups, sites and servers that are down, a filling disk, high CPU or memory and crashing containers on your phone and computer. Turn notifications on in each browser you want them in.
+            {inBridge ? "Hear when an instance goes quiet, and everything the instances that send their notifications through Bridge raise. "
+              : "Hear about failed deploys and backups, sites and servers that are down, a filling disk, high CPU or memory and crashing containers on your phone and computer. "}
+            Turn notifications on in each browser you want them in.
           </div>
         </div>
         <span className={"pill " + (a.devices.length || elsewhere ? "ok" : "warn")}>
@@ -230,8 +233,8 @@ function ThisDevice({ state, label }: { state: PushState; label?: string }) {
     case "on": return label ? <>Gets notifications as “{label}”.</> : <>Subscribed in this browser, but not on this server's list.</>;
     case "off": return <>Doesn't get notifications yet.</>;
     case "denied": return <>Notifications are blocked for this site. Allow them in the browser's site settings, then reload.</>;
-    case "ios-install": return <>On iPhone and iPad, add Passify to the Home Screen first (Share → Add to Home Screen), open it from there, and turn notifications on.</>;
-    case "insecure": return <>Notifications need HTTPS. Open the panel at its domain, or through an SSH tunnel at http://localhost:7171.</>;
+    case "ios-install": return <>On iPhone and iPad, add {appName} to the Home Screen first (Share → Add to Home Screen), open it from there, and turn notifications on.</>;
+    case "insecure": return <>Notifications need HTTPS. Open the panel at its domain, or through an SSH tunnel at http://localhost:{inBridge ? 7272 : 7171}.</>;
     default: return <>This browser can't receive push notifications.</>;
   }
 }
@@ -334,7 +337,7 @@ function ChannelsForm({ a, onDirty }: { a: Alerts; onDirty: (dirty: boolean) => 
     <div className="card card-pad">
       <div className="card-head">
         <div style={{ minWidth: 0 }}>
-          <div className="card-title">Other Channels and What Raises an Alert</div>
+          <div className="card-title">{inBridge ? "Other channels" : "Other Channels and What Raises an Alert"}</div>
           <div className="muted" style={{ fontSize: 13 }}>Email goes through your SMTP server or Resend. The webhook gets a JSON POST. Everything set up here gets every alert.</div>
         </div>
         <span className={"pill " + (a.email ? "ok" : "")}>{a.email ? `email via ${a.email.provider === "smtp" ? "SMTP" : "Resend"}` : "no email"}</span>
@@ -390,23 +393,25 @@ function ChannelsForm({ a, onDirty }: { a: Alerts; onDirty: (dirty: boolean) => 
         <input className="input mono" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value.trim())} placeholder="https://hooks.example.com/…" />
         <small>Gets a JSON POST with title, message, severity and kind (and "text", for Slack-style receivers).</small></label>
       <ChatFields v={chat} set={(p) => setChat((c) => ({ ...c, ...p }))} hasBot={!!a.telegram?.hasBot} />
-      <div className="row" style={{ alignItems: "flex-end" }}>
-        <label className="check" style={{ height: 38 }}><input type="checkbox" checked={failed} onChange={(e) => setFailed(e.target.checked)} /> Failed deploys, rollbacks and restarts</label>
-        <label className="field" style={{ width: 210 }}><span>Disk alert below (% free, 0 = off)</span>
-          <input className="input" type="number" min={0} max={90} value={disk} onChange={(e) => setDisk(+e.target.value)} /></label>
-      </div>
-      <div className="row" style={{ alignItems: "flex-end" }}>
-        <label className="check" style={{ height: 38 }}><input type="checkbox" checked={restarts} onChange={(e) => setRestarts(e.target.checked)} /> Containers that keep restarting</label>
-        <label className="field" style={{ width: 150 }}><span>CPU alert at (%)</span>
-          <input className="input" type="number" min={0} max={100} value={cpu} onChange={(e) => setCpu(+e.target.value)} /></label>
-        <label className="field" style={{ width: 150 }}><span>Memory alert at (%)</span>
-          <input className="input" type="number" min={0} max={100} value={mem} onChange={(e) => setMem(+e.target.value)} /></label>
-      </div>
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <label className="check" title="After two minutes without a sign of life, naming the services that run there; and again when it's back."><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} /> Servers that go offline</label>
-        <label className="check" title="Looked at once a day: missing, or running out within 14 days."><input type="checkbox" checked={certs} onChange={(e) => setCerts(e.target.checked)} /> Certificates that are missing or about to run out</label>
-      </div>
-      <div className="faint" style={{ fontSize: 12 }}>Every server is checked, and alerts about another one name it. CPU and memory use the 5-minute average; 0 turns one off. Failed backups always raise an alert, and so does a domain whose uptime check fails. A lasting problem repeats once a day.</div>
+      {!inBridge && <>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <label className="check" style={{ height: 38 }}><input type="checkbox" checked={failed} onChange={(e) => setFailed(e.target.checked)} /> Failed deploys, rollbacks and restarts</label>
+          <label className="field" style={{ width: 210 }}><span>Disk alert below (% free, 0 = off)</span>
+            <input className="input" type="number" min={0} max={90} value={disk} onChange={(e) => setDisk(+e.target.value)} /></label>
+        </div>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <label className="check" style={{ height: 38 }}><input type="checkbox" checked={restarts} onChange={(e) => setRestarts(e.target.checked)} /> Containers that keep restarting</label>
+          <label className="field" style={{ width: 150 }}><span>CPU alert at (%)</span>
+            <input className="input" type="number" min={0} max={100} value={cpu} onChange={(e) => setCpu(+e.target.value)} /></label>
+          <label className="field" style={{ width: 150 }}><span>Memory alert at (%)</span>
+            <input className="input" type="number" min={0} max={100} value={mem} onChange={(e) => setMem(+e.target.value)} /></label>
+        </div>
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          <label className="check" title="After two minutes without a sign of life, naming the services that run there; and again when it's back."><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} /> Servers that go offline</label>
+          <label className="check" title="Looked at once a day: missing, or running out within 14 days."><input type="checkbox" checked={certs} onChange={(e) => setCerts(e.target.checked)} /> Certificates that are missing or about to run out</label>
+        </div>
+        <div className="faint" style={{ fontSize: 12 }}>Every server is checked, and alerts about another one name it. CPU and memory use the 5-minute average; 0 turns one off. Failed backups always raise an alert, and so does a domain whose uptime check fails. A lasting problem repeats once a day.</div>
+      </>}
       {err && <div className="error-box"><b>{err.title}</b>{err.body && <div>{err.body}</div>}</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : "Save"}</button>
