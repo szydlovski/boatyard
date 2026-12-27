@@ -18,10 +18,7 @@ func health(ctx context.Context) error {
 		return err
 	}
 	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
-		host = "127.0.0.1"
-		if ip != nil && ip.To4() == nil {
-			host = "::1"
-		}
+		host = "localhost" // over IPv4 or IPv6, whichever answers
 	}
 	scheme := "http"
 	if os.Getenv("BRIDGE_TLS_CERT") != "" {

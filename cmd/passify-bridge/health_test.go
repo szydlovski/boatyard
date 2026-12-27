@@ -20,7 +20,7 @@ func TestHealth(t *testing.T) {
 	defer secure.Close()
 	_, port, _ := strings.Cut(strings.TrimPrefix(plain.URL, "http://"), ":")
 
-	for _, listen := range []string{"127.0.0.1:" + port, "0.0.0.0:" + port, ":" + port} {
+	for _, listen := range []string{"127.0.0.1:" + port, "0.0.0.0:" + port, "[::]:" + port, ":" + port} {
 		t.Setenv("BRIDGE_LISTEN", listen)
 		if err := health(t.Context()); err != nil {
 			t.Errorf("%s: %v", listen, err)
