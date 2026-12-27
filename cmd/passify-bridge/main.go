@@ -97,7 +97,7 @@ func accessToken(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	t := "pfb_" + secret.Token(32)
+	t := "pbt_" + secret.Token(32)
 	return t, os.WriteFile(path, []byte(t+"\n"), 0o600)
 }
 

@@ -43,7 +43,14 @@ function itemPath(x: Item): string {
   return "/";
 }
 
-const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+// The message without the name in front, which the title has already.
+function message(x: Item) {
+  const t = x.what && x.message.startsWith(x.what + ": ") ? x.message.slice(x.what.length + 2) : x.message;
+  return x.what && t.startsWith(x.what) ? t : t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+// Worth showing, the worst first.
+export const pressing = (xs: Item[]) => xs.filter((i) => i.level !== "hint").sort((a, b) => Number(b.level === "bad") - Number(a.level === "bad"));
 
 // Attention is one thing to look at. "at" names the instance where that
 // isn't clear from the page.
@@ -53,7 +60,7 @@ export function Attention({ x, at }: { x: Item; at: Instance | { panel?: string;
     <Line tone={x.level === "bad" ? "bad" : "warn"} label={x.what ? kinds[x.kind] ?? "" : ""}
       title={<>{at.name && <><Link to={`/instances/${at.id}`} className="muted">{at.name}</Link><span className="faint"> / </span></>}
         <Out panel={at.panel} to={itemPath(x)} className="attention-what">{what}</Out></>}>
-      {sentence(x.message)}
+      {message(x)}
     </Line>
   );
 }

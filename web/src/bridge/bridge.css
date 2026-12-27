@@ -31,3 +31,5 @@
 .t td.cut { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .t td.wrap { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .t td.cut { max-width: none; } .filters .input { max-width: none; } }
+.tabbar { grid-template-columns: repeat(4, 1fr); }
+.metric-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }

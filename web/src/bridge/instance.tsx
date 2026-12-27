@@ -7,7 +7,7 @@ import { ago, Crumbs, Empty, Icon, Menu, useConfirm, useReadOnly, useTick, useTo
 import { bytes, Metric, rate, type Point } from "../metrics";
 import { isGone, SkelCards, Waiting } from "../loading";
 import { bridge, type InstancePage as Page, type Server, type Stat } from "./api";
-import { AlertLine, Attention, instanceState, ofBytes, Out, Pill, plural, Share } from "./parts";
+import { AlertLine, Attention, instanceState, ofBytes, Out, Pill, plural, pressing, Share } from "./parts";
 import { ServiceTable } from "./services";
 
 export function InstancePage() {
@@ -29,7 +29,7 @@ export function InstancePage() {
 
 function Loaded({ x }: { x: Page }) {
   const st = instanceState[x.state];
-  const items = x.attention.filter((i) => i.level !== "hint");
+  const items = pressing(x.attention);
   const names = new Map(x.servers.map((s) => [s.id, s.name]));
   return (
     <>
@@ -124,7 +124,7 @@ function ServerCard({ s, on, toggle, panel }: { s: Server; on: boolean; toggle?:
       </> : <div className="muted" style={{ fontSize: 13 }}>{s.lastSeen ? `Last seen ${ago(s.lastSeen)}.` : "No measurements yet."}</div>}
       <div className="faint" style={{ fontSize: 12, display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
         <span>{[s.cpus && plural(s.cpus, "core"), s.memory && bytes(s.memory, 0), plural(s.containers, "container"), s.docker && "Docker " + s.docker].filter(Boolean).join(" · ")}</span>
-        {toggle && <button type="button" className="link-btn ro-keep" onClick={toggle} aria-expanded={on}>{on ? "Hide history" : "History"}</button>}
+        {toggle && <button type="button" className="link-btn ro-keep" style={{ whiteSpace: "nowrap" }} onClick={toggle} aria-expanded={on}>{on ? "Hide history" : "History"}</button>}
       </div>
     </div>
   );

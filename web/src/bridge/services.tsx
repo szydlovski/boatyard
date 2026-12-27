@@ -44,7 +44,7 @@ export function ServicesPage() {
           <input className="input" type="search" placeholder="Search by name, project, instance, server or address" aria-label="Search services" value={find} onChange={(e) => set("q", e.target.value)} />
           <div className="seg">
             <button type="button" className={"ro-keep" + (only === "all" ? " on" : "")} onClick={() => set("show", "")}>All {q.data.length}</button>
-            <button type="button" className={"ro-keep" + (only === "wrong" ? " on" : "")} onClick={() => set("show", "wrong")}>Not right {bad}</button>
+            <button type="button" className={"ro-keep" + (only === "wrong" ? " on" : "")} onClick={() => set("show", "wrong")}>Need a look {bad}</button>
           </div>
         </div>
         {rows.length ? <ServiceTable rows={rows} /> : <div className="muted">{find ? "Nothing matches." : "Every service is as it should be."}</div>}
