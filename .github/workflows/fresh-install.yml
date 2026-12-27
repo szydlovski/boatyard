@@ -53,7 +53,8 @@ jobs:
         run: |
           (cd web && pnpm install --frozen-lockfile && pnpm run build)
           mkdir -p dist
-          VERSION="0.0.0-e2e.${GITHUB_SHA::7}"
+          # Newer than any release: Passify refuses to go back without being told.
+          VERSION="999.0.0-e2e.${GITHUB_SHA::7}"
           CGO_ENABLED=0 go build -trimpath -tags embedpanel -ldflags "-s -w -X main.version=$VERSION -X passify/internal/mcp.Version=$VERSION" \
             -o dist/passifyd-linux-amd64 ./cmd/passifyd
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X passify/internal/mcp.Version=$VERSION" -o dist/passify-linux-amd64 ./cmd/passify
