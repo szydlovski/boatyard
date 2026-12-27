@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/store"
+	"passify/internal/settings"
 )
 
 // Web Push: browsers that turned on notifications in the panel hand us a
@@ -71,7 +71,7 @@ func (n *Notifier) vapidKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
 		}
 		return ecdsa.ParseRawPrivateKey(elliptic.P256(), d)
 	}
-	if !errors.Is(err, store.ErrNotFound) {
+	if !errors.Is(err, settings.ErrNotFound) {
 		return nil, err
 	}
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -103,7 +103,7 @@ func (n *Notifier) PublicKey(ctx context.Context) (string, error) {
 func (n *Notifier) devices(ctx context.Context) ([]Device, error) {
 	out := []Device{}
 	b, err := n.st.Setting(ctx, keyDevices)
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, settings.ErrNotFound) {
 		return out, nil
 	}
 	if err != nil {
@@ -185,7 +185,7 @@ func (n *Notifier) Unsubscribe(ctx context.Context, id string) error {
 		}
 	}
 	if len(out) == len(ds) {
-		return store.ErrNotFound
+		return settings.ErrNotFound
 	}
 	return n.saveDevices(ctx, out)
 }

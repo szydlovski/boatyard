@@ -64,7 +64,7 @@ function Results({ r }: { r: AlertTest | null }) {
   );
 }
 
-const channelName = { push: "Notification", email: "Email", webhook: "Webhook", discord: "Discord", telegram: "Telegram" } as const;
+const channelName = { push: "Notification", email: "Email", webhook: "Webhook", discord: "Discord", telegram: "Telegram", bridge: "Passify Bridge" } as const;
 
 function ResultLine({ x }: { x: AlertResult }) {
   return (

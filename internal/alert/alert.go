@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/store"
+	"passify/internal/settings"
 )
 
 const keyConfig = "alerts"
@@ -63,6 +63,8 @@ type Alert struct {
 	// Instance is the Passify instance's name, so alerts from several
 	// instances can be told apart; filled in when sent.
 	Instance string `json:"instance,omitempty"`
+	// Own is about the relay itself: it never goes through it.
+	Own bool `json:"-"`
 }
 
 // Result is how one destination took an alert.
@@ -71,11 +73,13 @@ type Result struct {
 	Target  string `json:"target"`  // device label, recipients, URL host
 	OK      bool   `json:"ok"`
 	Error   string `json:"error,omitempty"`
+	// Pending: Passify Bridge hasn't confirmed yet that it took it.
+	Pending bool `json:"pending,omitempty"`
 }
 
 // Notifier sends alerts.
 type Notifier struct {
-	st   *store.Store
+	st   settings.Store
 	log  *slog.Logger
 	http *http.Client
 	// PanelURL is the panel's public URL ("" if none): the link in
@@ -83,6 +87,12 @@ type Notifier struct {
 	PanelURL func() string
 	// Instance is the instance's name ("Passify" until it is renamed).
 	Instance func() string
+	// Relay, when set, may take over the delivery of an alert (Passify
+	// Bridge). Whoever takes one sees to it that it arrives, if need be with
+	// DeliverOwn, and puts it among the recent ones with Record.
+	Relay func(context.Context, Sent) (Result, bool)
+	// OnSent hears of every alert this Notifier delivered itself.
+	OnSent func(Sent)
 	// resendURL is Resend's API, swapped in tests.
 	resendURL string
 	// telegramURL is Telegram's bot API, and now the clock, for tests.
@@ -102,12 +112,14 @@ type Notifier struct {
 // Sent is an alert as it went out.
 type Sent struct {
 	Alert
+	ID      string    `json:"id"`
 	At      time.Time `json:"at"`
 	Results []Result  `json:"results"`
 	Error   string    `json:"error,omitempty"`
 }
 
-func New(st *store.Store, log *slog.Logger) *Notifier {
+// New returns a Notifier that keeps its configuration in st.
+func New(st settings.Store, log *slog.Logger) *Notifier {
 	return &Notifier{st: st, log: log, http: &http.Client{Timeout: 20 * time.Second}, last: map[string]time.Time{},
 		PanelURL: func() string { return "" }, Instance: func() string { return "Passify" }, resendURL: "https://api.resend.com/emails",
 		telegramURL: "https://api.telegram.org", now: time.Now}
@@ -115,7 +127,7 @@ func New(st *store.Store, log *slog.Logger) *Notifier {
 
 func (n *Notifier) Config(ctx context.Context) (Config, error) {
 	b, err := n.st.Setting(ctx, keyConfig)
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, settings.ErrNotFound) {
 		return DefaultConfig(), nil
 	}
 	if err != nil {
@@ -194,6 +206,37 @@ func (n *Notifier) deliver(ctx context.Context, a Alert, only Only) ([]Result, e
 	if a.Instance == "" {
 		a.Instance = n.Instance()
 	}
+	s := Sent{Alert: a, ID: "alr_" + randomID(), At: time.Now().UTC()}
+	if n.Relay != nil && !a.Own && a.Kind != "test" {
+		if r, ok := n.Relay(ctx, s); ok {
+			return []Result{r}, nil
+		}
+	}
+	return n.deliverOwn(ctx, s, only)
+}
+
+// DeliverOwn sends an alert that a relay took but couldn't pass on.
+func (n *Notifier) DeliverOwn(ctx context.Context, s Sent) error {
+	_, err := n.deliverOwn(ctx, s, Only{})
+	return err
+}
+
+// Record puts an alert among the recent ones, or changes the one there.
+func (n *Notifier) Record(s Sent) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if i := slices.IndexFunc(n.recent, func(x Sent) bool { return x.ID == s.ID }); i >= 0 {
+		n.recent[i] = s
+		return
+	}
+	n.recent = append([]Sent{s}, n.recent...)
+	if len(n.recent) > 30 {
+		n.recent = n.recent[:30]
+	}
+}
+
+func (n *Notifier) deliverOwn(ctx context.Context, s Sent, only Only) ([]Result, error) {
+	a := s.Alert
 	cfg, err := n.Config(ctx)
 	if err != nil {
 		return nil, err
@@ -231,8 +274,7 @@ func (n *Notifier) deliver(ctx context.Context, a Alert, only Only) ([]Result, e
 		}
 	}
 	err = errors.Join(errs...)
-	s := Sent{Alert: a, At: time.Now().UTC(), Results: results}
-	if s.Results == nil {
+	if s.Results = results; s.Results == nil {
 		s.Results = []Result{}
 	}
 	if err != nil {
@@ -242,15 +284,15 @@ func (n *Notifier) deliver(ctx context.Context, a Alert, only Only) ([]Result, e
 		}
 	}
 	n.log.Info("alert", "kind", a.Kind, "title", a.Title, "destinations", len(results))
-	n.mu.Lock()
 	if len(results) == 0 { // tried again until there is somewhere to send it
+		n.mu.Lock()
 		n.recent = slices.DeleteFunc(n.recent, func(x Sent) bool { return len(x.Results) == 0 && x.Kind == a.Kind && x.Title == a.Title })
+		n.mu.Unlock()
 	}
-	n.recent = append([]Sent{s}, n.recent...)
-	if len(n.recent) > 30 {
-		n.recent = n.recent[:30]
+	n.Record(s)
+	if n.OnSent != nil && a.Kind != "test" {
+		n.OnSent(s)
 	}
-	n.mu.Unlock()
 	return results, err
 }
 

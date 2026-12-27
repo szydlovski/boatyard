@@ -91,6 +91,8 @@ type Engine struct {
 	caddy  *proxy.Caddy
 	log    *slog.Logger
 
+	onContainer atomic.Pointer[func()] // see OnContainerEvent
+
 	// server is the remote server this view drives; "" is the main server.
 	server string
 

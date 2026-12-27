@@ -433,6 +433,7 @@ func run(log *slog.Logger) error {
 	go apiSrv.WatchUpgrades(ctx)
 	go collector.Run(ctx)    // after api.New, which takes its samples
 	go apiSrv.WatchLoop(ctx) // servers, sites and certificates
+	go apiSrv.BridgeLoop(ctx)
 	// Now that the API's hook (previews, access logs for analytics) is in place.
 	go func() {
 		if err := eng.ReleaseRoutes(ctx); err != nil {

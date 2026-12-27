@@ -111,6 +111,10 @@ func (e *Engine) readHere(r *hereRead) {
 	close(r.done)
 }
 
+// OnContainerEvent registers fn to hear that something happened to a
+// container of the main server. It must return at once.
+func (e *Engine) OnContainerEvent(fn func()) { e.main.onContainer.Store(&fn) }
+
 // WatchDocker follows what happens to containers on the main server, until
 // ctx ends.
 func (e *Engine) WatchDocker(ctx context.Context) {
@@ -129,6 +133,9 @@ func (e *Engine) WatchDocker(ctx context.Context) {
 				select {
 				case <-res.Messages:
 					dockerChanged()
+					if fn := e.onContainer.Load(); fn != nil {
+						(*fn)()
+					}
 				case err := <-res.Err:
 					e.here.watched.Store(false)
 					if ctx.Err() == nil {

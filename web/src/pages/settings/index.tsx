@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { Crumbs, SectionLayout, useReadOnly, useToast } from "../../ui";
 import { NotificationsSection } from "../../notifications";
+import { BridgeSection } from "./bridge";
 import { LogHistoryCard } from "../../logHistory";
 import { RegistriesCard } from "../../registries";
 import { DeployTokensCard } from "../../deployTokens";
@@ -34,6 +35,7 @@ const sections = [
   { id: "backups", label: "Backups", icon: "backups" },
   { id: "integrations", label: "Integrations", icon: "plug" },
   { id: "alerts", label: "Alerts", icon: "bell" },
+  { id: "bridge", label: "Passify Bridge", icon: "eye" },
   { id: "servers", label: "Servers & updates", icon: "server" },
 ] as const;
 
@@ -94,6 +96,7 @@ export function Settings() {
       <LogHistoryCard />
     </>,
     alerts: <NotificationsSection />,
+    bridge: <BridgeSection />,
     servers: <>
       <ServersSettings />
       <SharedPostgresCard />

@@ -115,6 +115,12 @@ Everyday:
   domains remove <service> <host> [--path /api]
   domains cert <host>        get its certificate through the connected DNS zone
                              now, before the domain points at the server
+  bridge                     the connection to Passify Bridge, the app that
+                             watches several Passifys
+  bridge join <code>         report to a Bridge: shows what is sent first,
+                             --yes connects
+  bridge alerts on|off       send notifications through Bridge, or not
+  bridge leave               disconnect (needs --yes)
   registries                 logins for private image registries
   registries add <host> --username <name>
                              save one (password or token on stdin)
@@ -270,6 +276,8 @@ func (a *app) main(ctx context.Context, args []string) error {
 		return a.cmdDB(ctx, c, rest)
 	case "jobs":
 		return a.cmdJobs(ctx, c, rest)
+	case "bridge":
+		return a.cmdBridge(ctx, c, rest)
 	case "traffic":
 		return a.cmdTraffic(ctx, c, rest)
 	case "drill":

@@ -1,7 +1,7 @@
 import { call } from "./client";
 
 export type AlertChannel = "push" | "email" | "webhook" | "discord" | "telegram";
-export interface AlertResult { channel: AlertChannel; target: string; ok: boolean; error?: string }
+export interface AlertResult { channel: AlertChannel | "bridge"; target: string; ok: boolean; error?: string; pending?: boolean }
 export interface AlertSent { kind: string; severity: string; title: string; message: string; link?: string; at: string; results: AlertResult[]; error?: string }
 export interface PushDevice { id: string; label: string; service: string; endpointHash: string; createdAt: string; lastSentAt?: string; lastError?: string }
 export interface SMTPSettings { host: string; port: number; username: string; password?: string; security: "starttls" | "tls" | "none" }

@@ -32,6 +32,7 @@ import (
 	"passify/internal/metrics"
 	"passify/internal/ops"
 	"passify/internal/proxy"
+	"passify/internal/report"
 	"passify/internal/secret"
 	"passify/internal/spec"
 	"passify/internal/stack"
@@ -86,6 +87,8 @@ type Server struct {
 	deliveries    deliverySeen
 	viewer        viewerCache
 	slow          slowAttention
+	bridge        *report.Sender
+	reported      reportCache
 }
 
 // Options are the panel-facing settings of the API server.
@@ -142,6 +145,9 @@ func (s *Server) With(o Options) *Server {
 	s.traffic = o.Traffic
 	s.wildcard = o.Wildcard
 	s.fleet = o.Fleet
+	if s.st != nil && s.alerts != nil {
+		s.bridge = s.newBridge()
+	}
 	return s
 }
 

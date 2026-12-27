@@ -16,11 +16,12 @@ import (
 	_ "modernc.org/sqlite"
 
 	"passify/internal/secret"
+	"passify/internal/settings"
 	"passify/internal/spec"
 )
 
 var (
-	ErrNotFound = errors.New("not found")
+	ErrNotFound = settings.ErrNotFound
 	ErrConflict = errors.New("already exists")
 )
 
@@ -966,6 +967,27 @@ func (s *Store) PruneJobRuns(ctx context.Context, serviceID, job string, keep in
 		SELECT id FROM operations WHERE service_id=? AND kind=? AND state NOT IN ('queued','running')
 		ORDER BY created_at DESC LIMIT -1 OFFSET ?)`, serviceID, "job:"+job, keep)
 	return err
+}
+
+// LastDeploys returns when each service was last deployed or rolled back.
+func (s *Store) LastDeploys(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT service_id, MAX(finished_at) FROM operations
+		WHERE state='succeeded' AND (kind='deploy' OR kind LIKE 'deploy %' OR kind LIKE 'rollback%') GROUP BY service_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var id, at string
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
+			out[id] = t
+		}
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) Ops(ctx context.Context, f OpFilter, limit int) ([]Operation, error) {

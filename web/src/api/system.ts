@@ -73,7 +73,18 @@ export type AutoUpdate = {
   gate: { ok: boolean; why?: string };
 };
 
+// The connection to Passify Bridge, the app that watches several instances.
+export interface BridgeLink {
+  connected: boolean; url?: string; joinedAt?: string; alerts: boolean; removed?: boolean;
+  lastAccepted?: string; failingSince?: string; error?: string; noChannels?: boolean;
+}
+
 export const systemApi = {
+  bridge: () => call<BridgeLink>("GET", "/system/bridge"),
+  checkBridgeCode: (code: string) => call<{ url: string }>("POST", "/system/bridge", { code, check: true }),
+  joinBridge: (code: string) => call<BridgeLink>("POST", "/system/bridge", { code }),
+  setBridge: (body: { alerts: boolean }) => call<BridgeLink>("PUT", "/system/bridge", body),
+  leaveBridge: () => call<BridgeLink>("DELETE", "/system/bridge"),
   attention: () => call<AttentionItem[]>("GET", "/attention"),
   session: () => call<Session>("GET", "/auth/session"),
   appearance: () => call<Appearance>("GET", "/appearance"),
