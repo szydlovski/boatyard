@@ -2,12 +2,19 @@ package e2e
 
 import (
 	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"passify/internal/bridge"
+	"passify/internal/secret"
 )
 
 // The passify CLI, as a program, against a real Passify.
@@ -232,6 +239,8 @@ func TestClientsCLI(t *testing.T) {
 	c.ok(words("drill"))
 	c.ok(words("drill run"), "passed")
 
+	testBridgeCLI(t, c, d)
+
 	if purge := c.ok(words("op services.delete id=e2e.production.web purge=1 --yes")); purge == "" {
 		t.Error("delete says nothing")
 	}
@@ -250,4 +259,56 @@ func TestClientsCLI(t *testing.T) {
 			}
 		}
 	}
+}
+
+// passify bridge, with a real Bridge at the other end.
+func testBridgeCLI(t *testing.T, c *cliRun, d *daemon) {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	box, err := secret.Open(filepath.Join(t.TempDir(), "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := bridge.OpenStore(filepath.Join(t.TempDir(), "bridge.db"), box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.Setup(ctx, st); err != nil {
+		t.Fatal(err)
+	}
+	b, err := bridge.New(ctx, st, "", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := httptest.NewServer(bridge.NewServer(b, bridge.Options{Token: "admin", Version: "e2e"}).Handler())
+	done := make(chan struct{})
+	go func() { d.srv.BridgeLoop(ctx); close(done) }()
+	defer func() { stop(); <-done; web.Close(); st.Close() }()
+	code, _, err := b.JoinCode(ctx, web.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c.ok(words("bridge"), "Not connected")
+	c.no(words("bridge alerts on"), "") // only once connected
+	c.no([]string{"bridge", "join", "nonsense", "--yes"}, "")
+	c.no([]string{"bridge", "join", code}, "--yes")
+	c.ok(words("bridge"), "Not connected")
+	c.ok([]string{"bridge", "join", code, "--yes"}, "Connected to "+strings.TrimPrefix(web.URL, "http://"))
+	c.no([]string{"bridge", "join", code, "--yes"}, "") // a code works once
+	var out string
+	for range 120 {
+		if out, _ = c.run("", "bridge"); strings.Contains(out, "Last report") {
+			break
+		}
+		sleepQuarter()
+	}
+	if !strings.Contains(out, "Last report") {
+		t.Errorf("no report reached Bridge:\n%s", out)
+	}
+	// Bridge has no channel yet, so this Passify keeps sending.
+	c.ok(words("bridge alerts on"), "Notifications:")
+	c.ok(words("bridge alerts off"), "Notifications: this Passify sends them")
+	c.no(words("bridge leave"), "--yes")
+	c.ok(words("bridge leave --yes"), "Not connected")
 }
