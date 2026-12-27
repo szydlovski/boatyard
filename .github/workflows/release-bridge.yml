@@ -13,6 +13,7 @@ name: release-bridge
 on:
   push:
     tags: ["bridge-v*.*.*"]
+    branches: ["claude/project-thread-qn2nlq"] # rehearsal
   workflow_dispatch:
     inputs:
       version:
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      TAG: ${{ startsWith(github.ref, 'refs/tags/bridge-v') && github.ref_name || format('bridge-v{0}', inputs.version) }}
+      TAG: ${{ startsWith(github.ref, 'refs/tags/bridge-v') && github.ref_name || format('bridge-v{0}', inputs.version || '0.1.0') }}
     steps:
       - uses: actions/checkout@v4
 
