@@ -4,6 +4,21 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.2.0 (2026-12-27)
+
+For people who run more than one Passify: Passify Bridge, a small separate app, shows all of them in one place and tells you when one goes quiet. Without Bridge nothing changes and nothing is sent. There is nothing to do after the update.
+
+### New
+
+- **Connect to Passify Bridge.** Paste a join code under Settings → Passify Bridge, or run `passify bridge join <code>`. Passify shows what it is going to send before it connects.
+- **What it sends**, every 30 seconds: servers and how busy they are, services and their state, backups, domains, what needs attention, and alerts. Never variables, service settings, logs or passwords. Bridge can't change anything in Passify.
+- **Send notifications through Bridge.** A switch that shows once you are connected, off by default. An alert that Bridge doesn't take within two minutes is sent by this Passify itself, so keep a channel set up here too.
+- To set up Bridge, see Passify Bridge in the documentation. It belongs on a small server away from the ones it watches.
+
+### Better
+
+- **Development builds know what they are.** A build that isn't a release says so, and it is only offered releases that are not older than itself.
+
 ## 2.1.0 (2026-12-27)
 
 Alerts now cover every server, not only the main one. Settings and history stay as they are. Your other servers update by themselves within a few minutes, and their alerts start then.

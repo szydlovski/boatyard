@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || format('bridge-v{0}', inputs.version) }}
+      TAG: ${{ startsWith(github.ref, 'refs/tags/bridge-v') && github.ref_name || format('bridge-v{0}', inputs.version) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,7 +83,7 @@ jobs:
         run: scripts/e2e-bridge/run.sh build/passifyd build/passify dist/passify-bridge-linux-amd64
 
       - name: Publish
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/bridge-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -92,7 +92,7 @@ jobs:
 
       # A pre-release can't be the latest one, so that takes it back.
       - name: Check that the latest release is still a Passify
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/bridge-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

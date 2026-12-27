@@ -8,6 +8,3 @@
   shows them.
 - A failure you have seen can be dismissed from the overview. Its history and
   logs stay.
-- An instance that runs a development or custom build says so and no longer
-  offers a release it is ahead of. It offers the release of its own number, or a
-  later one, once that is out.
