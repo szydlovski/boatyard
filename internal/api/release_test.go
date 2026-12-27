@@ -7,6 +7,8 @@ func TestNewerVersion(t *testing.T) {
 		latest, current string
 		want            bool
 	}{
+		{"v1.6.4", "2.1.0-try.ab12cd3", false},
+		{"v2.1.0", "2.1.0-try.ab12cd3", true},
 		{"0.2.0", "0.1.9", true},
 		{"0.10.0", "0.9.0", true},
 		{"1.0.0", "1.0.0", false},

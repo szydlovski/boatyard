@@ -254,14 +254,15 @@ func semver(v string) ([3]int, bool) {
 	return changelog.Number(v)
 }
 
-// newerVersion: latest is a release newer than current, or current is a
-// development build.
+// newerVersion: latest is a release newer than current. A development build
+// is offered the release of its own number too, as a way back to a released
+// build, but not an older one; without a number it is offered any.
 func newerVersion(latest, current string) bool {
 	if _, ok := semver(latest); !ok {
 		return false
 	}
 	if _, ok := semver(current); !ok {
-		return true
+		return !changelog.Newer(current, latest)
 	}
 	return changelog.Newer(latest, current)
 }
