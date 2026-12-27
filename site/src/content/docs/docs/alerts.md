@@ -7,15 +7,17 @@ description: Web Push to your phone, email, Discord, Telegram and webhooks for f
 
 - Failed deploys, rollbacks, and containers that keep restarting
 - Failed backups, failed cron runs and failed [restore drills](/docs/restore-drills/)
-- Less than 10% free disk on the data or Docker disk
+- Less than 10% free disk on a data or Docker disk
 - The 5-minute CPU or memory average reaching a threshold (90% by default)
+
+Disks, CPU, memory and restarting containers are checked on [every server](/docs/multi-server/) by the same rules. An alert about another server names it.
 
 Rules and thresholds are in **Settings → Alerts**. These have a switch of their own:
 
 | Alert | When | On |
 |---|---|---|
 | Site down, site up | A domain's [uptime check](/docs/domain-options/#uptime) fails three times in a row; and when it answers again | With the check |
-| Server offline, server online | A server hasn't reported, or couldn't be reached, for two minutes, with the services that run there; and when it's back | When you tick it |
+| Server offline, server online | A server hasn't reported, or couldn't be reached, for two minutes, with the services that run there; and when it's back | By default |
 | Certificates | Once a day: a certificate that runs out within 14 days (or in the last quarter of a short-lived one), or was never issued, with the reason when it's known | When you tick it |
 
 A problem that lasts is repeated once a day, also across a restart of Passify. Nothing is raised in the first three minutes after a start, when everything looks late.

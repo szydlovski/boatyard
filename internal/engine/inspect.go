@@ -2,11 +2,9 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -14,25 +12,13 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
+
+	"passify/internal/metrics"
+	"passify/internal/usage"
 )
 
-// ContainerStats is one sample of a container's resource use. Counters
-// (block and network I/O) are totals since the container started; the panel
-// turns consecutive samples into rates.
-type ContainerStats struct {
-	Name       string  `json:"name"`
-	Service    string  `json:"service,omitempty"` // compose service
-	Running    bool    `json:"running"`
-	CPU        float64 `json:"cpu"` // percent of one core
-	CPUs       int     `json:"cpus"`
-	Memory     uint64  `json:"memory"`
-	MemLimit   uint64  `json:"memLimit"`
-	BlockRead  uint64  `json:"blockRead"`
-	BlockWrite uint64  `json:"blockWrite"`
-	NetRx      uint64  `json:"netRx"`
-	NetTx      uint64  `json:"netTx"`
-	Pids       uint64  `json:"pids"`
-}
+// ContainerStats is one sample of a container's resource use.
+type ContainerStats = usage.Container
 
 // Stats samples every container of a service. Only containers that serve
 // (the live one, or every compose container) are included.
@@ -66,103 +52,12 @@ func (e *Engine) Stats(ctx context.Context, serviceID string) ([]ContainerStats,
 			defer wg.Done()
 			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
-			e.sample(sctx, id, &out[i])
+			e.main.samples.Read(sctx, e.docker, id, &out[i])
 		}(i, c.ID)
 	}
 	wg.Wait()
 	sort.Slice(out, func(i, j int) bool { return out[i].Service+out[i].Name < out[j].Service+out[j].Name })
 	return out, nil
-}
-
-// cpuSamples remembers each container's CPU counters. The use is the
-// difference of two samples, and Docker takes a second or two when it has to
-// make both.
-type cpuSamples struct {
-	mu  sync.Mutex
-	was map[string]cpuSample
-}
-
-type cpuSample struct {
-	at  time.Time
-	cpu container.CPUStats
-	use float64 // as it was worked out with it
-}
-
-const (
-	sampleMin = time.Second     // closer together they say little
-	sampleMax = 2 * time.Minute // the average of a longer time isn't "now"
-)
-
-// sample reads what a container uses now.
-func (e *Engine) sample(ctx context.Context, id string, o *ContainerStats) bool {
-	m := &e.main.samples
-	m.mu.Lock()
-	was, ok := m.was[id]
-	m.mu.Unlock()
-	ok = ok && time.Since(was.at) < sampleMax
-	res, err := e.docker.ContainerStats(ctx, id, client.ContainerStatsOptions{IncludePreviousSample: !ok})
-	if err != nil {
-		return false
-	}
-	defer res.Body.Close()
-	var st container.StatsResponse
-	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
-		return false
-	}
-	if ok {
-		st.PreCPUStats = was.cpu
-	}
-	fill(o, &st)
-	if ok && time.Since(was.at) < sampleMin {
-		o.CPU = was.use
-		return true
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.was == nil {
-		m.was = map[string]cpuSample{}
-	}
-	for id, s := range m.was {
-		if time.Since(s.at) > sampleMax {
-			delete(m.was, id)
-		}
-	}
-	m.was[id] = cpuSample{time.Now(), st.CPUStats, o.CPU}
-	return true
-}
-
-func fill(o *ContainerStats, st *container.StatsResponse) {
-	cpus := st.CPUStats.OnlineCPUs
-	if cpus == 0 {
-		cpus = uint32(len(st.CPUStats.CPUUsage.PercpuUsage))
-	}
-	o.CPUs = int(cpus)
-	cpuDelta := float64(st.CPUStats.CPUUsage.TotalUsage) - float64(st.PreCPUStats.CPUUsage.TotalUsage)
-	sysDelta := float64(st.CPUStats.SystemUsage) - float64(st.PreCPUStats.SystemUsage)
-	if cpuDelta > 0 && sysDelta > 0 {
-		o.CPU = cpuDelta / sysDelta * float64(cpus) * 100
-	}
-	// Like `docker stats`: page cache isn't the app's memory.
-	mem := st.MemoryStats.Usage
-	if v, ok := st.MemoryStats.Stats["inactive_file"]; ok && v < mem {
-		mem -= v
-	} else if v, ok := st.MemoryStats.Stats["total_inactive_file"]; ok && v < mem {
-		mem -= v
-	}
-	o.Memory, o.MemLimit = mem, st.MemoryStats.Limit
-	for _, b := range st.BlkioStats.IoServiceBytesRecursive {
-		switch strings.ToLower(b.Op) {
-		case "read":
-			o.BlockRead += b.Value
-		case "write":
-			o.BlockWrite += b.Value
-		}
-	}
-	for _, n := range st.Networks {
-		o.NetRx += n.RxBytes
-		o.NetTx += n.TxBytes
-	}
-	o.Pids = st.PidsStats.Current
 }
 
 // serving returns the containers that make up the running service: the live
@@ -394,50 +289,14 @@ func (e *Engine) volumeSizes(ctx context.Context) map[string]int64 {
 	return out
 }
 
-// ServiceUsage is the CPU and memory of a service's running containers.
-type ServiceUsage struct {
-	CPU    float64 // percent of one core
-	Memory uint64
-}
-
-// Usage samples every running Passify container once, summed per service,
-// and lists the services that have a container restarting.
-func (e *Engine) Usage(ctx context.Context) (map[string]ServiceUsage, []string, error) {
+// Usage is what the main server's Passify containers use, summed per
+// service, and the services that have a container restarting.
+func (e *Engine) Usage(ctx context.Context) (metrics.Containers, error) {
 	list, _, err := e.localContainers(ctx)
 	if err != nil {
-		return nil, nil, err
+		return metrics.Containers{}, err
 	}
-	out := map[string]ServiceUsage{}
-	var restarting []string
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	for _, c := range list {
-		id := c.Labels[LabelService]
-		if c.State == "restarting" && !slices.Contains(restarting, id) {
-			restarting = append(restarting, id)
-		}
-		if c.State != "running" {
-			continue
-		}
-		wg.Add(1)
-		go func(id, cid string) {
-			defer wg.Done()
-			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			defer cancel()
-			var cs ContainerStats
-			if !e.sample(sctx, cid, &cs) {
-				return
-			}
-			mu.Lock()
-			u := out[id]
-			u.CPU += cs.CPU
-			u.Memory += cs.Memory
-			out[id] = u
-			mu.Unlock()
-		}(id, c.ID)
-	}
-	wg.Wait()
-	return out, restarting, nil
+	return e.main.samples.Services(ctx, e.docker, list), nil
 }
 
 // ServiceAddr is the http:// address of a service's live container on the

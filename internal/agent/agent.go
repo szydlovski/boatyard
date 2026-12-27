@@ -1,6 +1,7 @@
 // Package agent runs passifyd on another server: it samples that machine
-// (CPU, memory, disks, network, Docker) every 15 seconds and sends the
-// samples to the main Passify, which stores and charts them like its own.
+// (CPU, memory, disks, network, its Passify containers) every 15 seconds and
+// sends the samples to the main Passify, which stores, charts and checks
+// them like its own.
 // The reply to each report carries the agent's side of the WireGuard mesh;
 // over the mesh the main server runs services here through the agent's
 // control API, and this server pulls their images from the main server.
@@ -27,6 +28,7 @@ import (
 
 	"passify/internal/mesh"
 	"passify/internal/metrics"
+	"passify/internal/usage"
 )
 
 // TokenPrefix marks agent tokens.
@@ -79,6 +81,7 @@ type Agent struct {
 	mu      sync.Mutex
 	pending []Sample
 	docker  *client.Client
+	sampler usage.Sampler
 
 	m meshState
 
@@ -104,6 +107,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	c.Store, c.Log = a, a.Log
 	c.Disks = func(context.Context) []string { return a.Disks }
 	c.DiskUsage = a.Usage
+	if a.docker != nil {
+		c.Containers = a.containers
+	}
 	a.Log.Info("reporting to", "server", a.Server)
 	a.meshBoot()
 	defer a.meshClose()
@@ -118,6 +124,15 @@ func (a *Agent) Run(ctx context.Context) error {
 		case <-t.C:
 		}
 	}
+}
+
+// containers is what Passify's containers here use, and which restart.
+func (a *Agent) containers(ctx context.Context) (metrics.Containers, error) {
+	list, err := usage.List(ctx, a.docker)
+	if err != nil {
+		return metrics.Containers{}, err
+	}
+	return a.sampler.Services(ctx, a.docker, list), nil
 }
 
 // SaveMetric queues a sample for the next report (metrics.Store).

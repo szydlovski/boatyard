@@ -58,7 +58,7 @@ func kinds(as []alert.Alert) string {
 
 func TestServerOfflineAlert(t *testing.T) {
 	f := fullServer(t)
-	in := f.inbox(t, map[string]any{"failedOperations": false})
+	in := f.inbox(t, map[string]any{"failedOperations": false, "serverOffline": false})
 	ctx := context.Background()
 	r, err := f.st.CreateServer(ctx, "node2", "hash")
 	if err != nil {
@@ -81,7 +81,7 @@ func TestServerOfflineAlert(t *testing.T) {
 		}
 		return got
 	}
-	step(10*time.Minute, "") // off by default
+	step(10*time.Minute, "") // turned off
 	f.want(200, "PUT", "/api/v1/system/alerts", map[string]any{"webhookUrl": f.hookURL(t), "failedOperations": false, "serverOffline": true}, nil)
 	step(90*time.Second, "")
 	got := step(3*time.Minute, "server_offline")

@@ -12,7 +12,9 @@ curl -fsSL https://passify.example.com/install.sh \
 
 It installs `passifyd` from your Passify (same version) as `passify-agent.service`. The plain command is `passifyd agent -server … -token …`. Agents need root, Docker and `ip` (iproute2), and they update themselves to follow the main server.
 
-An agent reports CPU, memory, disks, network and Docker every 15 seconds and joins a WireGuard mesh with the main server and every other agent.
+An agent reports CPU, memory, disks, network and what its Passify containers use every 15 seconds, and joins a WireGuard mesh with the main server and every other agent.
+
+The main server reports on itself the same way. It alone keeps the figures, checks them against the [alert rules](/docs/alerts/) and notices when a server goes quiet. An agent that can't reach it keeps about an hour of samples and sends them later: they fill in the charts, but raise no late alerts.
 
 ## Placement
 
@@ -40,7 +42,7 @@ An ordinary move copies nothing: a database starts empty, and volumes, bucket fi
 
 ## When a server can't be reached
 
-**Settings → Servers & updates** says so, and the rest of the panel keeps working. Services there can be deleted; what is left on the server is cleaned up when it answers again. An [alert](/docs/alerts/) for this is off until you tick it. A server can't be removed while something still runs on it.
+**Settings → Servers & updates** says so, and the rest of the panel keeps working. Services there can be deleted; what is left on the server is cleaned up when it answers again. An [alert](/docs/alerts/) tells you after two minutes, unless you turned it off. A server can't be removed while something still runs on it.
 
 If the link drops in the middle of a deploy, the deploy fails. When the server answers again, Passify runs a short **clean up**: the version that served before runs again, and what the failed deploy started is removed. A service with data never has two containers at work: before one starts, Passify asks the server which others run and stops them.
 

@@ -1,8 +1,9 @@
 // Package metrics keeps the server's history: every 15 s it samples CPU,
 // memory, load, disks, disk and network throughput, and CPU and memory per
-// service, stores the samples in SQLite (about a day as taken, 30 days as
-// 5-minute averages), and raises alerts on high CPU or memory and on
-// containers that keep restarting.
+// service. An Intake on the main server takes the samples of every server,
+// its own included: it stores them in SQLite (about a day as taken, 30 days
+// as 5-minute averages), and raises alerts on full disks, high CPU or memory
+// and containers that keep restarting.
 package metrics
 
 import (
@@ -10,8 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
 	"sync"
 	"time"
 )
@@ -41,7 +40,11 @@ type Sample struct {
 	Net       map[string]Rate  `json:"net,omitempty"`   // by interface
 	Disks     map[string]Disk  `json:"disks,omitempty"` // by path (data, Docker)
 	Services  map[string]Usage `json:"services,omitempty"`
-	n         int              // samples averaged into this one
+	// Restarting are the services with a container restarting; nil when
+	// nobody looked (agents before 2.1, or Docker didn't answer). Averages
+	// leave it out.
+	Restarting []string `json:"restarting,omitzero"`
+	n          int      // samples averaged into this one
 }
 
 type Rate struct {
@@ -66,18 +69,6 @@ type Containers struct {
 	Restarting []string         // services with a container restarting
 }
 
-// Rules are the alert thresholds (from the alert settings).
-type Rules struct {
-	CPUPercent    int  // 5-minute average over this alerts; 0 is off
-	MemoryPercent int  // same for memory
-	Restarts      bool // alert when a container keeps restarting
-}
-
-// Alert is what the collector wants to tell people.
-type Alert struct {
-	Kind, Severity, Title, Message string
-}
-
 // Store keeps samples (store.Store).
 type Store interface {
 	SaveMetric(ctx context.Context, server string, res int, ts time.Time, data []byte) error
@@ -88,7 +79,8 @@ type Store interface {
 // Local is the server id of the machine passifyd runs on.
 const Local = "local"
 
-// Collector samples, stores and alerts.
+// Collector samples the machine it runs on and hands the samples to Store:
+// an Intake on the main server, the next report on an agent.
 type Collector struct {
 	Store Store
 	// Server is whose samples these are: Local, or a remote server's id
@@ -98,9 +90,6 @@ type Collector struct {
 	Containers func(context.Context) (Containers, error)
 	Disks      func(context.Context) []string
 	DiskUsage  func(path string) (free, total uint64, err error)
-	Rules      func(context.Context) Rules
-	Alert      func(context.Context, Alert)
-	Names      func(context.Context) map[string]string // service id → project.env.name
 
 	proc     procReader
 	mu       sync.Mutex
@@ -109,11 +98,10 @@ type Collector struct {
 	latest   *Sample
 	acc      []Sample // the current 5-minute bucket
 	accStart time.Time
-	high     map[string]bool // alert state: cpu, memory, restart:<svc>
 }
 
 // New returns a collector reading /proc.
-func New() *Collector { return &Collector{proc: procReader{root: "/proc"}, high: map[string]bool{}} }
+func New() *Collector { return &Collector{proc: procReader{root: "/proc"}} }
 
 // Run samples every Interval until ctx ends.
 func (c *Collector) Run(ctx context.Context) {
@@ -166,7 +154,6 @@ func (c *Collector) Tick(ctx context.Context, now time.Time) {
 		avg.T = closed.Unix()
 		b, _ := json.Marshal(avg)
 		_ = c.Store.SaveMetric(ctx, c.server(), resAvg, closed, b)
-		c.checkLevels(ctx, avg)
 	}
 }
 
@@ -219,7 +206,7 @@ func (c *Collector) sample(ctx context.Context, now time.Time) (Sample, bool) {
 				continue
 			}
 			d := Disk{Used: total - free, Total: total}
-			if slices.Contains(slices.Collect(maps.Values(s.Disks)), d) {
+			if sameDisk(s.Disks, d) {
 				continue // the same file system under another path
 			}
 			s.Disks[p] = d
@@ -230,11 +217,22 @@ func (c *Collector) sample(ctx context.Context, now time.Time) (Sample, bool) {
 		cs, err := c.Containers(cctx)
 		cancel()
 		if err == nil {
-			s.Services = cs.Usage
-			c.checkRestarts(ctx, cs.Restarting)
+			s.Services, s.Restarting = cs.Usage, cs.Restarting
 		}
 	}
 	return s, true
+}
+
+// sameDisk reports whether d is already there. Its use may have changed a
+// little between two looks at it.
+func sameDisk(ds map[string]Disk, d Disk) bool {
+	const drift = 16 << 20
+	for _, x := range ds {
+		if x.Total == d.Total && max(x.Used, d.Used)-min(x.Used, d.Used) < drift {
+			return true
+		}
+	}
+	return false
 }
 
 // average folds samples into one: means of rates and levels, the last disk
@@ -278,96 +276,6 @@ func average(ss []Sample) Sample {
 	a.T = ss[len(ss)-1].T
 	a.n = len(ss)
 	return a
-}
-
-func (c *Collector) rules(ctx context.Context) Rules {
-	if c.Rules == nil {
-		return Rules{}
-	}
-	return c.Rules(ctx)
-}
-
-func (c *Collector) send(ctx context.Context, a Alert) {
-	if c.Alert != nil {
-		c.Alert(ctx, a)
-	}
-}
-
-// checkLevels alerts once when a 5-minute average crosses a threshold and
-// once more when it is 10 points under again.
-func (c *Collector) checkLevels(ctx context.Context, avg Sample) {
-	r := c.rules(ctx)
-	mem := 0.0
-	if avg.MemTotal > 0 {
-		mem = float64(avg.MemUsed) * 100 / float64(avg.MemTotal)
-	}
-	for _, x := range []struct {
-		key, what string
-		limit     int
-		v         float64
-	}{{"cpu", "CPU", r.CPUPercent, avg.CPU}, {"memory", "Memory", r.MemoryPercent, mem}} {
-		c.mu.Lock()
-		high := c.high[x.key]
-		c.mu.Unlock()
-		switch {
-		case x.limit <= 0:
-		case !high && x.v >= float64(x.limit):
-			c.setHigh(x.key, true)
-			c.send(ctx, Alert{Kind: x.key + "_high", Severity: "warning",
-				Title:   fmt.Sprintf("%s at %.0f%%", x.what, x.v),
-				Message: fmt.Sprintf("%s usage averaged %.0f%% over the last 5 minutes (alert at %d%%). The Server page shows which services use the most.", x.what, x.v, x.limit)})
-		case high && x.v < float64(x.limit-10):
-			c.setHigh(x.key, false)
-			c.send(ctx, Alert{Kind: x.key + "_ok", Severity: "info",
-				Title: fmt.Sprintf("%s back down to %.0f%%", x.what, x.v), Message: fmt.Sprintf("%s usage averaged %.0f%% over the last 5 minutes.", x.what, x.v)})
-		}
-	}
-}
-
-func (c *Collector) setHigh(k string, v bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.high[k] = v
-}
-
-// checkRestarts alerts once per service when its container starts
-// restarting, and forgets it once it runs again.
-func (c *Collector) checkRestarts(ctx context.Context, restarting []string) {
-	now := map[string]bool{}
-	for _, id := range restarting {
-		now["restart:"+id] = true
-	}
-	c.mu.Lock()
-	var fresh []string
-	for k := range now {
-		if !c.high[k] {
-			c.high[k] = true
-			fresh = append(fresh, k[len("restart:"):])
-		}
-	}
-	for k := range maps.Clone(c.high) {
-		if len(k) > 8 && k[:8] == "restart:" && !now[k] {
-			delete(c.high, k)
-		}
-	}
-	c.mu.Unlock()
-	if len(fresh) == 0 || !c.rules(ctx).Restarts {
-		return
-	}
-	slices.Sort(fresh)
-	var names map[string]string
-	if c.Names != nil {
-		names = c.Names(ctx)
-	}
-	for _, id := range fresh {
-		name := names[id]
-		if name == "" {
-			name = id
-		}
-		c.send(ctx, Alert{Kind: "container_restarting", Severity: "critical",
-			Title:   name + " keeps restarting",
-			Message: "Its container exits and Docker starts it again. Its logs show why: passify logs " + name + "."})
-	}
 }
 
 func (c *Collector) server() string {

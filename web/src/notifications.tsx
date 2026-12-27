@@ -406,7 +406,7 @@ function ChannelsForm({ a, onDirty }: { a: Alerts; onDirty: (dirty: boolean) => 
         <label className="check" title="After two minutes without a sign of life, naming the services that run there; and again when it's back."><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} /> Servers that go offline</label>
         <label className="check" title="Looked at once a day: missing, or running out within 14 days."><input type="checkbox" checked={certs} onChange={(e) => setCerts(e.target.checked)} /> Certificates that are missing or about to run out</label>
       </div>
-      <div className="faint" style={{ fontSize: 12 }}>CPU and memory use the 5-minute average; 0 turns one off. Failed backups always raise an alert, and so does a domain whose uptime check fails. A lasting problem repeats once a day.</div>
+      <div className="faint" style={{ fontSize: 12 }}>Every server is checked, and alerts about another one name it. CPU and memory use the 5-minute average; 0 turns one off. Failed backups always raise an alert, and so does a domain whose uptime check fails. A lasting problem repeats once a day.</div>
       {err && <div className="error-box"><b>{err.title}</b>{err.body && <div>{err.body}</div>}</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : "Save"}</button>

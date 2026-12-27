@@ -34,10 +34,10 @@ type Config struct {
 	WebhookURL string `json:"webhookUrl,omitempty"`
 	// FailedOperations alerts on failed deploys, rollbacks and restarts.
 	FailedOperations bool `json:"failedOperations"`
-	// DiskFreePercent alerts when free space on the data or Docker disk
+	// DiskFreePercent alerts when free space on a server's data or Docker disk
 	// drops below this; 0 turns it off.
 	DiskFreePercent int `json:"diskFreePercent"`
-	// CPUPercent and MemoryPercent alert when the server's 5-minute average
+	// CPUPercent and MemoryPercent alert when a server's 5-minute average
 	// reaches them; 0 turns them off.
 	CPUPercent    int `json:"cpuPercent"`
 	MemoryPercent int `json:"memoryPercent"`
@@ -47,9 +47,10 @@ type Config struct {
 }
 
 // DefaultConfig: failed operations, under 10 % free disk, 90 % CPU or
-// memory, and restarting containers.
+// memory, restarting containers, and servers that go offline.
 func DefaultConfig() Config {
-	return Config{FailedOperations: true, DiskFreePercent: 10, CPUPercent: 90, MemoryPercent: 90, Restarts: true}
+	return Config{FailedOperations: true, DiskFreePercent: 10, CPUPercent: 90, MemoryPercent: 90, Restarts: true,
+		Channels: Channels{ServerOffline: true}}
 }
 
 // Alert is one message.

@@ -41,12 +41,12 @@ func TestChannelSettings(t *testing.T) {
 	if c.Telegram == nil || c.Telegram.BotToken != botToken || c.Telegram.Chat != "@ops_team" || c.DiscordURL != "" {
 		t.Errorf("%+v", c.Channels)
 	}
-	if d := DefaultConfig(); d.ServerOffline || d.Certificates || d.Telegram != nil {
-		t.Error("the new alerts are off by default")
+	if d := DefaultConfig(); !d.ServerOffline || d.Certificates || d.Telegram != nil {
+		t.Error("only the server alert is on by default")
 	}
-	// Settings saved by 1.6.4 load, with the new rules off.
+	// Settings saved by 1.6.4 load, with the new rules as by default.
 	_ = n.st.SetSetting(ctx, keyConfig, []byte(`{"webhookUrl":"https://h.test/x","failedOperations":true,"diskFreePercent":10,"cpuPercent":90,"memoryPercent":90,"restarts":true}`))
-	if c, err := n.Config(ctx); err != nil || c.WebhookURL == "" || c.ServerOffline || !c.Restarts {
+	if c, err := n.Config(ctx); err != nil || c.WebhookURL == "" || !c.ServerOffline || !c.Restarts {
 		t.Errorf("%+v %v", c, err)
 	}
 }

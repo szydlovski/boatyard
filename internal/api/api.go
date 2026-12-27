@@ -74,6 +74,7 @@ type Server struct {
 	alerts        *alert.Notifier
 	codes         codeStore
 	metrics       *metrics.Collector
+	intake        *metrics.Intake
 	traffic       *traffic.Collector
 	mcp           func(api http.Handler) http.Handler
 	wildcard      *wildcard.Issuer
@@ -100,7 +101,8 @@ type Options struct {
 	// MCP builds the handler served at /mcp from the API handler it calls
 	// in-process; nil serves no MCP.
 	MCP func(api http.Handler) http.Handler
-	// Metrics keeps the server's history; nil serves none.
+	// Metrics samples this server, which reports to itself (With sets its
+	// Store); nil: no figures of its own.
 	Metrics *metrics.Collector
 	// Traffic counts requests per service; nil: no analytics.
 	Traffic *traffic.Collector
@@ -115,6 +117,7 @@ func New(st *store.Store, eng *engine.Engine, runner *ops.Runner, hub *ops.Hub, 
 		limit: &limiter{fails: map[string]*failState{}}, previews: newPreviewState(), redeployTurn: map[string]int{}}
 	if st != nil {
 		s.sessions = st
+		s.intake = s.newIntake()
 	}
 	if eng != nil {
 		eng.SetRouteHook(s.routeHook)
@@ -132,7 +135,9 @@ func (s *Server) With(o Options) *Server {
 	s.trustProxy = o.TrustedProxy
 	s.backups, s.alerts = o.Backups, o.Alerts
 	s.mcp = o.MCP
-	s.metrics = o.Metrics
+	if s.metrics = o.Metrics; s.metrics != nil {
+		s.metrics.Store = s.intake
+	}
 	s.traffic = o.Traffic
 	s.wildcard = o.Wildcard
 	s.fleet = o.Fleet

@@ -89,15 +89,16 @@ func TestSamplesRatesAndAlerts(t *testing.T) {
 	restarting := []string{}
 	c := New()
 	c.proc = procReader{root: fp.dir}
-	c.Store = &memStore{}
+	in := &Intake{Store: &memStore{}}
+	c.Store = in
 	c.Disks = func(context.Context) []string { return []string{"/data"} }
 	c.DiskUsage = func(string) (uint64, uint64, error) { return 25, 100, nil }
 	c.Containers = func(context.Context) (Containers, error) {
 		return Containers{Usage: map[string]Usage{"svc_1": {CPU: 50, Memory: 1 << 20}}, Restarting: restarting}, nil
 	}
-	c.Rules = func(context.Context) Rules { return Rules{CPUPercent: 80, MemoryPercent: 95, Restarts: true} }
-	c.Names = func(context.Context) map[string]string { return map[string]string{"svc_1": "acme.prod.api"} }
-	c.Alert = func(_ context.Context, a Alert) { alerts = append(alerts, a) }
+	in.Rules = func(context.Context) Rules { return Rules{CPUPercent: 80, MemoryPercent: 95, Restarts: true} }
+	in.Services = func(context.Context) map[string]string { return map[string]string{"svc_1": "acme.prod.api"} }
+	in.Alert = func(_ context.Context, a Alert) { alerts = append(alerts, a) }
 
 	ctx := context.Background()
 	t0 := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)

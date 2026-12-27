@@ -480,6 +480,7 @@ func (s *Server) removeServer(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.eng.ForgetServer(r.Context(), id)
+	s.intake.Forget(id)
 	if s.fleet != nil {
 		if err := s.fleet.Ensure(r.Context()); err != nil {
 			s.log.Warn("mesh", "err", err)
@@ -514,14 +515,16 @@ func (s *Server) agentReport(w http.ResponseWriter, r *http.Request) error {
 		rep.Info.Mesh.Seen = s.clientIP(r)
 	}
 	now := time.Now()
+	var rows []metrics.Row
 	for _, x := range rep.Samples {
 		ts := time.Unix(x.TS, 0)
 		if (x.Res != 15 && x.Res != 300) || ts.After(now.Add(time.Minute)) || ts.Before(now.Add(-31*24*time.Hour)) {
 			continue
 		}
-		if err := s.st.SaveMetric(r.Context(), srv.ID, x.Res, ts, x.Data); err != nil {
-			return err
-		}
+		rows = append(rows, metrics.Row{Res: x.Res, At: ts, Data: x.Data})
+	}
+	if err := s.intake.Take(r.Context(), srv.ID, rows); err != nil {
+		return err
 	}
 	info, _ := json.Marshal(rep.Info)
 	if err := s.st.TouchServer(r.Context(), srv.ID, info); err != nil {

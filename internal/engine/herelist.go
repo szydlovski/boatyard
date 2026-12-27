@@ -11,6 +11,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
+
+	"passify/internal/usage"
 )
 
 // Every page asks for the state of its services, and Docker takes a tenth of
@@ -95,15 +97,14 @@ func (e *Engine) localContainers(ctx context.Context) ([]container.Summary, map[
 func (e *Engine) readHere(r *hereRead) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	res, err := e.docker.ContainerList(ctx, client.ContainerListOptions{
-		All: true, Filters: make(client.Filters).Add("label", LabelService),
-	})
-	if r.items, r.err = res.Items, err; err == nil {
+	var err error
+	if r.items, err = usage.List(ctx, e.docker); err == nil {
 		r.ended = finishedOnes(ctx, e.docker, r.items)
 	}
 	l := &e.here
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	r.err = err
 	if l.under = nil; err == nil {
 		l.last = r
 	}

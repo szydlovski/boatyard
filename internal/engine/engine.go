@@ -30,11 +30,13 @@ import (
 	"github.com/moby/moby/client"
 
 	"passify/internal/dns"
+	"passify/internal/mesh"
 	"passify/internal/ops"
 	"passify/internal/proxy"
 	"passify/internal/spec"
 	"passify/internal/store"
 	"passify/internal/tcpfwd"
+	"passify/internal/usage"
 )
 
 const (
@@ -42,7 +44,7 @@ const (
 	CaddyName   = "passify-caddy"
 
 	LabelManaged  = "dev.passify.managed"
-	LabelService  = "dev.passify.service"
+	LabelService  = mesh.ServiceLabel
 	LabelRevision = "dev.passify.revision"
 	LabelKind     = "dev.passify.kind"
 	LabelProject  = "dev.passify.project"
@@ -130,7 +132,7 @@ type shared struct {
 	here hereList
 	// aliased: compose containers known to answer to an alias ("id alias").
 	aliased sync.Map
-	samples cpuSamples
+	samples usage.Sampler
 	liveMu  sync.Mutex // serializes changes to the stored live containers
 
 	started  time.Time

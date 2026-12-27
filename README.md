@@ -185,7 +185,7 @@ Postgres, MariaDB and MongoDB before it publishes anything.
 the same binary as an agent; Add server prints a one-line install
 (`install.sh --agent <panel> <token> <binary>`, a `passify-agent` systemd
 unit) and the plain `passifyd agent -server … -token …` command. An agent
-reports CPU, memory, disks, network and Docker every 15 s, and joins a
+reports how it and its containers do every 15 s, and joins a
 WireGuard mesh with the main server and every other agent:
 
 - **Placement.** A service's Settings → Server (or `"server": "<name>"` in
@@ -248,15 +248,16 @@ and removes the rest, dangling images and build cache unused for a week.
 
 ## Metrics
 
-passifyd samples the server every 15 s: CPU, load, memory, disk use of the
-data and Docker directories, disk and network throughput, and CPU and memory
-per service. Samples are kept a day, then as 5-minute averages for 30 days,
-in Passify's own database (so they're in its backup). The Server page charts
+Every server is sampled every 15 s: CPU, load, memory, disk use of the data
+and Docker directories, disk and network throughput, and CPU and memory per
+service. Samples are kept a day, then as 5-minute averages for 30 days, in the
+main server's database (so they're in its backup). Each server's page charts
 them over 1 hour to 30 days and lists the services using the most;
 `GET /api/v1/servers/local/metrics?range=24h` returns the same. Alerts (Settings
 → Alerts) fire when the 5-minute CPU or memory average reaches a threshold
-(90 % by default) and when a container keeps restarting. Host numbers come
-from `/proc`, so metrics are collected on Linux only.
+(90 % by default), when a disk runs low and when a container keeps restarting,
+on any server. Host numbers come from `/proc`, so metrics are collected on
+Linux only.
 
 ## Traffic analytics
 

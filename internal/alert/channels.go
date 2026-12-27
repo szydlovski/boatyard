@@ -17,8 +17,8 @@ import (
 // Telegram sends through a bot. A Discord webhook URL and a bot token let
 // anyone post, so both count as secrets.
 
-// Channels are the chat destinations and the rules added with them. All of
-// it is off by default.
+// Channels are the chat destinations and the rules added with them. Only
+// ServerOffline is on by default.
 type Channels struct {
 	// DiscordURL is a Discord channel's webhook.
 	DiscordURL string `json:"discordUrl,omitempty"`

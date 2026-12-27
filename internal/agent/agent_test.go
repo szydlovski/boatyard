@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/moby/moby/client"
 )
 
 // fakeMain is the main server's report endpoint.
@@ -119,5 +121,27 @@ func TestReportReplyCarriesConfig(t *testing.T) {
 	cfg, err := testAgent(srv.URL).post(context.Background(), Report{})
 	if err != nil || cfg == nil || cfg.ControlKey != "k" || cfg.Registry != "10.209.0.1:5000" {
 		t.Fatalf("config = %+v, %v", cfg, err)
+	}
+}
+
+// The agent's samples carry what Passify's containers use and which of them
+// restart.
+func TestSamplesTellAboutContainers(t *testing.T) {
+	d := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Api-Version", "1.47")
+		if strings.HasSuffix(r.URL.Path, "/containers/json") {
+			_, _ = io.WriteString(w, `[{"Id":"c1","State":"restarting","Labels":{"dev.passify.service":"svc_1"}}]`)
+		}
+	}))
+	defer d.Close()
+	dc, err := client.New(client.WithHost("tcp://" + strings.TrimPrefix(d.URL, "http://")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := testAgent("http://127.0.0.1:1")
+	a.docker = dc
+	got, err := a.containers(context.Background())
+	if err != nil || len(got.Restarting) != 1 || got.Restarting[0] != "svc_1" {
+		t.Fatalf("%+v, %v", got, err)
 	}
 }

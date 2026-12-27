@@ -5,9 +5,9 @@ description: Server and service metrics, privacy-friendly traffic analytics, and
 
 ## Metrics
 
-passifyd samples the server every 15 seconds: CPU, load, memory, disk use of the data and Docker directories, disk and network throughput, and CPU and memory per service. Samples are kept a day, then as 5-minute averages for 30 days, in Passify's own database (so they're in its backup).
+Passify samples every server every 15 seconds: CPU, load, memory, disk use of the data and Docker directories, disk and network throughput, and CPU and memory per service. Samples are kept a day, then as 5-minute averages for 30 days, in Passify's own database (so they're in its backup).
 
-The **Server** page charts them over 1 hour to 30 days and lists the services using the most. Each service's **Overview** and **Observe** tabs chart its own.
+Each server's page charts them over 1 hour to 30 days and lists the services using the most. Each service's **Overview** and **Observe** tabs chart its own.
 
 ```
 GET /api/v1/servers/local/metrics?range=24h

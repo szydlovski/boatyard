@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+
+	"passify/internal/usage"
 )
 
 // The state of services on other servers is part of every project page, so
@@ -75,17 +76,15 @@ func (e *Engine) remoteContainers(ctx context.Context, serverID string) (items [
 func (l *remoteList) read(v *Engine) {
 	ctx, cancel := context.WithTimeout(context.Background(), listTimeout)
 	defer cancel()
-	res, err := v.docker.ContainerList(ctx, client.ContainerListOptions{
-		All: true, Filters: make(client.Filters).Add("label", LabelService),
-	})
+	items, err := usage.List(ctx, v.docker)
 	var ended map[string]bool
 	if err == nil {
-		ended = finishedOnes(ctx, v.docker, res.Items)
+		ended = finishedOnes(ctx, v.docker, items)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.err = err; err == nil {
-		l.items, l.ended, l.at = res.Items, ended, time.Now()
+		l.items, l.ended, l.at = items, ended, time.Now()
 	}
 	close(l.done)
 	l.done = nil
