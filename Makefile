@@ -13,7 +13,7 @@ build:
 # A server build to try on a real server before releasing it:
 #   make try && passify --server <url> update --file dist/passifyd-linux-amd64
 # Then release, and `passify update <version>` puts the released build back.
-TRY_VERSION ?= $(shell git describe --tags --abbrev=0 | sed 's/^v//')-try.$(shell git rev-parse --short HEAD)
+TRY_VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' | sed 's/^v//')-try.$(shell git rev-parse --short HEAD)
 try: panel
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(or $(ARCH),amd64) $(GO) build -trimpath -tags embedpanel \
 		-ldflags "-s -w -X main.version=$(TRY_VERSION) -X passify/internal/mcp.Version=$(TRY_VERSION)" \
@@ -22,6 +22,21 @@ try: panel
 # The panel, embedded with -tags embedpanel (see release.yml).
 panel:
 	cd web && pnpm install --frozen-lockfile && pnpm run build
+
+# Passify Bridge with its panel, for this machine or ARCH, in dist/.
+.PHONY: bridge e2e-bridge
+bridge:
+	cd web && pnpm install --frozen-lockfile && pnpm run build:bridge
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(or $(ARCH),amd64) $(GO) build -trimpath -tags embedbridge \
+		-ldflags "-s -w" -o dist/passify-bridge-linux-$(or $(ARCH),amd64) ./cmd/passify-bridge
+
+# Installs it on clean systems, then has two real Passify servers in
+# containers join it. About 7 minutes.
+e2e-bridge: bridge panel
+	CGO_ENABLED=0 $(GO) build -tags embedpanel -o dist/passifyd-fleet ./cmd/passifyd
+	CGO_ENABLED=0 $(GO) build -o dist/passify-fleet ./cmd/passify
+	scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64
+	scripts/e2e-bridge/run.sh dist/passifyd-fleet dist/passify-fleet dist/passify-bridge-linux-amd64
 
 test:
 	$(GO) test ./...

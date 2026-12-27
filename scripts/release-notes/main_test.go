@@ -21,6 +21,19 @@ func TestReleaseStopsWithoutNotes(t *testing.T) {
 			t.Errorf("%s: %v, want %q", version, err, want)
 		}
 	}
+	if err := run([]string{"bridge-v2.0.0"}, file); err == nil {
+		t.Error("Bridge must not take Passify's notes")
+	}
+	own := filepath.Join(filepath.Dir(file), "cmd", "passify-bridge")
+	if err := os.MkdirAll(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(own, "CHANGELOG.md"), []byte("# New\n\n## 0.1.0 (2026-01-03)\n\n- The first.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"bridge-v0.1.0"}, file); err != nil {
+		t.Errorf("Bridge's own notes: %v", err)
+	}
 	if err := run([]string{"2.0.0"}, file+".missing"); err == nil {
 		t.Error("a missing file must stop the release")
 	}

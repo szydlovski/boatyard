@@ -22,7 +22,7 @@ Rules and thresholds are in **Settings → Alerts**. These have a switch of thei
 
 A problem that lasts is repeated once a day, also across a restart of Passify. Nothing is raised in the first three minutes after a start, when everything looks late.
 
-Passify can't tell you that its own main server is down: use a check from outside for that.
+Passify can't tell you that its own main server is down: use a check from outside for that, or [Passify Bridge](/docs/bridge/), which can also send this server's alerts.
 
 ## Where they go
 

@@ -86,3 +86,8 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run typecheck
           pnpm test
+      - name: Build both panels
+        working-directory: web
+        run: |
+          pnpm run build
+          pnpm run build:bridge

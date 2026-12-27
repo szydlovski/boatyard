@@ -59,9 +59,9 @@ func TestStopsAreRemembered(t *testing.T) {
 	if got := waits(e, "app", 10); got != 0 {
 		t.Errorf("app is down already, yet it waits %s", got)
 	}
-	other := *e
+	other := open()
 	other.server = "srv_2"
-	if got := waits(&other, "db", 10); got != 0 {
+	if got := waits(other, "db", 10); got != 0 {
 		t.Errorf("the other server's db: %s", got)
 	}
 	e.stopEnds(ctx, "db")

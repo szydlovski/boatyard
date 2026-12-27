@@ -84,6 +84,7 @@ export default defineConfig({
 					{ label: 'Try your NAS', slug: 'docs/try-your-nas' },
 					{ label: 'Metrics, traffic and logs', slug: 'docs/observability' },
 					{ label: 'Alerts and notifications', slug: 'docs/alerts' },
+					{ label: 'Passify Bridge', slug: 'docs/bridge' },
 					{ label: 'More servers', slug: 'docs/multi-server' },
 					{ label: 'Move with data', slug: 'docs/move-with-data' },
 					{ label: 'Updates', slug: 'docs/updates' },

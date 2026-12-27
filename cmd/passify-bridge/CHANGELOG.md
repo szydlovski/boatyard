@@ -1,0 +1,18 @@
+# What's new in Passify Bridge
+
+One section per version, newest first. A release (tag `bridge-v…`) can't be
+published without its section.
+
+## 0.1.0 (2026-12-27)
+
+The first version. Passify Bridge shows several Passify instances in one place and tells you when one of them goes quiet. It runs apart from them, so it is there when a server isn't. It needs Passify 2.2 or newer on the instances.
+
+- **Overview.** Every instance with its services, servers, fullest disk and last backup, and what needs attention across all of them.
+- **One instance in detail.** Its servers with 30 days of history, services, backups, domains and recent alerts, and a link into its panel.
+- **All services** in one list to search and filter.
+- **Silence is noticed.** An alert when an instance hasn't reported for two minutes, and one when it is back. If all go quiet at once, you get a single alert.
+- **Notifications through Bridge**, if you turn that on in an instance. If Bridge doesn't take an alert within two minutes, the instance sends it itself.
+- **It only looks.** Instances report to Bridge, and it can't change anything in them. It never gets variables, logs or passwords.
+- Sign in with a token or your own sign-in provider, with a read-only role. Works on a phone, with push notifications.
+
+Install it with `scripts/install-bridge.sh` on any small Linux server, outside the ones it watches. The guide is in the documentation under Passify Bridge.

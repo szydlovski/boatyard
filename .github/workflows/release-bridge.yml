@@ -1,0 +1,104 @@
+# Publishes a Passify Bridge release when its tag is pushed:
+#   git tag bridge-v0.1.0 && git push origin bridge-v0.1.0
+# The release carries passify-bridge-linux-<arch> with its .sha256, which
+# scripts/install-bridge.sh installs.
+#
+# Bridge's releases must never be GitHub's "latest": Passify servers and
+# install.sh take that one for the newest Passify. The last step checks.
+#
+# Run by hand (Actions → release-bridge → Run workflow), it is a rehearsal:
+# every step for the version given, but nothing is published.
+name: release-bridge
+
+on:
+  push:
+    tags: ["bridge-v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to rehearse, such as 0.1.0; it needs its section in cmd/passify-bridge/CHANGELOG.md'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || format('bridge-v{0}', inputs.version) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false # a release is built from nothing
+
+      - name: Release notes
+        run: go run ./scripts/release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build the panels
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm run build
+          pnpm run build:bridge
+
+      - name: Build binaries
+        run: |
+          VERSION="${TAG#bridge-v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist build
+          for ARCH in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -tags embedbridge \
+              -ldflags "-s -w -X main.version=$VERSION" -o dist/passify-bridge-linux-$ARCH ./cmd/passify-bridge
+          done
+          for f in dist/*; do (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256"); done
+          test "$(./dist/passify-bridge-linux-amd64 version)" = "$VERSION"
+          CGO_ENABLED=0 go build -tags embedpanel -o build/passifyd ./cmd/passifyd
+          CGO_ENABLED=0 go build -o build/passify ./cmd/passify
+
+      # Release gates: it installs and upgrades on clean systems, and two real
+      # Passify servers join it, report, go quiet and send through it.
+      - name: Install on Alpine and Ubuntu
+        run: scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64
+
+      - name: With two Passify servers
+        run: scripts/e2e-bridge/run.sh build/passifyd build/passify dist/passify-bridge-linux-amd64
+
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* --verify-tag --latest=false \
+            --title "Passify Bridge $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      # A pre-release can't be the latest one, so that takes it back.
+      - name: Check that the latest release is still a Passify
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          case "$LATEST" in
+            v[0-9]*) echo "Latest is $LATEST" ;;
+            *) gh release edit "$TAG" --prerelease
+               echo "::error::GitHub made $LATEST the latest release; $TAG is a pre-release now"
+               exit 1 ;;
+          esac

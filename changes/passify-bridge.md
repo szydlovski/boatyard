@@ -1,4 +1,4 @@
-# Passify Bridge: the instance's side
+# Passify Bridge
 
 - An instance can report to Passify Bridge, a separate app that watches several
   instances (Settings → Passify Bridge, `passify bridge`). It joins with a code,
@@ -14,3 +14,17 @@
 - Not offered to agents over MCP: it sends data elsewhere.
 - "What needs attention" is worked out on the server now (`GET /attention`), so
   the panel, the MCP overview and Bridge show the same list.
+
+Bridge itself (`cmd/passify-bridge`, `internal/bridge`, `web/src/bridge`):
+
+- A separate app with releases of its own, tagged `bridge-v…`, which are never
+  GitHub's "latest". Its notes are in `cmd/passify-bridge/CHANGELOG.md`, so this
+  part doesn't go into Passify's.
+- `scripts/install-bridge.sh` for systemd and OpenRC. Guide: `site/…/bridge.md`.
+- **Decisions:** while Bridge has nowhere to send alerts it doesn't take them,
+  and the instance sends them itself. It doesn't update itself; it says when a
+  new version is out.
+- **Tested** by `make e2e-bridge`: two real Passify servers in containers, a cut
+  network, Bridge down, and installing on clean systems.
+- **Not tested:** push notifications on a real phone, a real sign-in provider,
+  and weeks of use.

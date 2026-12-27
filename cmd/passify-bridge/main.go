@@ -29,10 +29,13 @@ import (
 // version is set at build time: -ldflags "-X main.version=..."
 var version = "dev"
 
+const defaultListen = "127.0.0.1:7272"
+
 const usage = `passify-bridge oversees several Passify instances.
 
   passify-bridge           run it
   passify-bridge token     show the access token to sign in with
+  passify-bridge health    fail unless it runs here and answers
   passify-bridge version   show the version
 
 Settings are environment variables:
@@ -62,6 +65,8 @@ func main() {
 		if t, err = accessToken(dataDir()); err == nil {
 			fmt.Println(t)
 		}
+	case "health":
+		err = health(context.Background())
 	case "help", "--help", "-h":
 		fmt.Print(usage)
 	default:
@@ -159,7 +164,7 @@ func run(log *slog.Logger) error {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    32 << 10,
 	}
-	ln, err := net.Listen("tcp", env("BRIDGE_LISTEN", "127.0.0.1:7272"))
+	ln, err := net.Listen("tcp", env("BRIDGE_LISTEN", defaultListen))
 	if err != nil {
 		return err
 	}
