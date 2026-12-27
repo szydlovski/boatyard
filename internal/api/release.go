@@ -39,9 +39,10 @@ type ReleaseInfo struct {
 	// Versions are the releases this one can update through, newest first:
 	// everything after Current up to Latest, each with its notes.
 	Versions []ReleaseNotes `json:"versions,omitempty"`
-	// Available: Latest is newer than Current, or Current is a development
-	// build (anything not x.y.z), which any release replaces.
-	Available bool   `json:"available"`
+	// Available: Latest is worth moving to (changelog.Offer).
+	Available bool `json:"available"`
+	// DevBuild: Current isn't a release but a development or custom build
+	// (anything not x.y.z). It never updates itself.
 	DevBuild  bool   `json:"devBuild,omitempty"`
 	Asset     string `json:"asset,omitempty"` // the binary for this machine
 	CheckedAt string `json:"checkedAt"`
@@ -85,8 +86,7 @@ func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
 	s.rel.mu.Unlock()
 	repo := s.releaseRepo(ctx)
 	info := ReleaseInfo{Repo: repo, Current: s.version, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
-	_, isRelease := semver(s.version)
-	info.DevBuild = !isRelease
+	info.DevBuild = !changelog.Released(s.version)
 	r, err := s.gh.LatestRelease(ctx, repo)
 	if err != nil {
 		info.Error = err.Error()
@@ -101,7 +101,7 @@ func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
 		if info.Asset == "" {
 			info.Error = fmt.Sprintf("release %s has no %s", r.Tag, assetName())
 		} else {
-			info.Available = newerVersion(info.Latest, s.version)
+			info.Available = changelog.Offer(info.Latest, s.version)
 		}
 		if info.Available {
 			info.Versions = s.releasesUpTo(ctx, repo, r)
@@ -244,25 +244,4 @@ func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.R
 		return nil, "", "", err
 	}
 	return body, rel.URL, want, nil
-}
-
-// semver parses x.y.z (a leading v is fine); ok=false for anything else.
-func semver(v string) ([3]int, bool) {
-	if strings.Contains(v, "-") {
-		return [3]int{}, false
-	}
-	return changelog.Number(v)
-}
-
-// newerVersion: latest is a release newer than current. A development build
-// is offered the release of its own number too, as a way back to a released
-// build, but not an older one; without a number it is offered any.
-func newerVersion(latest, current string) bool {
-	if _, ok := semver(latest); !ok {
-		return false
-	}
-	if _, ok := semver(current); !ok {
-		return !changelog.Newer(current, latest)
-	}
-	return changelog.Newer(latest, current)
 }

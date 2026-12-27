@@ -70,7 +70,7 @@ func (s *Server) buildReport(ctx context.Context) (report.Report, error) {
 	name, _ := brand.Load(ctx, s.st)
 	r.Instance = report.Instance{Name: name.Name, Version: s.version, Panel: s.alertLink("")}
 	s.rel.mu.Lock()
-	if i := s.rel.info; i != nil && i.Available && !i.DevBuild {
+	if i := s.rel.info; i != nil && i.Available {
 		r.Instance.Newer = i.Latest
 	}
 	s.rel.mu.Unlock()

@@ -179,11 +179,15 @@ func (a *app) serverVersion(ctx context.Context, c *mcp.Client) string {
 		Current   string `json:"current"`
 		Latest    string `json:"latest"`
 		Available bool   `json:"available"`
+		DevBuild  bool   `json:"devBuild"`
 	}
 	if err := c.JSON(ctx, "GET", "/system/release", nil, nil, &rel); err != nil || rel.Current == "" {
 		return ""
 	}
 	out := "Passify " + rel.Current + " at " + c.BaseURL
+	if rel.DevBuild {
+		out += ", an unreleased build"
+	}
 	if rel.Available && rel.Latest != "" {
 		out += " (" + rel.Latest + " is out)"
 	}

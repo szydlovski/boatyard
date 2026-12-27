@@ -160,7 +160,7 @@ func (s *Server) autoUpdateTick(ctx context.Context, now time.Time) {
 		decide("failed", "", "couldn't check for a release: "+rel.Error)
 		return
 	case rel.DevBuild:
-		decide("current", rel.Latest, "development builds don't update themselves")
+		decide("current", rel.Latest, "an unreleased build doesn't update itself")
 		return
 	case !rel.Available:
 		decide("current", rel.Latest, s.version+" is the latest release")

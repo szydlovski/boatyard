@@ -115,6 +115,16 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
       {footer}
     </div>
   );
+  if (!r.available && r.devBuild) return (
+    <div className="card card-pad update-hero">
+      <div className="update-hero-title"><span className="pill info">Unreleased build</span> Passify {r.current}</div>
+      <div className="muted" style={{ fontSize: 13 }}>
+        A development or custom build, not a release. The latest release is {r.latest}, which isn't offered because {/^v?\d/.test(r.current) ? "this build is ahead of it" : "this build doesn't say which version it was made from"}.
+        {" "}It also doesn't update itself.
+      </div>
+      {footer}
+    </div>
+  );
   if (!r.available) return (
     <div className="card card-pad update-hero">
       <div className="update-hero-title"><span className="pill ok">Up to date</span> Passify {r.current}</div>
@@ -126,7 +136,7 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
     <div className="card card-pad update-hero available">
       <div className="update-hero-title"><span className="pill info">New</span> Passify {r.latest} is available</div>
       <div style={{ fontSize: 13, color: "var(--text-2)" }}>
-        {r.devBuild ? <>This is a development build (<span className="mono">{r.current}</span>); the {r.latest} release replaces it.</> : <>You're on {r.current}.</>}
+        {r.devBuild ? <>This is an unreleased build (<span className="mono">{r.current}</span>); {r.latest} is the release to move to.</> : <>You're on {r.current}.</>}
         {r.publishedAt && <> Released {ago(r.publishedAt)}.</>}
         {" "}Updating takes about a minute. Services keep running, and if the new version doesn't start the previous one comes back by itself.
       </div>

@@ -128,6 +128,7 @@ func (a *app) releaseNotes(ctx context.Context, c *mcp.Client, want string, chec
 		Current   string         `json:"current"`
 		Latest    string         `json:"latest"`
 		Available bool           `json:"available"`
+		DevBuild  bool           `json:"devBuild"`
 		Notes     string         `json:"notes"`
 		Versions  []versionNotes `json:"versions"`
 		Error     string         `json:"error"`
@@ -153,6 +154,8 @@ func (a *app) releaseNotes(ctx context.Context, c *mcp.Client, want string, chec
 	}
 	if check {
 		switch {
+		case !rel.Available && rel.DevBuild:
+			fmt.Fprintf(a.out, "Passify %s is an unreleased build; the latest release is %s.\n", rel.Current, rel.Latest)
 		case !rel.Available:
 			fmt.Fprintf(a.out, "Passify %s is up to date.\n", rel.Current)
 		case want == "":

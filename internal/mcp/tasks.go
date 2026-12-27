@@ -134,6 +134,9 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 		if l := str(rel, "latest"); l != "" {
 			pv["latest"] = l
 		}
+		if rel["devBuild"] == true {
+			pv["unreleasedBuild"] = true // a development or custom build
+		}
 		if rel["available"] == true {
 			pv["updateAvailable"] = true
 			problems = append(problems, fmt.Sprintf("Passify %s is out (this server runs %s)", str(rel, "latest"), str(rel, "current")))

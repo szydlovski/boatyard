@@ -81,3 +81,28 @@ func TestParseLeavesOutDrafts(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestOffer(t *testing.T) {
+	for _, c := range []struct {
+		latest, current string
+		want            bool
+	}{
+		{"0.2.0", "0.1.9", true},
+		{"0.10.0", "0.9.0", true},
+		{"v1.2.3", "1.2.2", true},
+		{"1.0.0", "1.0.0", false},
+		{"0.1.0", "0.2.0", false},
+		{"nightly", "0.1.0", false},
+		{"2.2.0-rc.1", "2.1.0", false},
+		// Unreleased builds.
+		{"1.6.4", "2.1.0-try.ab12cd3", false},
+		{"2.1.0", "2.1.0-try.ab12cd3", true},
+		{"2.2.0", "2.1.0-try.ab12cd3", true},
+		{"1.0.0", "dev", false},
+		{"1.0.0", "dev-20261209.111828", false},
+	} {
+		if got := Offer(c.latest, c.current); got != c.want {
+			t.Errorf("Offer(%q, %q) = %v", c.latest, c.current, got)
+		}
+	}
+}

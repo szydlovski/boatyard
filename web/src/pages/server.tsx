@@ -108,6 +108,7 @@ function PassifyCard() {
           {!i.canUpdate ? <>Updates: {i.why ?? "not available here"}</>
             : r?.available ? <><b>Passify {r.latest} is available.</b> You're on {r.current}.</>
             : r?.error ? <>Can't check for updates right now.</>
+            : r?.devBuild ? <>Unreleased build. The latest release is {r.latest}.</>
             : r ? <>Up to date: {r.current} is the latest release.</>
             : <>Checking for updates…</>}
         </span>

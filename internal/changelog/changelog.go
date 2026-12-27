@@ -129,6 +129,26 @@ func Number(v string) ([3]int, bool) {
 	return out, true
 }
 
+// Released reports whether v is a plain x.y.z, as releases are, and not a
+// development or custom build such as "1.6.4-try.ab12cd3" or "dev".
+func Released(v string) bool {
+	_, ok := Number(v)
+	return ok && !strings.Contains(v, "-")
+}
+
+// Offer reports whether to offer the release latest to someone who runs
+// current. An unreleased build is offered the release of its own number or a
+// later one, never one it is ahead of; without a number, nothing.
+func Offer(latest, current string) bool {
+	if !Released(latest) {
+		return false
+	}
+	if _, ok := Number(current); !ok {
+		return false
+	}
+	return Newer(latest, current) || !Released(current) && !Newer(current, latest)
+}
+
 // Newer reports whether a is a later release than b. Something that isn't a
 // version is neither newer nor older.
 func Newer(a, b string) bool {

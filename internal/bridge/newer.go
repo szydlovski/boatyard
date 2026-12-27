@@ -31,7 +31,7 @@ func (b *Bridge) CheckNewer(ctx context.Context, repo, version string) {
 			b.log.Warn("look for a newer Bridge", "err", err)
 			wait = time.Hour
 		default:
-			if !changelog.Newer(v, version) {
+			if !changelog.Offer(v, version) {
 				v = ""
 			}
 			b.mu.Lock()

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"passify/internal/agent"
+	"passify/internal/changelog"
 	"passify/internal/engine"
 	"passify/internal/fleet"
 	"passify/internal/mesh"
@@ -623,7 +624,7 @@ func (s *Server) agentBinary(w http.ResponseWriter, r *http.Request) error {
 		_, err = io.Copy(w, f)
 		return err
 	}
-	if _, ok := semver(s.version); !ok {
+	if !changelog.Released(s.version) {
 		return errf(409, "dev_build", "", "a development build can only serve its own architecture (%s)", runtime.GOARCH)
 	}
 	rc, _, sum, err := s.releaseSourceFor(r.Context(), s.version, arch)
