@@ -37,6 +37,8 @@ Shared databases are light: ten small apps don't need ten Postgres servers. The 
 
 Passify names a shared database and its login (the service name plus a short id, so names never clash) and generates the password. Apps reach it at `shared-postgres.internal:5432`; `${{db.url}}` gives the whole URL, as for any database. Backups dump it with `pg_dump`, without owners, so a dump restores into a shared or a dedicated database alike. Stopping a shared database closes its login and ends its connections; deleting it keeps the data (login closed) unless you choose to delete the data too.
 
+An update of Passify sometimes needs a new container for the shared server. Passify then replaces it once, in the hour set for [automatic updates](/docs/updates/) (also when those are off), while nothing else runs. All shared databases are away for a few seconds; data, passwords and addresses stay. If the new container doesn't start, the old one runs again. **Settings → Servers & updates** says when a restart is due.
+
 The panel offers both when you create a Postgres database; shared is preselected there. Through the API, the MCP server or a stack file, a spec without `"shared": true` makes a dedicated one; the MCP tools describe both side by side and favour neither. **Settings → Server** shows the shared server and which services use it (also `GET /api/v1/system/shared-postgres`, or the `system.shared_postgres` operation over MCP).
 
 ## Connecting

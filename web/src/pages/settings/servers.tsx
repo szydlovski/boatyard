@@ -16,6 +16,11 @@ export function SharedPostgresCard() {
         One Postgres {d.version.replace(/-alpine$/, "")} server on the main server for every shared database, each with its own login.{" "}
         {d.running ? <>Running, {d.databases} database{d.databases === 1 ? "" : "s"}, {bytes(d.sizeBytes)}.</> : <>Not running: it starts with the next deploy of a shared database.</>}
       </div>
+      {d.restartHour !== undefined && (
+        <div style={{ fontSize: 13, marginTop: 6 }}>
+          It restarts once after {String(d.restartHour).padStart(2, "0")}:00 server time, when nothing else is running, to finish an update. Its databases are away for a few seconds. The hour is the one under <Link to="/update">Automatic updates</Link>.
+        </div>
+      )}
       {d.services.length > 0 && (
         <div className="table-wrap" style={{ marginTop: 10 }}><table className="t">
           <thead><tr><th>Service</th><th>Database</th><th>Connections</th></tr></thead>

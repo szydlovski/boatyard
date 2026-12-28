@@ -115,6 +115,12 @@ func (s *Server) WatchUpgrades(ctx context.Context) {
 			next[id] = r
 			s.resume(ctx, id, engine.CleanUpKind, s.eng.CleanUp)
 		}
+		if r := next[sharedPGLock]; s.runner.Busy(sharedPGLock) == "" && !time.Now().Before(r.at) && s.eng.SharedPGUnfinished(ctx) {
+			r.wait = min(max(2*r.wait, time.Minute), time.Hour)
+			r.at = time.Now().Add(r.wait)
+			next[sharedPGLock] = r
+			s.startSharedPG(ctx, s.eng.MendSharedPG)
+		}
 		s.redeployCallers(ctx)
 		s.runLater(ctx)
 		s.eng.KeepProxy(ctx)

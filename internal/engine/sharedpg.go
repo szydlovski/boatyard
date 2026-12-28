@@ -45,6 +45,8 @@ const (
 	SharedPGMeshID = "shared-postgres"
 	// sharedPGMaxConnections leaves room for many capped logins.
 	sharedPGMaxConnections = 400
+	// sharedPGGrace is how many seconds it has to stop.
+	sharedPGGrace = 30
 )
 
 // sharedPGImage is the server's image.
@@ -75,15 +77,35 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	e = e.main
 	sharedPGMu.Lock()
 	defer sharedPGMu.Unlock()
+	// Before anything else: a new container on the data of one that is only
+	// put away would be a second server on the same files.
+	mended := e.mendSharedPG(ctx, rep)
 	if c, err := e.docker.ContainerInspect(ctx, SharedPGName, client.ContainerInspectOptions{}); err == nil {
 		if c.Container.State.Running {
-			return nil
+			if mended != nil {
+				rep.Logf("warning: %v", mended)
+			}
+			return nil // an outdated one is replaced at a quiet hour
+		}
+		if mended != nil {
+			return mended
+		}
+		if e.sharedPGStale(c.Container) {
+			// It is down anyway, so nobody is cut off.
+			if err := e.replaceSharedPG(ctx, rep, c.Container); err == nil {
+				return nil
+			} else {
+				rep.Logf("warning: couldn't update its container: %v", err)
+			}
 		}
 		rep.Logf("starting the shared Postgres server")
 		if _, err := e.docker.ContainerStart(ctx, SharedPGName, client.ContainerStartOptions{}); err != nil {
 			return fmt.Errorf("start the shared Postgres server: %w", err)
 		}
 		return e.waitHealthy(ctx, rep, SharedPGName, &spec.Service{Kind: spec.KindDatabase})
+	}
+	if mended != nil {
+		return mended
 	}
 	pw, err := e.sharedAdminPassword(ctx)
 	if err != nil {
@@ -99,7 +121,7 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	if err := e.ensureNetwork(ctx, SharedPGNetwork); err != nil {
 		return err
 	}
-	grace := 30
+	grace := sharedPGGrace
 	cfg := &container.Config{
 		Image: image,
 		// Over the network every login needs its password (SCRAM).
@@ -107,9 +129,8 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 		Cmd:         []string{"postgres", "-c", "max_connections=" + strconv.Itoa(sharedPGMaxConnections)},
 		Labels:      map[string]string{LabelManaged: "true", LabelKind: "shared-postgres"},
 		StopTimeout: &grace,
-		Healthcheck: dbHealth(`PGPASSWORD="$POSTGRES_PASSWORD" pg_isready -h 127.0.0.1 -U postgres -d postgres`),
+		Healthcheck: e.sharedPGHealth(),
 	}
-	e.oldHealth(cfg)
 	hc := &container.HostConfig{
 		Mounts:        []mountT{namedVolume(sharedPGVolume, spec.PostgresDataDir(spec.SharedPostgresVersion))},
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
@@ -143,6 +164,8 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 // reach psql as variables (:'name'), never as SQL text.
 func (e *Engine) sharedSQL(ctx context.Context, script string, vars map[string]string) (string, error) {
 	e = e.main
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	pw, err := e.sharedAdminPassword(ctx)
 	if err != nil {
 		return "", err
@@ -236,6 +259,8 @@ func (e *Engine) deployShared(ctx context.Context, rep *ops.Reporter, s store.Se
 // joinSharedPG connects the shared server to an environment's network
 // under the shared host name, once.
 func (e *Engine) joinSharedPG(ctx context.Context, envID string) error {
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	return e.joinShared(ctx, envID, SharedPGName, spec.SharedPostgresHost)
 }
 
@@ -265,6 +290,8 @@ func (e *Engine) joinShared(ctx context.Context, envID, ctr, host string) error 
 // leaveShared disconnects the shared servers from an environment's
 // network, so the network can be removed.
 func (e *Engine) leaveShared(ctx context.Context, envID string) {
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	for _, ctr := range []string{SharedPGName, SharedStorageName} {
 		_, _ = e.main.docker.NetworkDisconnect(ctx, envNetwork(envID), client.NetworkDisconnectOptions{Container: ctr, Force: true})
 	}
@@ -390,6 +417,8 @@ func (e *Engine) dumpShared(ctx context.Context, d *spec.DB, db string, w io.Wri
 	if db != d.Database {
 		return fmt.Errorf("%s is not this service's database", db)
 	}
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	pw, err := e.sharedAdminPassword(ctx)
 	if err != nil {
 		return err
@@ -399,6 +428,8 @@ func (e *Engine) dumpShared(ctx context.Context, d *spec.DB, db string, w io.Wri
 }
 
 func (e *Engine) verifyShared(ctx context.Context, r io.Reader) error {
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	var out strings.Builder
 	if err := dockerExec(ctx, SharedPGName, nil, r, &limitedWriterN{w: &out, n: 1 << 20}, `exec pg_restore --list`); err != nil {
 		return fmt.Errorf("pg_restore can't read the dump: %w", err)
@@ -432,6 +463,8 @@ SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'d') \gexec
 		}
 		fmt.Fprintf(log, "created database %s\n", db)
 	}
+	sharedPGUse.RLock()
+	defer sharedPGUse.RUnlock()
 	pw, err := e.sharedAdminPassword(ctx)
 	if err != nil {
 		return err

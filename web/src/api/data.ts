@@ -67,6 +67,7 @@ export interface Kept { id: string; kind: "upgrade" | "move"; label: string; ser
 
 export type SharedPostgres = {
   running: boolean; version: string; databases: number; sizeBytes: number;
+  restartHour?: number; // set when its container is to be replaced: the hour, server time
   services: { id: string; service: string; database: string; connections: number; deployed: boolean }[];
 };
 

@@ -122,6 +122,7 @@ func (s *Server) AutoUpdateLoop(ctx context.Context) {
 			return
 		case now := <-t.C:
 			s.autoUpdateTick(ctx, now)
+			s.sharedPGTick(ctx, now)
 		}
 	}
 }

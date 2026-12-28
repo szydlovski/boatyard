@@ -863,7 +863,11 @@ func (s *Server) getSharedPostgres(w http.ResponseWriter, r *http.Request) error
 		d := full.Spec.Database
 		list = append(list, map[string]any{"id": v.ID, "service": target(v), "database": d.Database, "connections": d.Connections, "deployed": v.DeployedRevision > 0})
 	}
-	writeJSON(w, 200, map[string]any{"running": st.Running, "version": st.Version, "databases": st.Databases, "sizeBytes": st.SizeBytes, "services": list})
+	out := map[string]any{"running": st.Running, "version": st.Version, "databases": st.Databases, "sizeBytes": st.SizeBytes, "services": list}
+	if hour, due := s.sharedPGDue(r.Context()); due {
+		out["restartHour"] = hour
+	}
+	writeJSON(w, 200, out)
 	return nil
 }
 

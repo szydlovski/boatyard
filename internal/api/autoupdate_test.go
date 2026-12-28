@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"passify/internal/backup"
+	"passify/internal/engine"
+	"passify/internal/ops"
 )
 
 func TestAutoUpdateWaitsForDrill(t *testing.T) {
@@ -88,4 +91,53 @@ func TestUpdateRequest(t *testing.T) {
 	if b, _ := io.ReadAll(up); string(b) != "\x7fELF..." {
 		t.Errorf("upload body %q", b)
 	}
+}
+
+// An outdated shared Postgres server is replaced in the quiet hour, while
+// nothing else runs, and not again after a failure on the same version.
+func TestSharedPostgresReplacedAtQuietHour(t *testing.T) {
+	s := testServer(t)
+	ctx := context.Background()
+	s.version = "2.4.0"
+	s.runner = ops.NewRunner(s.st, ops.NewHub(), s.log)
+	oldO, oldR := sharedPGOutdated, refreshSharedPG
+	t.Cleanup(func() { sharedPGOutdated, refreshSharedPG = oldO, oldR })
+	outdated, runs, result := true, 0, error(nil)
+	sharedPGOutdated = func(*Server, context.Context) bool { return outdated }
+	refreshSharedPG = func(*Server) ops.Job {
+		return func(context.Context, *ops.Reporter) error { runs++; return result }
+	}
+	at := time.Date(2026, 12, 29, 4, 5, 0, 0, time.Local)
+	tick := func(at time.Time, want int, what string) {
+		t.Helper()
+		s.sharedPGTick(ctx, at)
+		s.runner.Wait()
+		if runs != want {
+			t.Fatalf("%s: %d runs, want %d", what, runs, want)
+		}
+	}
+	tick(at.Add(-time.Hour), 0, "another hour")
+	release := make(chan struct{})
+	if _, err := s.runner.Start(ctx, ops.Request{ServiceID: "svc", Kind: "deploy"}, func(context.Context, *ops.Reporter) error { <-release; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	s.sharedPGTick(ctx, at)
+	close(release)
+	s.runner.Wait()
+	if runs != 0 {
+		t.Fatal("replaced it during a deploy")
+	}
+	s.saveAutoUpdateStatus(ctx, AutoUpdateStatus{Day: "2026-12-29", State: "installing"})
+	tick(at, 0, "Passify is being updated")
+	s.saveAutoUpdateStatus(ctx, AutoUpdateStatus{})
+	result = engine.ErrSharedPGBusy
+	tick(at, 1, "the quiet hour")
+	result = errors.New("no")
+	tick(at, 2, "again after it was busy")
+	tick(at.Add(24*time.Hour), 2, "after a failure")
+	s.version = "2.4.1"
+	result = nil
+	tick(at.Add(48*time.Hour), 3, "the next version")
+	outdated = false
+	tick(at.Add(72*time.Hour), 3, "up to date")
 }
