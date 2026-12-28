@@ -228,7 +228,9 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	compose := func(args ...string) []string {
 		return slices.Concat(files, []string{"-f", override}, args)
 	}
-	env, loggedOut, err := e.withRegistries(ctx, env, e.composeImages(ctx, dir, files, env)...)
+	images := e.composeImages(ctx, dir, files, env)
+	x.noteImages(ctx, s.ID, images...)
+	env, loggedOut, err := e.withRegistries(ctx, env, images...)
 	if err != nil {
 		return err
 	}

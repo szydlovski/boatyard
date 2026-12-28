@@ -15,6 +15,20 @@ GET /api/v1/servers/local/metrics?range=24h
 
 Host numbers come from `/proc`, so metrics are collected on Linux.
 
+## Disk space
+
+Each server's page shows what fills its disk: volumes, images, build cache, containers with their logs, Passify's own files (backups, published sites, uploads) and everything else. Open a line for its biggest items and which service each belongs to. `passify disk [server]` prints the same, and over MCP it's the `servers.disk` operation.
+
+Once a day, and when you press **Clean up…** there or run `passify disk clean`, Passify removes on every server:
+
+- images it built or downloaded that no container has. The one each service runs and the two before it stay for rollbacks, and so does what Passify asked for in the last 24 hours.
+- build cache that no build used for a week, and the longest unused beyond a tenth of the disk (at least 2 GB, at most 20 GB). The next build of an app may take longer after that.
+- images without a name, and copies kept for other servers that no service needs.
+
+It never touches volumes, or images that Passify didn't bring: the page lists those as unused, and `docker image rm` removes them. A downloaded image only goes while its registry still has exactly that one, so an image you built or loaded on the server by hand stays.
+
+The disk figures leave out what the file system reserves for root, as `df` does for its percentage.
+
 ## Traffic analytics
 
 Every request the proxy serves is counted per service from Caddy's access log:

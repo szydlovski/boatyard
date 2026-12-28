@@ -409,6 +409,35 @@ func TestDomainsCommand(t *testing.T) {
 	}
 }
 
+func TestDisk(t *testing.T) {
+	f := newFakeAPI(t)
+	use := `{"used":32212254720,"total":42949672960,
+	 "images":{"bytes":5368709120,"items":[{"names":["acme/web:1"],"bytes":209715200,"state":"removable"},{"names":[],"bytes":2097152,"state":"other"}]},
+	 "buildCache":{"bytes":4294967296,"limit":4294967296},
+	 "volumes":{"bytes":8589934592,"items":[{"name":"db","bytes":8589934592,"usedBy":["acme.production.db"]},{"name":"left","bytes":104857600},{"name":"unknown","bytes":-1}]},
+	 "containers":{"bytes":10485760,"items":[{"name":"web-1","service":"acme.production.web","bytes":0,"logs":10485760}]},
+	 "other":1073741824,"removable":209715200}`
+	f.on("GET /servers/local/disk", use)
+	out := mustCLI(t, "disk")
+	contains(t, "disk", out, "30.0 GB of 40.0 GB used (75%)", "Build cache", "leaves at most 4.0 GB", "acme.production.db", "no container has it",
+		"goes with the next cleanup", "logs", "up to 200.0 MB: passify disk clean")
+	if strings.Contains(out, "unknown") || strings.Contains(out, "Passify's own") {
+		t.Errorf("lists what nobody knows: %s", out)
+	}
+	f.on("GET /servers", `[{"id":"srv_main","name":"vps"},{"id":"srv_2","name":"node2","remote":true}]`)
+	f.on("GET /servers/srv_2/disk", `{"used":1,"total":4}`)
+	contains(t, "disk of a server", mustCLI(t, "disk", "node2"), "(25%)")
+	if _, _, err := cli("disk", "ghost"); err == nil || !strings.Contains(err.Error(), "no server called ghost") {
+		t.Errorf("disk of a missing server: %v", err)
+	}
+	f.on("POST /system/prune", `{"imagesRemoved":["acme/web:1"],"spaceReclaimed":209715200,"registryReclaimed":1048576}`)
+	contains(t, "clean", mustCLI(t, "disk", "clean"), "removed acme/web:1", "freed 201.0 MB")
+	f.on("POST /system/prune", `{"imagesRemoved":[],"errors":["node2: it doesn't answer"]}`)
+	if _, _, err := cli("disk", "clean"); err == nil || !strings.Contains(err.Error(), "node2") {
+		t.Errorf("a cleanup that failed in part: %v", err)
+	}
+}
+
 func TestMachinesAndMove(t *testing.T) {
 	f := newFakeAPI(t)
 	f.on("GET /servers", `[

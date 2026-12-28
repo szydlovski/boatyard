@@ -63,6 +63,10 @@ Everyday:
   machines                   the Passify's servers and their WireGuard mesh
   machines rename <old> <new>
                              rename a server; services that run there follow
+  disk [server]              what fills a server's disk (without a name: the
+                             main one)
+  disk clean                 remove old images and build cache on every server
+                             now; it also runs by itself once a day
   move <service> <server>    run a service on another server ("main": the main
                              one). --with-data takes its volumes, database or
                              files along: shows the size first, --yes runs it,
@@ -274,6 +278,8 @@ func (a *app) main(ctx context.Context, args []string) error {
 		return a.cmdOps(ctx, c, rest)
 	case "machines":
 		return a.cmdMachines(ctx, c, rest)
+	case "disk":
+		return a.cmdDisk(ctx, c, rest)
 	case "move":
 		return a.cmdMove(ctx, c, rest)
 	case "db":

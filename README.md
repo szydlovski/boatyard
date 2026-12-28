@@ -243,8 +243,10 @@ rollbacks and restarts, failed backups, and less than 10 % free disk on the
 data or Docker disk. "Send a test notification" sends one to every device,
 email and webhook and shows how each went, so you can check your phone from
 your computer. **Image cleanup** runs daily (and from
-the Server page): it keeps the image each service runs plus its two newest,
-and removes the rest, dangling images and build cache unused for a week.
+a server's page, or with `passify disk clean`): it keeps the image each service
+runs plus the two before it, and removes older ones that Passify built or
+downloaded, dangling images, and build cache that is unused for a week or
+beyond a tenth of the disk. The page and `passify disk` show what fills it.
 
 ## Metrics
 

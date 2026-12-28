@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { ago, Crumbs, describeError, Dialog, Empty, Help, Sheet, useConfirm, useToast } from "../ui";
 import type { MeshSettings, ServerInfo } from "../api";
 import { ServerHistory } from "../serverMetrics";
+import { DiskCard } from "../diskUse";
 import { Skel, SkelCard, Waiting } from "../loading";
 import { copyText } from "../clipboard";
 
@@ -47,10 +48,11 @@ export function ServerPage() {
           <div><dt>CPUs</dt><dd>{s.cpus}</dd></div>
           <div><dt>Memory</dt><dd>{gb(s.memoryBytes)}</dd></div>
           <div><dt>Containers</dt><dd>{s.containersRunning} running of {s.containers}</dd></div>
-          <div><dt>Images</dt><dd>{s.images} {!s.remote && <CleanupButton />}</dd></div>
+          <div><dt>Images</dt><dd>{s.images}</dd></div>
         </dl>
       </div>
       {(s.remote || (servers.data?.length ?? 0) > 1) && <MeshCard s={s} />}
+      {(!s.remote || s.status === "online") && <DiskCard id={s.id} />}
       <ServerHistory id={s.id} sharedHost={s.sharedHost} />
       {!s.remote && (
         <div className="muted" style={{ fontSize: 13 }}><Link to="/update">Update Passify</Link> · version and other servers: <Link to="/settings/servers">Settings → Servers & updates</Link>.</div>
@@ -69,26 +71,6 @@ export function ServersSettings() {
       {servers.data ? <OtherServers servers={servers.data.filter((x) => x.remote)} /> : <Waiting q={servers} what="the servers" />}
     </>
   );
-}
-
-// CleanupButton removes old built images and stale build cache now; it
-// also runs by itself once a day.
-function CleanupButton() {
-  const ask = useConfirm();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const run = () => ask({
-    title: "Clean up images?", confirmLabel: "Clean up", busyLabel: "Cleaning up",
-    body: <>Removes built images except the one each service runs and its two newest, copies kept for other servers, images of deleted services, dangling images and build cache unused for a week. This also runs by itself every day.</>,
-    run: async () => {
-      const r = await api.pruneImages();
-      const gb = ((r.spaceReclaimed + r.registryReclaimed) / 1024 ** 3).toFixed(2);
-      const shipped = r.registryRemoved ? `, ${r.registryRemoved} from the registry for other servers (${(r.registryReclaimed / 1024 ** 3).toFixed(2)} GB)` : "";
-      toast({ title: `Freed ${gb} GB`, body: `${r.imagesRemoved.length} image${r.imagesRemoved.length === 1 ? "" : "s"} removed${shipped}${r.errors?.length ? `; ${r.errors.length} couldn't be` : ""}.` });
-      qc.invalidateQueries({ queryKey: ["servers"] });
-    },
-  });
-  return <button type="button" className="btn sm ro-hide" style={{ marginLeft: 8 }} onClick={run}>Clean up…</button>;
 }
 
 // PassifyCard shows which Passify runs here and links to the update

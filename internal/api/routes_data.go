@@ -12,6 +12,7 @@ func (s *Server) dataRoutes(h handle) {
 	h("DELETE /api/v1/registries/{host}", s.deleteRegistry)
 	h("GET /api/v1/servers", s.servers)
 	h("GET /api/v1/servers/{id}/metrics", s.serverMetrics)
+	h("GET /api/v1/servers/{id}/disk", s.serverDisk)
 	h("POST /api/v1/servers", s.addServer)
 	h("DELETE /api/v1/servers/{id}", s.removeServer)
 	h("PATCH /api/v1/servers/{id}", s.renameServer)

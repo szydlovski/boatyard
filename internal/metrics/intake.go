@@ -160,9 +160,9 @@ func (in *Intake) checkDisks(ctx context.Context, server string, limit int, disk
 		pct := float64(free) * 100 / float64(d.Total)
 		switch {
 		case pct < float64(limit) && in.change(server, key, true):
-			advice := "Clean up images on the Server page, or add space."
+			advice := "The Server page shows what fills it and can clean up."
 			if server != Local {
-				advice = "Free some space there, or add more."
+				advice = "The server's page shows what fills it and can clean up."
 			}
 			in.send(ctx, server, Alert{Kind: "disk_low", Severity: "critical",
 				Title:   fmt.Sprintf("Disk almost full%s: %.0f%% free", in.on(ctx, server), pct),

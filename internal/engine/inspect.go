@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -99,8 +100,9 @@ type Mount struct {
 	Used      []string `json:"usedBy"`
 }
 
-// Mounts lists what the service's containers mount, with volume sizes when
-// withSize is set (that asks Docker to walk every volume, so it's slower).
+// Mounts lists what the service's containers mount. withSize measures the
+// volumes, which walks every file; without it they have the size they had
+// when somebody last measured, -1 when nobody did.
 func (e *Engine) Mounts(ctx context.Context, serviceID string, withSize bool) ([]Mount, error) {
 	{
 		x, cctx, err := e.atCLI(ctx, serviceID)
@@ -145,13 +147,22 @@ func (e *Engine) Mounts(ctx context.Context, serviceID string, withSize bool) ([
 			m.CreatedAt = v.Volume.CreatedAt
 		}
 	}
+	var sizes map[string]int64
 	if withSize {
-		sizes := e.volumeSizes(ctx)
+		var want []string
 		for _, k := range order {
-			if m := byKey[k]; m.Kind == "volume" {
-				if n, ok := sizes[m.Name]; ok {
-					m.Size = n
-				}
+			if byKey[k].Kind == "volume" {
+				want = append(want, byKey[k].Name)
+			}
+		}
+		sizes = e.volumeSizes(ctx, want...)
+	} else if s, ok := e.volumeCache().get(volumeSizesStale); ok {
+		sizes = s
+	}
+	for _, k := range order {
+		if m := byKey[k]; m.Kind == "volume" {
+			if n, ok := sizes[m.Name]; ok {
+				m.Size = n
 			}
 		}
 	}
@@ -263,29 +274,57 @@ var _ io.ReadWriteCloser = (*Shell)(nil)
 
 // Docker measures volumes by walking every one of them, which takes seconds,
 // so sizes are cached for a few minutes and shared by concurrent callers.
-var volSizes struct {
-	sync.Mutex
+type volumeSizes struct {
+	measuring sync.Mutex
+
+	mu    sync.Mutex
 	at    time.Time
 	sizes map[string]int64
 }
 
-func (e *Engine) volumeSizes(ctx context.Context) map[string]int64 {
-	volSizes.Lock()
-	defer volSizes.Unlock()
-	if volSizes.sizes != nil && time.Since(volSizes.at) < 3*time.Minute {
-		return volSizes.sizes
+const (
+	volumeSizesKeep = 3 * time.Minute
+	// volumeSizesStale is how old sizes may be for someone who doesn't wait.
+	volumeSizesStale = 24 * time.Hour
+)
+
+func (v *volumeSizes) get(keep time.Duration) (map[string]int64, bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.sizes, v.sizes != nil && time.Since(v.at) < keep
+}
+
+func (e *Engine) volumeCache() *volumeSizes {
+	v, _ := e.volSizes.LoadOrStore(e.server, &volumeSizes{})
+	return v.(*volumeSizes)
+}
+
+// volumeSizes measures the volumes of this view's server, again when one of
+// want is newer than the last time. What it can't measure comes from then.
+func (e *Engine) volumeSizes(ctx context.Context, want ...string) map[string]int64 {
+	v := e.volumeCache()
+	v.measuring.Lock()
+	defer v.measuring.Unlock()
+	if s, ok := v.get(volumeSizesKeep); ok && !slices.ContainsFunc(want, func(n string) bool { _, ok := s[n]; return !ok }) {
+		return s
 	}
+	// Whoever asked may give up; the next one gets the answer.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)
+	defer cancel()
 	du, err := e.docker.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true, Verbose: true})
 	if err != nil {
-		return volSizes.sizes
+		s, _ := v.get(0)
+		return s
 	}
 	out := map[string]int64{}
-	for _, v := range du.Volumes.Items {
-		if v.UsageData != nil {
-			out[v.Name] = v.UsageData.Size
+	for _, x := range du.Volumes.Items {
+		if x.UsageData != nil {
+			out[x.Name] = x.UsageData.Size
 		}
 	}
-	volSizes.sizes, volSizes.at = out, time.Now()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.sizes, v.at = out, time.Now()
 	return out
 }
 

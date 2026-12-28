@@ -591,6 +591,23 @@ func (s *Server) serverMetrics(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// serverDisk says what fills a server's disk:
+// GET /api/v1/servers/{id}/disk
+func (s *Server) serverDisk(w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	if id == metrics.Local {
+		id = ""
+	} else if _, err := s.st.RemoteServer(r.Context(), id); err != nil {
+		return err
+	}
+	u, err := s.eng.DiskUse(r.Context(), id, KeepImages)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, u)
+	return nil
+}
+
 // agentBinary serves passifyd to an agent updating itself:
 // GET /api/v1/agent/binary?arch=amd64&version=x.y.z (agent token). The
 // same architecture gets this server's own binary; another one the

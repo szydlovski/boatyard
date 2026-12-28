@@ -366,6 +366,7 @@ func run(log *slog.Logger) error {
 	collector.Log = log
 	collector.Disks, collector.DiskUsage = diskPaths, alert.StatFS
 	collector.Containers = eng.Usage
+	eng.SetStatFS(alert.StatFS)
 	// Daily image cleanup, the first a while after boot.
 	go func() {
 		wait := 15 * time.Minute

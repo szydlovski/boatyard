@@ -27,13 +27,21 @@ func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
 
 func jsonMarshal(v any) ([]byte, error) { return json.MarshalIndent(v, "", "  ") }
 
+// encodedAuth is the login for an image's registry as Docker's API takes it,
+// "" without one.
+func (e *Engine) encodedAuth(ctx context.Context, ref string) string {
+	user, password, ok := e.registryAuth(ctx, ref)
+	if !ok {
+		return ""
+	}
+	auth, _ := json.Marshal(map[string]string{"username": user, "password": password})
+	return base64.URLEncoding.EncodeToString(auth)
+}
+
 // pull fetches an image, writing one line per layer status change.
 func (e *Engine) pull(ctx context.Context, ref string, w io.Writer) error {
-	opts := client.ImagePullOptions{}
-	if user, password, ok := e.registryAuth(ctx, ref); ok {
-		auth, _ := json.Marshal(map[string]string{"username": user, "password": password})
-		opts.RegistryAuth = base64.URLEncoding.EncodeToString(auth)
-	}
+	e.noteImages(ctx, "", ref)
+	opts := client.ImagePullOptions{RegistryAuth: e.encodedAuth(ctx, ref)}
 	resp, err := e.docker.ImagePull(ctx, ref, opts)
 	if err != nil {
 		return fmt.Errorf("pull %s: %w", ref, err)

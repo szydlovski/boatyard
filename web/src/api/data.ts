@@ -44,6 +44,18 @@ export interface MetricSample {
 export interface ServerMetrics { range: string; step: number; points: MetricSample[]; latest: MetricSample | null; services: Record<string, string> }
 export interface PruneReport { imagesRemoved: string[]; spaceReclaimed: number; registryRemoved: number; registryReclaimed: number; errors?: string[] }
 
+// DiskUse: what fills a server's disk, in bytes; -1 where it isn't known.
+export interface DiskUse {
+  measuredAt: string; used: number; total: number;
+  images: { bytes: number; items: DiskImage[] };
+  buildCache: { bytes: number; limit: number };
+  volumes: { bytes: number; items: { name: string; bytes: number; usedBy?: string[]; kept?: string; keptUntil?: string }[] };
+  containers: { bytes: number; items: { name: string; service?: string; bytes: number; logs: number }[] };
+  passify?: { path: string; bytes: number; items: { name: string; bytes: number }[] };
+  other: number; removable: number;
+}
+export interface DiskImage { names: string[]; bytes: number; size: number; state: "used" | "kept" | "removable" | "other"; usedBy?: string[] }
+
 // DataMovePlan: what moving a service to another server with its data does.
 export interface DataMovePlan {
   from: string; to: string; bytes: number; free: number;
@@ -89,6 +101,7 @@ export const dataApi = {
     ? call<MountInfo[]>("GET", `/services/${id}/volumes?size=1`, undefined, false, 15 * 60_000)
     : call<MountInfo[]>("GET", `/services/${id}/volumes`),
   servers: () => call<ServerInfo[]>("GET", "/servers"),
+  serverDisk: (id: string) => call<DiskUse>("GET", `/servers/${encodeURIComponent(id)}/disk`, undefined, false, 15 * 60_000),
   addServer: (name: string) => call<{ server: ServerInfo; token: string; command: string; install: string }>("POST", "/servers", { name }),
   setServerMesh: (id: string, m: MeshSettings) => call<void>("PUT", `/servers/${encodeURIComponent(id)}/mesh`, m),
   removeServer: (id: string, force = false) => call<void>("DELETE", `/servers/${id}${force ? "?force=1" : ""}`),
