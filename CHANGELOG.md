@@ -4,6 +4,27 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.3.0 (2026-12-28)
+
+Servers no longer fill up on their own: the daily cleanup keeps up with frequent deploys, compose stacks can't write endless logs, and each server's page shows what takes the space. There is nothing to do by hand. The first cleanup runs 15 minutes after the update and may free a lot.
+
+### New
+
+- **See what fills the disk.** Each server's page lists volumes, images, build cache, containers and logs, and Passify's own files. Open a line for the biggest items and the services they belong to. In a terminal: `passify disk`, and `passify disk clean` to clean up now.
+- **A limit on the logs of compose stacks.** Each container keeps up to 30 MB, as apps already do. A stack that sets its own log size or sends its logs elsewhere stays as it is. Stacks that already run get the limit with their next deploy.
+
+### Better
+
+- **The build cache has a limit**: a tenth of the disk, from 2 to 20 GB. What was unused the longest goes first. Before, only what was unused for a week was removed, so frequent deploys could fill the disk.
+- **Old downloaded images are removed too.** The one that runs and the two before it stay. Images that Passify didn't bring, and those their registry no longer has, are never removed.
+- What a cleanup freed is now measured on the disk. It used to be an estimate, and often wrong.
+
+### Works differently
+
+- **The first deploy of an app after the update can be slower**, because the cleanup may have removed its old build cache.
+- **Disks look a little less full than before**, also to the disk space alert. Space the system keeps for itself no longer counts as used, as in `df`.
+- **A stack's next deploy recreates its containers once**, to give them the log limit. Data stays.
+
 ## 2.2.0 (2026-12-27)
 
 For people who run more than one Passify: Passify Bridge, a small separate app, shows all of them in one place and tells you when one goes quiet. Without Bridge nothing changes and nothing is sent. There is nothing to do after the update.
