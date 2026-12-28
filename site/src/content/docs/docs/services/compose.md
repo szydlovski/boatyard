@@ -33,6 +33,19 @@ A deploy is refused when the file reaches past its own containers, and the error
 
 `files` entries can go to one service of the stack (`"service": "ntfy"`) or to all of them.
 
+## Logs
+
+Each container of the stack keeps up to 30 MB of logs (10 MB × 3), as apps do, so a chatty one can't fill the disk. A stack that was running before Passify 2.3 gets this limit with its next deploy. For another size, set it in the compose file, and Passify leaves it alone:
+
+```yaml
+logging:
+  options:
+    max-size: 50m
+    max-file: "5"
+```
+
+A service that logs elsewhere (`driver: syslog`, for example) stays as it is, and so do stacks on a server whose Docker has another standard log driver.
+
 ## Databases inside a stack
 
 A stack that runs an official `postgres`, `mysql`, `mariadb` or `mongo` image shows it on its **Backups** tab. **Adopt** it, and its databases are dumped with the credentials from the stack's environment instead of a tar of the volume. The stack itself isn't changed.

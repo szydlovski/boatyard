@@ -47,7 +47,7 @@ Minutes are kept 48 hours; hours (with paths) and days 90 days. **Settings → N
 
 ## Logs
 
-The **Logs** tab streams recent output from Docker (`json-file`, 10 MB × 3 per container).
+The **Logs** tab streams recent output from Docker (`json-file`, 10 MB × 3 per container; a compose file can [set another size](/docs/services/compose/#logs)).
 
 ### Log history
 

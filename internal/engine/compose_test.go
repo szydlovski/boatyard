@@ -2,12 +2,16 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/moby/moby/client"
 
 	"passify/internal/spec"
 	"passify/internal/store"
@@ -104,6 +108,10 @@ func TestComposeHostAccess(t *testing.T) {
 // host access.
 func TestComposeDeployRefusesHostAccess(t *testing.T) {
 	e, _ := testEngine(t, Config{})
+	var err error
+	if e.docker, err = client.New(client.WithHost("unix://" + filepath.Join(t.TempDir(), "none.sock"))); err != nil {
+		t.Fatal(err)
+	}
 	// Where a deploy keeps the stack's files (made before this step).
 	dir := filepath.Join(e.cfg.DataDir, "compose", "svc_stack", "repo")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -148,5 +156,39 @@ func TestComposeDeployRefusesHostAccess(t *testing.T) {
 	}
 	if got := calls(); len(got) == 0 || !slices.Contains(got[0], "config") {
 		t.Errorf("docker compose config was not asked: %v", got)
+	}
+}
+
+// A stack's logs get the limit apps have, unless its file sets a size or
+// sends them elsewhere.
+func TestComposeLogLimit(t *testing.T) {
+	size := map[string]any{"max-size": "10m", "max-file": "3"}
+	for _, c := range []struct {
+		name, logging, standard string
+		want                    map[string]any
+	}{
+		{"says nothing", `{}`, "json-file", size},
+		{"names the driver only", `{"driver":"json-file"}`, "journald", size},
+		{"other options", `{"options":{"tag":"web"}}`, "json-file", size},
+		{"number of files", `{"options":{"max-file":"9"}}`, "json-file", map[string]any{"max-size": "10m"}},
+		{"its own size", `{"driver":"json-file","options":{"max-size":"100m"}}`, "json-file", nil},
+		{"no limit on purpose", `{"options":{"max-size":"-1"}}`, "json-file", nil},
+		{"another driver", `{"driver":"syslog"}`, "json-file", nil},
+		{"the server uses another driver", `{}`, "journald", nil},
+	} {
+		var l composeLogging
+		if err := json.Unmarshal([]byte(c.logging), &l); err != nil {
+			t.Fatal(err)
+		}
+		got := l.limit(c.standard)
+		if c.want == nil {
+			if got != nil {
+				t.Errorf("%s: %v added", c.name, *got)
+			}
+			continue
+		}
+		if got == nil || got.Driver != "json-file" || !maps.Equal(got.Options, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }

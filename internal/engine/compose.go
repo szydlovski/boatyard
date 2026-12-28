@@ -420,6 +420,7 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 		Services map[string]struct {
 			NetworkMode string         `json:"network_mode"`
 			Networks    map[string]any `json:"networks"`
+			Logging     composeLogging `json:"logging"`
 		} `json:"services"`
 	}
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
@@ -468,8 +469,12 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 	}
 	envNet := envNetwork(s.EnvID)
 	targets := edgeTargets(s.Spec)
+	logDriver := x.logDriver(ctx)
 	for name, svc := range parsed.Services {
 		o := map[string]any{"labels": lbls}
+		if l := svc.Logging.limit(logDriver); l != nil {
+			o["logging"] = l
+		}
 		if svc.NetworkMode == "" && len(hosts) > 0 {
 			// Services of the environment on other servers, by name.
 			o["extra_hosts"] = hosts
@@ -509,6 +514,44 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 	b, _ := json.MarshalIndent(doc, "", "  ")
 	path = filepath.Join(e.composeRoot(s), "passify.override.json")
 	return path, sortedKeys(parsed.Services), writeNew(path, b)
+}
+
+// composeLogging is what a compose file says about a service's logs.
+type composeLogging struct {
+	Driver  string         `json:"driver"`
+	Options map[string]any `json:"options"`
+}
+
+// limit is what to add so that the service's logs can't fill the disk: the
+// limit apps have. It is nil when the file sets a size itself, or when the
+// logs don't go to json-file, the only common driver that never rotates.
+// standard is the driver of a service that names none.
+func (l composeLogging) limit(standard string) *composeLogging {
+	c := logConfig()
+	driver := l.Driver
+	if driver == "" {
+		driver = standard
+	}
+	if _, set := l.Options["max-size"]; set || driver != c.Type {
+		return nil
+	}
+	add := &composeLogging{Driver: c.Type, Options: map[string]any{}}
+	for k, v := range c.Config {
+		if _, set := l.Options[k]; !set {
+			add.Options[k] = v
+		}
+	}
+	return add
+}
+
+// logDriver is where Docker on this server writes the logs of containers
+// that don't say; json-file unless its administrator changed it.
+func (e *Engine) logDriver(ctx context.Context) string {
+	res, err := e.docker.Info(ctx, client.InfoOptions{})
+	if err != nil || res.Info.LoggingDriver == "" {
+		return logConfig().Type
+	}
+	return res.Info.LoggingDriver
 }
 
 func (e *Engine) composeCmd(ctx context.Context, rep *ops.Reporter, s store.Service, args ...string) error {

@@ -142,3 +142,58 @@ func TestE2EStackLinkOnAnotherServer(t *testing.T) {
 		t.Errorf("an ordinary folder: %q", got)
 	}
 }
+
+// TestE2EStackLogLimit: what a stack writes to its logs can't fill the disk,
+// and a stack that set its logs up itself keeps them as they are. A stack
+// from before the limit gets it with its next deploy.
+func TestE2EStackLogLimit(t *testing.T) {
+	image(t, "nginx:alpine")
+	b := openBench(t, t.TempDir(), "loglimit")
+	ctx := context.Background()
+	s, err := b.e.st.CreateService(ctx, b.env.ID, "web", "test", &spec.Service{Kind: spec.KindCompose, Compose: &spec.Compose{Inline: `services:
+  plain:
+    image: nginx:alpine
+  tagged:
+    image: nginx:alpine
+    logging: {options: {tag: mine}}
+  own:
+    image: nginx:alpine
+    logging: {driver: json-file, options: {max-size: 1m}}
+  other:
+    image: nginx:alpine
+    logging: {driver: local}
+`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deploy := func(ctx context.Context, rep *ops.Reporter) error { return b.e.Deploy(ctx, rep, s, s.Spec, s.Revision) }
+	b.must(s.ID, deploy)
+	t.Cleanup(func() {
+		b.must(s.ID, func(ctx context.Context, rep *ops.Reporter) error {
+			return b.e.Remove(ctx, rep, s, s.Spec, true, false)
+		})
+	})
+	check := func(when string) {
+		t.Helper()
+		for name, want := range map[string]string{
+			"plain":  `{"Type":"json-file","Config":{"max-file":"3","max-size":"10m"}}`,
+			"tagged": `{"Type":"json-file","Config":{"max-file":"3","max-size":"10m","tag":"mine"}}`,
+			"own":    `{"Type":"json-file","Config":{"max-size":"1m"}}`,
+			"other":  `{"Type":"local","Config":{}}`,
+		} {
+			if got := docker(t, "inspect", "-f", "{{json .HostConfig.LogConfig}}", composeProject(s)+"-"+name+"-1"); got != want {
+				t.Errorf("%s: %s logs with %s, want %s", when, name, got, want)
+			}
+		}
+	}
+	check("first deploy")
+
+	// As an older version left it: running without a limit.
+	plain := composeProject(s) + "-plain-1"
+	docker(t, "compose", "-p", composeProject(s), "-f", filepath.Join(b.e.composeRoot(s), "docker-compose.yml"), "up", "-d", "--force-recreate", "plain")
+	if got := docker(t, "inspect", "-f", "{{json .HostConfig.LogConfig.Config}}", plain); strings.Contains(got, "max-size") {
+		t.Fatalf("without Passify's file: %s", got)
+	}
+	b.must(s.ID, deploy)
+	check("next deploy")
+}
