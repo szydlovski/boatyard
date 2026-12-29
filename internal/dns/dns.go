@@ -144,6 +144,9 @@ type provider interface {
 	Delete(ctx context.Context, zoneID, recordID string) error
 }
 
+// zonesFor is how long a list of zones counts as current.
+const zonesFor = 5 * time.Minute
+
 type Manager struct {
 	st  *store.Store
 	log *slog.Logger
@@ -153,13 +156,15 @@ type Manager struct {
 
 	syncMu sync.Mutex // one Sync at a time
 
-	mu       sync.Mutex
-	zones    map[string][]Zone // connection id → zones
-	zoneErr  map[string]string
-	zonesAt  time.Time
-	status   map[string]HostStatus
-	lastKey  string
-	lastFull time.Time
+	mu      sync.Mutex
+	zones   map[string][]Zone // connection id → zones
+	zoneErr map[string]string
+	zonesAt time.Time
+	// zonesSoon: they are being read again behind the scenes.
+	zonesSoon bool
+	status    map[string]HostStatus
+	lastKey   string
+	lastFull  time.Time
 }
 
 func New(st *store.Store, log *slog.Logger) *Manager {
@@ -375,7 +380,7 @@ func (m *Manager) Connections(ctx context.Context) ([]ConnectionView, error) {
 
 func (m *Manager) refreshZones(ctx context.Context, cs []Connection, force bool) {
 	m.mu.Lock()
-	fresh := !force && time.Since(m.zonesAt) < 5*time.Minute
+	fresh := !force && time.Since(m.zonesAt) < zonesFor
 	m.mu.Unlock()
 	if fresh {
 		// Still fetch connections we have never listed.

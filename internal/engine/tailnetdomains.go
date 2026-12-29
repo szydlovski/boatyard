@@ -188,7 +188,7 @@ func (e *Engine) PrivateDomains(ctx context.Context) ([]PrivateDomain, error) {
 			d.HTTPS, d.URL, d.NotAfter = true, "https://"+h, c.NotAfter
 		} else if st.State == "issuing" {
 			d.CertState = st.State
-		} else if e.cfg.DNS == nil || !e.cfg.DNS.Covers(ctx, h) {
+		} else if e.cfg.DNS == nil || !e.cfg.DNS.Covered(ctx, h) {
 			d.CertState = "no_zone"
 		}
 		if st.State == "error" && d.CertState == "" {

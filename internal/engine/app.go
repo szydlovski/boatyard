@@ -867,6 +867,14 @@ func (e *Engine) Restart(ctx context.Context, rep *ops.Reporter, s store.Service
 		}
 		return e.composeCmd(ctx, rep, s, "restart")
 	}
+	// Restarting what was stopped starts it: its routes were taken away, and
+	// what runs beside it may have changed. A stack does the same.
+	if now, err := e.st.Service(ctx, s.ID); err != nil {
+		return err
+	} else if now.Desired == "stopped" {
+		rep.Logf("it was stopped, so this starts it")
+		return e.Start(ctx, rep, s, sp)
+	}
 	if sp.IsSharedBucket() {
 		return e.main.restartSharedBucket(ctx, rep, s, sp)
 	}

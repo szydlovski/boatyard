@@ -99,6 +99,16 @@ func TestE2ECutOff(t *testing.T) {
 	if s = n.service(s.ID); s.Desired != "running" || !strings.Contains(log, "healthy (container") {
 		t.Errorf("desired %s\n%s", s.Desired, log)
 	}
+
+	// Restarting it while it is stopped starts it too, routes included.
+	n.op(s.ID, func(ctx context.Context, rep *ops.Reporter) error { return n.e.Stop(ctx, rep, s, s.Spec) })
+	if s = n.service(s.ID); s.Desired != "stopped" {
+		t.Fatalf("desired %s after a stop", s.Desired)
+	}
+	_, log = n.op(s.ID, func(ctx context.Context, rep *ops.Reporter) error { return n.e.Restart(ctx, rep, s, s.Spec) })
+	if s = n.service(s.ID); s.Desired != "running" || !strings.Contains(log, "Restore routes") {
+		t.Errorf("after a restart: desired %s\n%s", s.Desired, log)
+	}
 }
 
 // A sync of the routes leaves a stack on its network alone, and brings one

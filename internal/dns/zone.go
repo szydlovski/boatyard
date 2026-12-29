@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 )
 
 // ZoneRecord is one record of a connected zone as the panel lists it.
@@ -153,6 +154,35 @@ func (m *Manager) Covers(ctx context.Context, name string) bool {
 		return false
 	}
 	m.refreshZones(ctx, cs, false)
+	_, ok := m.zoneFor(cs, name)
+	return ok
+}
+
+// Covered is Covers for pages, which must not wait for the DNS provider: it
+// goes by the last known list of zones, and has an old one read again behind
+// the scenes.
+func (m *Manager) Covered(ctx context.Context, name string) bool {
+	cs, err := m.connections(ctx)
+	if err != nil || len(cs) == 0 {
+		return false
+	}
+	m.loadZones(ctx)
+	m.mu.Lock()
+	old := !m.zonesSoon && time.Since(m.zonesAt) >= zonesFor
+	if old {
+		m.zonesSoon = true
+	}
+	m.mu.Unlock()
+	if old {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+			m.refreshZones(ctx, cs, false)
+			m.mu.Lock()
+			m.zonesSoon = false
+			m.mu.Unlock()
+		}()
+	}
 	_, ok := m.zoneFor(cs, name)
 	return ok
 }
