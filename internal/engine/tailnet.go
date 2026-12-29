@@ -380,6 +380,15 @@ func (e *Engine) caller(ctx context.Context, ip netip.Addr) string {
 			if c.NetworkSettings == nil {
 				continue
 			}
+			// Passify sets LabelService itself at create, so it names the
+			// real service; LabelOneOff can also come from an image or a
+			// compose file, so it is trusted only on a container that has
+			// no LabelService (a genuine one-off; see oneOff). Otherwise an
+			// app could carry LabelOneOff=<another service> and be taken
+			// for that service here.
+			if label == LabelOneOff && c.Labels[LabelService] != "" {
+				continue
+			}
 			for _, ep := range c.NetworkSettings.Networks {
 				if ep != nil && ep.IPAddress.IsValid() {
 					found[ep.IPAddress.Unmap()] = c.Labels[label]
