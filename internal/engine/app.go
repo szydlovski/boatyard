@@ -77,6 +77,12 @@ func deploySteps(sp *spec.Service) []string {
 // server, carried there through the registry.
 func (e *Engine) Deploy(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, rev int) error {
 	e = e.main
+	// When the environment follows a stack file, the file's author is not
+	// trusted: restrict which owner's ghcr images this deploy may pull with
+	// the install's GitHub token to the file's own repository owner.
+	if env, err := e.st.Environment(ctx, s.EnvID); err == nil && env.Stack != nil {
+		ctx = withGHCROwner(ctx, repoOwner(env.Stack.Repo))
+	}
 	if err := e.movePending(ctx, s.ID); err != nil {
 		return err
 	}
