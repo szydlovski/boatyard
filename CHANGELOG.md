@@ -4,6 +4,36 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.4.0 (2026-12-29)
+
+Backups you can rely on: a restore can be undone, new databases are covered by themselves, and a backup that doesn't happen no longer goes unnoticed. Your backup jobs stay as they are. After the update, look at Needs attention: it now lists databases your jobs leave out, and paused jobs.
+
+### New
+
+- **Undo a restore.** What a restore replaces is saved first and stays for a week on the Backups page, marked "before a restore". **Undo restore…** brings it back.
+- **A broken backup no longer costs you the database.** Passify loads a backup next to the live database and checks it. Only then does it replace anything. If something fails, your data stays or is put back.
+- **Everything, also what is added later.** Tick it in a service's backup job, and new databases and volumes are backed up without asking.
+- **See what isn't backed up.** Databases a job leaves out and paused jobs show under Needs attention. **No backups needed** ends the reminder.
+- **Missed backups are made up for.** If the server was off at the hour, the backup runs about ten minutes after Passify is back, not a day later.
+- **An alert after 26 hours without a good backup**, whatever the reason. It goes wherever your alerts go, also through Passify Bridge.
+
+### Better
+
+- **Backups over 5 GB reach S3 storage.** They are sent in parts, and a part that fails is sent again on its own.
+- **Expired backups are really deleted** in buckets that keep versions, such as Backblaze B2. Until now they were only hidden and still took paid space. What was hidden before goes too, once it is past every keep rule.
+- **An idle shared Postgres uses less CPU.** Servers made before 2.0 get the lighter health check.
+
+### Works differently
+
+- **A restore needs more disk space**: room for a second copy of the database, and for the copy it keeps. Without it, untick **Keep a copy of what is there now**.
+- **The shared Postgres restarts once**, if it was made before 2.0. It happens in the hour set for automatic updates and cuts its databases off for a few seconds. An app that doesn't reconnect by itself needs a restart then.
+- Assistants set up new backup jobs with everything included.
+
+### If you want them
+
+- Tick **Everything** in the jobs you already have.
+- If a storage location says that expired backups still take room, allow its key to list and delete file versions.
+
 ## 2.3.0 (2026-12-28)
 
 Servers no longer fill up on their own: the daily cleanup keeps up with frequent deploys, compose stacks can't write endless logs, and each server's page shows what takes the space. There is nothing to do by hand. The first cleanup runs 15 minutes after the update and may free a lot.
