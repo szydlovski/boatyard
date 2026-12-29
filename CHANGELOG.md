@@ -4,6 +4,30 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.5.0 (2026-12-29)
+
+Passify can join your Tailscale network, the private network between your own devices. Backups go straight to a NAS at home, and the panel or a service can have an address only your devices open. It is off until you turn it on, and there is nothing to do after the update.
+
+### New
+
+- **Join your Tailscale network** under Settings → Tailscale, or with `passify tailscale`. Sign in with a link. There is nothing to install on the server.
+- **Backups straight to a NAS at home.** Use its Tailscale name in a storage location. It needs no public address, no open port and no machine in between.
+- **The panel at a private address**, which only your own devices open.
+- **Private services.** A site, app, bucket, stack or database gets its own private address, on its Domains tab under Tailscale. **Make it private only** takes its public addresses away.
+- **Apps can use a device on your network**, such as files on the NAS. Through Passify they reach only the devices and ports you name.
+- **Access rules written for you.** Paste them into Tailscale, and even a hacked server reaches only what you chose.
+- **All domains on the project page.** The list of services shows every address each one answers on, with a link. Redirects say where they lead, and a domain that isn't live yet says **not deployed**. The search box finds services by domain too.
+
+### Works differently
+
+- **Passify's program is bigger**: 20 MB to download instead of 13, and 52 MB on disk instead of 34.
+- **Going back to a version before 2.5** stops private addresses and the apps' access to devices.
+
+### Good to know
+
+- Access goes over TCP, which covers S3, SFTP, web pages and databases. Windows shares and NFS folders can't be mounted this way.
+- If the server itself, or the machine it runs on, is on Tailscale too, apps may have another way to your devices that Passify doesn't control. The Tailscale page of the docs explains it.
+
 ## 2.4.0 (2026-12-29)
 
 Backups you can rely on: a restore can be undone, new databases are covered by themselves, and a backup that doesn't happen no longer goes unnoticed. Your backup jobs stay as they are. After the update, look at Needs attention: it now lists databases your jobs leave out, and paused jobs.
