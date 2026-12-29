@@ -83,6 +83,10 @@ func (f *fakeEngine) ServiceVolumes(_ context.Context, s store.Service) (map[str
 	return out, nil
 }
 
+func (f *fakeEngine) VolumeHas(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
+
 func (f *fakeEngine) ComposeDatabases(context.Context, store.Service) ([]engine.ComposeDB, error) {
 	return nil, nil
 }

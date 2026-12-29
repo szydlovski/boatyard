@@ -181,6 +181,7 @@ func (s *Server) setComposePolicy(ctx context.Context, v store.Service, name str
 	}
 	p.Databases = slices.DeleteFunc(p.Databases, func(db string) bool { return strings.HasPrefix(db, name+"/") })
 	if adopted {
+		p.NotNeeded, p.Enabled = false, p.Enabled || p.NotNeeded
 		for _, db := range have.Databases {
 			if strings.HasPrefix(db, name+"/") {
 				p.Databases = append(p.Databases, db)
@@ -234,16 +235,8 @@ func (s *Server) moveDatabasePolicy(ctx context.Context, stackID, name, dbID str
 	}
 	// The new one first: a stack that can't be read now keeps its old
 	// policy, which then reports the missing database.
-	db, err := s.loadService(ctx, dbID)
-	if err != nil {
-		return err
-	}
-	have, err := s.backups.BackupableOf(ctx, db)
-	if err != nil {
-		return err
-	}
 	if adopted || len(was.Volumes) > 0 {
-		if _, err := s.backups.SetPolicy(ctx, backup.Policy{ServiceID: dbID, Enabled: was.Enabled, Hour: was.Hour, Databases: have.Databases, Targets: was.Targets}); err != nil {
+		if _, err := s.backups.SetPolicy(ctx, backup.Policy{ServiceID: dbID, Enabled: was.Enabled, Hour: was.Hour, All: true, Targets: was.Targets}); err != nil {
 			return err
 		}
 	}

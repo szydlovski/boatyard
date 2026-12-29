@@ -28,6 +28,10 @@ type targetState struct {
 	Tries   int       `json:"tries,omitempty"`
 	// Sampled is when each item was last downloaded to check it.
 	Sampled map[string]time.Time `json:"sampled,omitempty"`
+	// Swept is when hidden files were last removed for good, and Hidden why
+	// they can't be.
+	Swept  time.Time `json:"swept,omitzero"`
+	Hidden string    `json:"hidden,omitempty"`
 }
 
 const targetsKey = "backup.targets"
@@ -70,6 +74,8 @@ type TargetStatus struct {
 	FailingSince time.Time `json:"failingSince,omitzero"`
 	Error        string    `json:"error,omitempty"`
 	NextTry      time.Time `json:"nextTry,omitzero"`
+	// Hidden says why files past their time still take room there.
+	Hidden string `json:"hidden,omitempty"`
 }
 
 func (m *Manager) targetStates(ctx context.Context) map[string]targetState {
@@ -84,7 +90,7 @@ func (m *Manager) targetStates(ctx context.Context) map[string]targetState {
 func (m *Manager) TargetStatuses(ctx context.Context) map[string]TargetStatus {
 	out := map[string]TargetStatus{}
 	for id, s := range m.targetStates(ctx) {
-		out[id] = TargetStatus{LastOK: s.LastOK, FailingSince: s.FailingSince, Error: s.Error, NextTry: s.NextTry}
+		out[id] = TargetStatus{LastOK: s.LastOK, FailingSince: s.FailingSince, Error: s.Error, NextTry: s.NextTry, Hidden: s.Hidden}
 	}
 	return out
 }
@@ -138,7 +144,7 @@ func (m *Manager) targetFailed(ctx context.Context, id, name string, cause error
 
 func (m *Manager) targetWorked(ctx context.Context, id, name string) {
 	m.updateTarget(ctx, id, func(s *targetState) {
-		*s = targetState{LastOK: time.Now().UTC(), Sampled: s.Sampled}
+		*s = targetState{LastOK: time.Now().UTC(), Sampled: s.Sampled, Swept: s.Swept, Hidden: s.Hidden}
 	})
 	m.targetEvent(TargetEvent{ID: id, Name: name, State: "working"})
 }
@@ -700,7 +706,7 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 		name := parts[2]
 		if strings.HasPrefix(name, ".") && strings.HasSuffix(name, partialSuffix) {
 			if !o.LastModified.IsZero() && now.Sub(o.LastModified) > 24*time.Hour {
-				if err := t.Delete(ctx, o.Key); err != nil {
+				if err := t.Delete(ctx, o.Key); err != nil && !errors.Is(err, errOnlyHidden) {
 					return err
 				}
 			}
@@ -721,6 +727,7 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 		}
 		all[s] = append(all[s], file{o.Key, parts[1], name, at, good})
 	}
+	var hidden error
 	for s, files := range all {
 		k := Kind(s.kind)
 		rt := rule.of(k, service[s])
@@ -761,7 +768,9 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 			}
 		}
 		for _, f := range gone {
-			if err := t.Delete(ctx, f.key); err != nil {
+			if err := t.Delete(ctx, f.key); errors.Is(err, errOnlyHidden) {
+				hidden = err
+			} else if err != nil {
 				return err
 			}
 			m.log.Info("old backup removed", "storage", l.Name, "file", f.key)
@@ -770,5 +779,42 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 			}
 		}
 	}
+	m.sweepTarget(ctx, t, l, rule, hidden, now)
 	return nil
+}
+
+// sweepGrace is how long a file that something hid can still be got back in
+// a bucket that keeps versions.
+const sweepGrace = 7 * 24 * time.Hour
+
+// sweepTarget removes, once a day, files that were deleted from a bucket
+// that keeps versions and still take room in it, but only those that every
+// rule for this location is done with: what someone else deleted too early
+// stays recoverable for as long as it was meant to be kept.
+func (m *Manager) sweepTarget(ctx context.Context, t target, l Location, rule rules, hidden error, now time.Time) {
+	sw, ok := t.(sweeper)
+	if !ok || hidden == nil && now.Sub(m.targetStates(ctx)[l.ID].Swept) < 24*time.Hour {
+		return
+	}
+	done := func(k Kind, made time.Time) bool {
+		w := rule.unknown(k)
+		return w != nil && made.Before(now.AddDate(0, 0, -w.longest()))
+	}
+	n, size, err := sw.sweep(ctx, func(name string, at time.Time) bool {
+		if !isBackupName(name) || now.Sub(at) < sweepGrace {
+			return false
+		}
+		parts := strings.Split(name, "/")
+		made, err := time.Parse(runIDFormat, parts[1])
+		return err == nil && done(Kind(parts[0]), made)
+	})
+	if n > 0 {
+		m.log.Info("deleted backups removed for good", "storage", l.Name, "files", n, "bytes", size)
+	}
+	why := ""
+	if err = cmp.Or(err, hidden); err != nil {
+		why = err.Error()
+		m.log.Warn("deleted backups still take room", "storage", l.Name, "err", err)
+	}
+	m.updateTarget(context.WithoutCancel(ctx), l.ID, func(s *targetState) { s.Swept, s.Hidden = now.UTC(), why })
 }

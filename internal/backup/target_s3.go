@@ -56,6 +56,9 @@ type s3Client struct {
 	http  *http.Client
 	now   func() time.Time
 	stall time.Duration
+	// partSize is the most a single request carries.
+	partSize int64
+	pause    time.Duration // before a part is sent again
 }
 
 // s3HTTP has no overall time limit: a slow upload may take hours, and one
@@ -67,7 +70,7 @@ func newS3(cfg S3Config) *s3Client {
 		cfg.Region = "us-east-1"
 	}
 	cfg.Endpoint = strings.TrimSuffix(cfg.Endpoint, "/")
-	return &s3Client{cfg: cfg, http: s3HTTP, now: time.Now, stall: stallAfter}
+	return &s3Client{cfg: cfg, http: s3HTTP, now: time.Now, stall: stallAfter, partSize: 128 << 20, pause: 5 * time.Second}
 }
 
 // escapePath encodes a key for the URL and the canonical request alike.
@@ -219,7 +222,8 @@ func (c *s3Client) watch(ctx context.Context) (context.Context, *watchdog, func(
 }
 
 // Put uploads the file at path as name. S3 shows an object only once all
-// of it has arrived.
+// of it has arrived. Large files go in parts: a single request may carry
+// 5 GB at most, and a part that fails is sent again on its own.
 func (c *s3Client) Put(ctx context.Context, name, path string) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -230,16 +234,34 @@ func (c *s3Client) Put(ctx context.Context, name, path string) error {
 	if err != nil {
 		return err
 	}
+	if st.Size() > c.partSize {
+		return c.putParts(ctx, name, f, st.Size())
+	}
+	_, err = c.do(ctx, "PUT", c.key(name), nil, f, st.Size())
+	return err
+}
+
+// do sends a request whose answer is small, and returns that.
+func (c *s3Client) do(ctx context.Context, method, key string, q url.Values, body io.Reader, size int64) (*s3Answer, error) {
 	ctx, w, done := c.watch(ctx)
-	res, err := c.request(ctx, "PUT", c.key(name), nil, progressReader{f, w}, st.Size())
+	if body != nil {
+		body = progressReader{body, w}
+	}
+	res, err := c.request(ctx, method, key, q, body, size)
 	if err != nil {
-		return done(err)
+		return nil, done(err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		err = s3Error(res)
+		return nil, done(s3Error(res))
 	}
-	return done(err)
+	b, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+	return &s3Answer{res.Header, b}, done(err)
+}
+
+type s3Answer struct {
+	header http.Header
+	body   []byte
 }
 
 // Open downloads name. Close the reader.
@@ -260,18 +282,21 @@ func (c *s3Client) Open(ctx context.Context, name string) (io.ReadCloser, error)
 	}}, nil
 }
 
-// Delete removes name.
+// Delete removes name. A bucket that keeps versions (Backblaze B2 always
+// does) only hides it at first: then the versions go one by one.
 func (c *s3Client) Delete(ctx context.Context, name string) error {
-	ctx, _, done := c.watch(ctx)
-	res, err := c.request(ctx, "DELETE", c.key(name), nil, nil, 0)
-	if err != nil {
-		return done(err)
+	a, err := c.do(ctx, "DELETE", c.key(name), nil, nil, 0)
+	if errors.Is(err, errNotThere) {
+		return nil
 	}
-	defer res.Body.Close()
-	if res.StatusCode/100 != 2 && res.StatusCode != 404 {
-		return done(s3Error(res))
+	if err != nil || a.header.Get("x-amz-delete-marker") != "true" {
+		return err
 	}
-	return done(nil)
+	if err := c.deleteVersions(ctx, name); err != nil {
+		// It is gone from the backups; sweep tries again.
+		return fmt.Errorf("%w: %w", errOnlyHidden, err)
+	}
+	return nil
 }
 
 // Check writes, lists, reads back and deletes a small file.

@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
 	"os"
 	"passify/internal/sqlitefile"
 	"path"
@@ -113,6 +112,8 @@ func normalizeTargets(ts []Target) {
 type SystemConfig struct {
 	Enabled bool `json:"enabled"`
 	Hour    int  `json:"hour"` // local hour, 0–23
+	// Since is when this schedule was set: it owes no backup from before.
+	Since time.Time `json:"since,omitzero"`
 	Destination
 }
 
@@ -131,6 +132,19 @@ type Policy struct {
 	Volumes   []string `json:"volumes,omitempty"`   // the spec's named volumes (tar)
 	SQLite    []string `json:"sqlite,omitempty"`    // SQLite files in them, as <volume>/<path>
 	Bucket    bool     `json:"bucket,omitempty"`    // a bucket's files, read over S3
+	// All backs up everything the service has, also what it gets later,
+	// apart from what is skipped. Databases, Volumes and Bucket then only
+	// tell older versions what that was when the policy was saved.
+	All bool `json:"all,omitempty"`
+	// SkipDatabases and SkipVolumes are left out on purpose. Without All,
+	// what is neither picked nor skipped is something nobody decided on
+	// (see Uncovered).
+	SkipDatabases []string `json:"skipDatabases,omitempty"`
+	SkipVolumes   []string `json:"skipVolumes,omitempty"`
+	// NotNeeded: someone decided that this service needs no backups.
+	NotNeeded bool `json:"notNeeded,omitempty"`
+	// Since is when this schedule was set: it owes no backup from before.
+	Since time.Time `json:"since,omitzero"`
 	// Targets is where this service's copies go instead of the usual
 	// storage locations: nil the usual ones, empty this server only.
 	Targets []Target `json:"targets"`
@@ -138,7 +152,7 @@ type Policy struct {
 
 // Empty reports whether the policy names nothing to back up.
 func (p Policy) Empty() bool {
-	return len(p.Databases)+len(p.Volumes)+len(p.SQLite) == 0 && !p.Bucket
+	return !p.All && len(p.Databases)+len(p.Volumes)+len(p.SQLite) == 0 && !p.Bucket
 }
 
 // AppConfig: backups of client apps.
@@ -192,8 +206,11 @@ type Run struct {
 	Error      string    `json:"error,omitempty"`
 	// Problem is what went wrong with the run as a whole.
 	Problem string `json:"problem,omitempty"`
-	Offsite bool   `json:"offsite"` // it had storage locations to go to
-	Local   bool   `json:"local"`   // some of its files are still on this server
+	// Safety runs hold what a restore replaced. They stay on this server for
+	// SafetyFor and stand outside schedules, retention, drills and copies.
+	Safety  bool `json:"safety,omitempty"`
+	Offsite bool `json:"offsite"` // it had storage locations to go to
+	Local   bool `json:"local"`   // some of its files are still on this server
 }
 
 // Engine dumps and restores app data (the engine).
@@ -209,6 +226,8 @@ type Engine interface {
 	ComposeDatabase(ctx context.Context, s store.Service, composeService string) (string, *spec.DB, error)
 	DumpVolume(ctx context.Context, serviceID, vol string, w io.Writer) error
 	RestoreVolume(ctx context.Context, serviceID, vol string, r io.Reader) error
+	// VolumeHas says whether a volume holds a file, or with "" anything.
+	VolumeHas(ctx context.Context, serviceID, vol, path string) (bool, error)
 	// DumpSQLite writes a gzipped copy of a SQLite file in a volume.
 	DumpSQLite(ctx context.Context, serviceID, vol, path string, w io.Writer) error
 	// DumpBucket writes the files of a bucket service.
@@ -227,6 +246,9 @@ type Manager struct {
 	cutShort []Run // by the last restart; Loop tells OnFinish
 	// OnTarget is called after every attempt to reach a storage location.
 	OnTarget func(TargetEvent)
+	// OnStale is told which jobs have had no good backup for too long, each
+	// time that is looked at.
+	OnStale func([]StaleJob)
 	// OnDrill is called after every restore drill (alerts).
 	OnDrill func(Drill)
 	// Explain says more about why a file or a run failed.
@@ -245,6 +267,8 @@ type Manager struct {
 	lockMu  sync.Mutex
 	locks   map[string]chan struct{} // storage location → in use
 	stateMu sync.Mutex               // targetStates
+
+	booted time.Time // when this Manager started
 
 	// Swapped in tests.
 	openTarget func(Location) (target, error)
@@ -270,7 +294,7 @@ func New(st *store.Store, eng Engine, dataDir string, log *slog.Logger) (*Manage
 		return nil, fmt.Errorf("backup key: %w", err)
 	}
 	m := &Manager{st: st, eng: eng, dataDir: dataDir, log: log, key: key, running: map[Kind]string{}, unread: map[Kind]bool{},
-		retrying: map[string]bool{}, late: map[string]time.Time{}, locks: map[string]chan struct{}{},
+		booted: time.Now(), retrying: map[string]bool{}, late: map[string]time.Time{}, locks: map[string]chan struct{}{},
 		pause: 5 * time.Second, fetchRoom: 1 << 30, checkWait: 10 * time.Minute}
 	m.clearTmp()
 	if err := m.loadHistory(context.Background()); err != nil {
@@ -390,6 +414,13 @@ func (m *Manager) SetSystemConfig(ctx context.Context, c SystemConfig) (SystemCo
 		return c, err
 	}
 	c.Local = true
+	was, err := m.SystemConfig(ctx)
+	if err != nil {
+		return c, err
+	}
+	if c.Since = was.Since; c.Hour != was.Hour || c.Enabled && !was.Enabled {
+		c.Since = time.Now().UTC()
+	}
 	b, _ := json.Marshal(c)
 	return c, m.st.SetSetting(ctx, System.configKey(), b)
 }
@@ -450,6 +481,10 @@ func (m *Manager) SetPolicy(ctx context.Context, p Policy) (AppConfig, error) {
 	if err != nil {
 		return c, err
 	}
+	if p.NotNeeded {
+		p = Policy{ServiceID: p.ServiceID, Hour: p.Hour, NotNeeded: true, Targets: p.Targets}
+	}
+	p = p.Resolve(have)
 	for _, db := range p.Databases {
 		if !slices.Contains(have.Databases, db) {
 			return c, fmt.Errorf("%s has no database %q", s.Name, db)
@@ -481,14 +516,18 @@ func (m *Manager) SetPolicy(ctx context.Context, p Policy) (AppConfig, error) {
 		return c, errNowhere
 	}
 	out := c.Policies[:0:0]
+	p.Since = time.Now().UTC()
 	for _, o := range c.Policies {
 		if o.ServiceID != p.ServiceID {
 			out = append(out, o)
-		} else {
-			c.retire(o)
+			continue
+		}
+		c.retire(o)
+		if o.Enabled && o.Hour == p.Hour {
+			p.Since = o.Since
 		}
 	}
-	if !p.Empty() {
+	if !p.Empty() || p.NotNeeded {
 		out = append(out, p)
 		switch {
 		case p.Targets != nil || len(c.Retired[p.ServiceID]) == 0:
@@ -856,6 +895,27 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 				}
 			}
 			target := s.Project + "." + s.Environment + "." + s.Name
+			if p.All {
+				have, err := m.BackupableOf(ctx, s)
+				if err != nil {
+					r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "find what there is to back up: " + err.Error()})
+					continue
+				}
+				was := p.Databases
+				p = p.Resolve(have)
+				// A stack's adopted database that is gone or can't be asked
+				// must show up as missing, not drop out quietly.
+				for _, db := range was {
+					part, _, inStack := strings.Cut(db, "/")
+					if inStack && !slices.Contains(p.SkipDatabases, db) && !slices.ContainsFunc(have.Databases, func(x string) bool { return strings.HasPrefix(x, part+"/") }) {
+						p.Databases = append(p.Databases, db)
+					}
+				}
+				if len(p.Databases)+len(p.Volumes)+len(p.SQLite) == 0 && !p.Bucket {
+					r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "it has no database, volume or files now; not backed up"})
+					continue
+				}
+			}
 			for _, name := range p.Databases {
 				it := Item{Kind: "postgres", ServiceID: s.ID, Service: target, Database: name, Name: "pg-" + spec.BackupPart(target, name) + ".dump.pfyb"}
 				where, d, db := s.ID, (*spec.DB)(nil), name
@@ -1044,7 +1104,7 @@ func (m *Manager) Loop(ctx context.Context) {
 		}
 	}
 	m.cutShort = nil
-	var unused time.Time // when pruneUnused last ran
+	var unused, stale time.Time // when pruneUnused and lookForStale last ran
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -1054,6 +1114,11 @@ func (m *Manager) Loop(ctx context.Context) {
 		case now := <-t.C:
 			m.startDue(ctx, now)
 			m.retryDue(ctx, now)
+			if now.Sub(stale) >= 10*time.Minute {
+				stale = now
+				m.lookForStale(ctx, now)
+				m.dropSafety(now)
+			}
 			if now.Sub(unused) >= 24*time.Hour {
 				unused = now
 				go m.pruneUnused(ctx)
@@ -1065,102 +1130,4 @@ func (m *Manager) Loop(ctx context.Context) {
 			}
 		}
 	}
-}
-
-// startDue starts the backups whose hour it is. One that meets a running
-// backup waits for it instead of being missed that day.
-func (m *Manager) startDue(ctx context.Context, now time.Time) {
-	if m.lateSelf || m.systemDue(ctx, now) {
-		_, err := m.Start(System, "schedule", nil)
-		m.lateSelf = errors.Is(err, ErrBusy)
-		if err != nil && !m.lateSelf {
-			m.log.Error("scheduled backup", "err", err)
-		}
-	}
-	for _, id := range m.appsDue(ctx, now) {
-		m.late[id] = now
-	}
-	if len(m.late) == 0 {
-		return
-	}
-	// The running backup may be the very one that covers them.
-	runs, err := m.loadRuns(ctx, Apps, "", maxRuns)
-	if err != nil {
-		return
-	}
-	maps.DeleteFunc(m.late, func(id string, at time.Time) bool { return backedUpOn(runs, id, at) })
-	if len(m.late) == 0 {
-		return
-	}
-	due := slices.Sorted(maps.Keys(m.late))
-	_, err = m.Start(Apps, "schedule", due)
-	if errors.Is(err, ErrBusy) {
-		return
-	}
-	clear(m.late)
-	if err != nil {
-		m.log.Error("scheduled app backup", "err", err)
-	}
-}
-
-func sameDay(a, b time.Time) bool {
-	ay, am, ad := a.Date()
-	by, bm, bd := b.In(a.Location()).Date()
-	return ay == by && am == bm && ad == bd
-}
-
-// systemDue: the configured hour, and no scheduled system run yet today.
-func (m *Manager) systemDue(ctx context.Context, now time.Time) bool {
-	cfg, err := m.SystemConfig(ctx)
-	if err != nil || !cfg.Enabled || now.Hour() != cfg.Hour {
-		return false
-	}
-	runs, err := m.loadRuns(ctx, System, "", maxRuns)
-	if err != nil {
-		return false
-	}
-	for _, r := range runs {
-		if r.Trigger == "schedule" && sameDay(now, r.StartedAt) {
-			return false
-		}
-	}
-	return true
-}
-
-// appsDue lists the services whose policy hour it is and that had no
-// scheduled backup today.
-func (m *Manager) appsDue(ctx context.Context, now time.Time) []string {
-	cfg, err := m.AppConfig(ctx)
-	if err != nil {
-		return nil
-	}
-	runs, err := m.loadRuns(ctx, Apps, "", maxRuns)
-	if err != nil {
-		return nil
-	}
-	var due []string
-	for _, p := range cfg.Policies {
-		if !p.Enabled || p.Hour != now.Hour() {
-			continue
-		}
-		if !backedUpOn(runs, p.ServiceID, now) {
-			due = append(due, p.ServiceID)
-		}
-	}
-	return due
-}
-
-// backedUpOn reports whether a scheduled run of that day covered a service.
-func backedUpOn(runs []Run, serviceID string, day time.Time) bool {
-	for _, r := range runs {
-		if r.Trigger != "schedule" || !sameDay(day, r.StartedAt) {
-			continue
-		}
-		for _, it := range r.Items {
-			if it.ServiceID == serviceID {
-				return true
-			}
-		}
-	}
-	return false
 }

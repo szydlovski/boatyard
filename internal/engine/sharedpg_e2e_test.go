@@ -120,6 +120,13 @@ func TestE2ESharedPostgres(t *testing.T) {
 		t.Fatalf("after restore: %s %v", out, err)
 	}
 	// Next to it, the name has to stay in its namespace.
+	var old []byte
+	if err := e.ReplaceDatabase(ctx, a.ID, aSpec.Database, aSpec.Database.Database, opener(dump.Bytes()), keeping(&old), &log); err != nil {
+		t.Fatalf("replace: %v\n%s", err, log.String())
+	}
+	if len(old) == 0 {
+		t.Fatal("what was replaced wasn't kept")
+	}
 	if err := e.RestoreDatabase(ctx, a.ID, aSpec.Database, "elsewhere", true, bytes.NewReader(dump.Bytes()), &log); err == nil {
 		t.Fatal("restored into a database outside the service's names")
 	}

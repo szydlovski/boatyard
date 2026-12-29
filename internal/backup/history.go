@@ -331,6 +331,9 @@ func (m *Manager) loadKind(ctx context.Context, k Kind) error {
 		r.settle()
 		r.FinishedAt = time.Now().UTC()
 		m.saveRun(ctx, r)
+		if r.Safety {
+			continue // the restore it belonged to is reported itself
+		}
 		m.cutShort = append(m.cutShort, r)
 		for _, it := range r.Items {
 			for _, c := range it.Copies {
@@ -422,6 +425,9 @@ func (m *Manager) pruneLocal(ctx context.Context, k Kind, upTo string, keep int,
 		}
 		files, _ := os.ReadDir(m.runDir(k, id))
 		run, inHistory := known[id]
+		if run.Safety {
+			continue // dropSafety has its own rule
+		}
 		for _, f := range files {
 			it := run.item(f.Name())
 			if !strings.HasSuffix(f.Name(), ".pfyb") || inHistory && (it == nil || !it.Verified) {
@@ -471,6 +477,9 @@ func (m *Manager) pruneHistory(ctx context.Context, k Kind) {
 		return
 	}
 	for _, r := range runs[maxRuns:] {
+		if r.State == "running" {
+			continue
+		}
 		left := r.Local
 		for _, it := range r.Items {
 			left = left || it.stored()

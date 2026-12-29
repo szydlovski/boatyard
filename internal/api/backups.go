@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"passify/internal/backup"
 	"passify/internal/engine"
@@ -149,8 +150,16 @@ type appServiceView struct {
 	Volumes   []string       `json:"volumes"`
 	Bucket    bool           `json:"bucket,omitempty"` // its files can be backed up
 	Policy    *backup.Policy `json:"policy,omitempty"`
+	// Uncovered is what an enabled policy neither backs up nor leaves out on
+	// purpose, such as a database that was added later.
+	Uncovered *uncovered `json:"uncovered,omitempty"`
 	// Targets is where its copies go: its own choice, or the usual ones.
 	Targets []targetView `json:"targets"`
+}
+
+type uncovered struct {
+	Databases []string `json:"databases"`
+	Volumes   []string `json:"volumes"`
 }
 
 type appBackupsView struct {
@@ -231,6 +240,12 @@ func (s *Server) backupsState(ctx context.Context) (backupsView, error) {
 			Databases: append([]string{}, b.Databases...), Volumes: b.VolumeNames(), Bucket: b.Bucket}
 		for _, p := range apps.Policies {
 			if p.ServiceID == sv.ID {
+				if p.Enabled {
+					if dbs, vols := p.Uncovered(b); len(dbs)+len(vols) > 0 {
+						a.Uncovered = &uncovered{append([]string{}, dbs...), append([]string{}, vols...)}
+					}
+				}
+				p = p.Resolve(b)
 				a.Policy = &p
 			}
 		}
@@ -245,7 +260,7 @@ func (s *Server) backupsState(ctx context.Context) (backupsView, error) {
 	var all []targetView // of the services that are backed up
 	seen, here := map[string]bool{}, false
 	for _, a := range v.Apps.Services {
-		if a.Policy == nil {
+		if a.Policy == nil || a.Policy.Empty() {
 			continue
 		}
 		here = here || len(a.Targets) == 0 && a.Policy.Targets == nil
@@ -386,7 +401,9 @@ func (s *Server) listRuns(w http.ResponseWriter, r *http.Request) error {
 // PUT /api/v1/backups/apps/services/{id} {"enabled","hour","databases",
 // "volumes","sqlite","bucket","targets"}. Naming nothing removes the policy. Targets
 // are this service's own storage locations: null for the usual ones, [] for
-// this server only; left out, they stay as they are.
+// this server only; left out, they stay as they are. "all" backs up
+// everything the service has or gets later but "skipDatabases" and
+// "skipVolumes"; "notNeeded" says it needs no backups, which ends reminders.
 func (s *Server) putBackupPolicy(w http.ResponseWriter, r *http.Request) error {
 	if err := s.backupsOff(); err != nil {
 		return err
@@ -421,7 +438,7 @@ func (s *Server) putBackupPolicy(w http.ResponseWriter, r *http.Request) error {
 		return errf(400, "invalid", "", "%s", err)
 	}
 	s.log.Info("app backup policy saved", "service", target(v), "by", actor(r),
-		"databases", len(req.Databases), "volumes", len(req.Volumes), "sqlite", len(req.SQLite), "bucket", req.Bucket, "enabled", req.Enabled)
+		"databases", len(req.Databases), "volumes", len(req.Volumes), "sqlite", len(req.SQLite), "bucket", req.Bucket, "all", req.All, "notNeeded", req.NotNeeded, "enabled", req.Enabled)
 	s.notify("backups")
 	return s.getBackups(w, r)
 }
@@ -493,7 +510,7 @@ func (s *Server) runBackup(w http.ResponseWriter, r *http.Request) error {
 		}
 		has := false
 		for _, p := range cfg.Policies {
-			if (len(only) == 0 && p.Enabled) || slices.Contains(only, p.ServiceID) {
+			if !p.Empty() && ((len(only) == 0 && p.Enabled) || slices.Contains(only, p.ServiceID)) {
 				has = true
 			}
 		}
@@ -558,8 +575,12 @@ func (s *Server) downloadBackup(w http.ResponseWriter, r *http.Request) error {
 // "database" as "<volume>/<path>" (a SQLite file, default: where it came from)}.
 // With newDatabase the dump goes into a database that must not exist yet
 // (a trial restore next to the real one); without it, "database" is
-// overwritten. A volume is replaced wholesale, a SQLite file on its own; the
-// service must be stopped for either. Passify's own backups are restored with `passifyd backup restore-data`.
+// replaced: the dump is loaded next to it first, so one that doesn't load
+// changes nothing. A volume is replaced wholesale, a SQLite file on its own; the
+// service must be stopped for either. What a restore replaces is saved first
+// and listed as a run with "safety" for a week; restoring that undoes it.
+// "noSafetyCopy" goes without, when there is no room or it can't be read.
+// Passify's own backups are restored with `passifyd backup restore-data`.
 func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 	if err := s.backupsOff(); err != nil {
 		return err
@@ -572,6 +593,7 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 		NewDatabase bool   `json:"newDatabase"`
 		Volume      string `json:"volume"`
 		From        string `json:"from"`
+		NoSafety    bool   `json:"noSafetyCopy"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		return err
@@ -585,7 +607,7 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	src := backupFile{req.Run, req.File, req.From}
+	src := backupFile{req.Run, req.File, req.From, req.NoSafety}
 	if v.DeployedRevision == 0 {
 		return errf(400, "invalid", "", "%s is not deployed", target(v))
 	}
@@ -608,16 +630,40 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 }
 
 // backupFile names a file of an app backup, and optionally which copy.
-type backupFile struct{ run, file, from string }
+type backupFile struct {
+	run, file, from string
+	noSafety        bool // don't save what the restore replaces
+}
 
-func (s *Server) openBackup(ctx context.Context, f backupFile, rep *ops.Reporter) (io.ReadCloser, error) {
-	rep.Logf("%s/%s", f.run, f.file)
-	rc, src, err := s.backups.OpenFrom(ctx, backup.Apps, f.run, f.file, f.from)
+// saveReplaced runs save, which saves what a restore is about to replace.
+func (f backupFile) saveReplaced(rep *ops.Reporter, save func() (backup.Opener, error)) (backup.Opener, error) {
+	if f.noSafety {
+		rep.Logf("not saving what is there now, as asked")
+		return nil, nil
+	}
+	rep.Logf("saving what is there now")
+	open, err := save()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("save what is there now: %w; nothing was changed. To restore without that copy, set noSafetyCopy (in the panel: “Keep a copy of what is there now”)", err)
+	}
+	if open == nil {
+		rep.Logf("there is nothing yet")
+	} else {
+		rep.Logf("saved: listed on the Backups page for a week, to undo this restore")
+	}
+	return open, nil
+}
+
+// fetchBackup returns how to read the backup each time it is needed. A copy
+// that lies elsewhere is downloaded once.
+func (s *Server) fetchBackup(ctx context.Context, f backupFile, rep *ops.Reporter) (open backup.Opener, done func(), err error) {
+	rep.Logf("%s/%s", f.run, f.file)
+	open, src, done, err := s.backups.Fetch(ctx, backup.Apps, f.run, f.file, f.from)
+	if err != nil {
+		return nil, nil, err
 	}
 	rep.Logf("reading the copy from %s", src)
-	return rc, nil
+	return open, done, nil
 }
 
 // restoreDatabase restores a dump into a database service, or into a
@@ -676,11 +722,11 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 		Steps: []string{"Fetch backup", "Restore database"}, IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
 		rep.Step("Fetch backup")
-		rc, err := s.openBackup(ctx, src, rep)
+		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err
 		}
-		defer rc.Close()
+		defer done()
 		rep.Step("Restore database")
 		mode := "replacing its contents"
 		if newDB {
@@ -689,7 +735,36 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 		rep.Logf("restoring into %s (%s)", db, mode)
 		lw := rep.Writer()
 		defer lw.Flush()
-		return s.eng.RestoreDatabase(ctx, where, dbs, db, newDB, rc, lw)
+		if newDB {
+			rc, err := open()
+			if err != nil {
+				return err
+			}
+			defer rc.Close()
+			return s.eng.RestoreDatabase(ctx, where, dbs, db, true, rc, lw)
+		}
+		var save engine.SaveOld
+		if src.noSafety {
+			rep.Logf("not keeping what is there now, as asked")
+		} else {
+			name := db
+			if inStack {
+				name = part + "/" + db
+			}
+			save = func(ctx context.Context, dump func(io.Writer) error) (func() (io.ReadCloser, error), error) {
+				old, err := s.backups.SaveDatabase(ctx, v, name, where, dbs, dump)
+				if err == nil {
+					rep.Logf("what was there is listed on the Backups page for a week, to undo this restore")
+					s.notify("backups")
+				}
+				return old, err
+			}
+		}
+		err = s.eng.ReplaceDatabase(ctx, where, dbs, db, open, save, lw)
+		if errors.Is(err, engine.ErrNoRoom) && !src.noSafety {
+			err = fmt.Errorf("%w. Free some space, or restore without keeping a copy (noSafetyCopy)", err)
+		}
+		return err
 	})
 	if err != nil {
 		return err
@@ -713,6 +788,7 @@ func (s *Server) restoreVolume(w http.ResponseWriter, r *http.Request, v store.S
 		return errf(409, "running", "stop the service, restore, then start it again", "%s is running; a volume can only be restored while it is stopped", target(v))
 	}
 	return s.restoreFile(w, r, v, src, "volume", "replacing the contents of "+vol,
+		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveVolume(ctx, v, vol, dv) },
 		func(ctx context.Context, rc io.Reader, _ io.Writer) error {
 			return s.eng.RestoreVolume(ctx, v.ID, dv, rc)
 		})
@@ -727,9 +803,11 @@ func (s *Server) restoreBucket(w http.ResponseWriter, r *http.Request, v store.S
 	if v.Desired == "stopped" {
 		return errf(409, "stopped", "start it, then restore", "%s is stopped; files are written into a running bucket", target(v))
 	}
-	return s.restoreFile(w, r, v, src, "files", "writing them into "+sp.Bucket.Name+"; other files there stay", func(ctx context.Context, rc io.Reader, log io.Writer) error {
-		return s.eng.RestoreBucket(ctx, v.ID, sp.Bucket, rc, log)
-	})
+	return s.restoreFile(w, r, v, src, "files", "writing them into "+sp.Bucket.Name+"; other files there stay",
+		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveBucket(ctx, v, sp.Bucket) },
+		func(ctx context.Context, rc io.Reader, log io.Writer) error {
+			return s.eng.RestoreBucket(ctx, v.ID, sp.Bucket, rc, log)
+		})
 }
 
 // restoreSQLite puts one SQLite file back; the volume's other files stay.
@@ -747,28 +825,54 @@ func (s *Server) restoreSQLite(w http.ResponseWriter, r *http.Request, v store.S
 		return errf(409, "running", "stop the service, restore, then start it again", "%s is running; a SQLite database can only be restored while it is stopped", target(v))
 	}
 	return s.restoreFile(w, r, v, src, "SQLite database", "replacing "+name,
+		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveSQLite(ctx, v, name, dv, path) },
 		func(ctx context.Context, rc io.Reader, _ io.Writer) error {
 			return s.eng.RestoreSQLite(ctx, v.ID, dv, path, rc)
 		})
 }
 
-// restoreFile runs a restore from a backup file as an operation.
-func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Service, src backupFile, what, doing string, restore func(ctx context.Context, r io.Reader, log io.Writer) error) error {
+// restoreFile runs a restore from a backup file as an operation: save keeps
+// what is there now, and when restore fails, that is put back.
+func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Service, src backupFile, what, doing string, save func(ctx context.Context) (backup.Opener, error), restore func(ctx context.Context, r io.Reader, log io.Writer) error) error {
 	op, err := s.runner.Start(r.Context(), ops.Request{
 		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "restore", Actor: actor(r),
 		Steps: []string{"Fetch backup", "Restore " + what}, IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
 		rep.Step("Fetch backup")
-		rc, err := s.openBackup(ctx, src, rep)
+		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err
 		}
-		defer rc.Close()
+		defer done()
 		rep.Step("Restore " + what)
+		old, err := src.saveReplaced(rep, func() (backup.Opener, error) { return save(ctx) })
+		if err != nil {
+			return err
+		}
+		if old != nil {
+			s.notify("backups")
+		}
 		rep.Logf("%s", doing)
 		lw := rep.Writer()
 		defer lw.Flush()
-		return restore(ctx, rc, lw)
+		put := func(ctx context.Context, open backup.Opener) error {
+			rc, err := open()
+			if err != nil {
+				return err
+			}
+			defer rc.Close()
+			return restore(ctx, rc, lw)
+		}
+		if err = put(ctx, open); err == nil || old == nil {
+			return err
+		}
+		rep.Logf("that failed: %s; putting back what was there", err)
+		bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 6*time.Hour)
+		defer cancel()
+		if back := put(bctx, old); back != nil {
+			return fmt.Errorf("%w; what was there could not be put back either (%w): restore it from the Backups page, it is listed as saved before a restore", err, back)
+		}
+		return fmt.Errorf("%w; what was there is back", err)
 	})
 	if err != nil {
 		return err

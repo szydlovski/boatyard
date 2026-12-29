@@ -118,6 +118,37 @@ func (m *Manager) OpenFrom(ctx context.Context, k Kind, runID, name, from string
 	return nil, none, fmt.Errorf("no good copy of %s/%s (%s)", runID, name, strings.Join(problems, "; "))
 }
 
+// fetched is a file that was downloaded to path and goes when it is closed.
+type fetched struct {
+	io.ReadCloser
+	path string
+}
+
+// Fetch finds a good copy as OpenFrom does, to be read any number of times
+// until done is called. What lies elsewhere is downloaded once, if there is
+// room to keep it.
+func (m *Manager) Fetch(ctx context.Context, k Kind, runID, name, from string) (open Opener, src Source, done func(), err error) {
+	rc, src, err := m.OpenFrom(ctx, k, runID, name, from)
+	if err != nil {
+		return nil, src, nil, err
+	}
+	f, ok := rc.(fetched)
+	if !ok {
+		rc.Close()
+		return func() (io.ReadCloser, error) {
+			rc, _, err := m.OpenFrom(ctx, k, runID, name, from)
+			return rc, err
+		}, src, func() {}, nil
+	}
+	return func() (io.ReadCloser, error) {
+		r, err := os.Open(f.path)
+		if err != nil {
+			return nil, err
+		}
+		return m.decrypting(r, r.Close)
+	}, src, func() { _ = f.Close() }, nil
+}
+
 // places lists the storage locations to try, in the order of the settings.
 func (m *Manager) places(ctx context.Context, k Kind, item Item, from string) []string {
 	if from != "" {
@@ -189,7 +220,11 @@ func (m *Manager) fetch(ctx context.Context, l Location, name string, item Item)
 				os.Remove(path)
 				return nil, err
 			}
-			return m.decrypting(f, func() error { return errors.Join(f.Close(), os.Remove(path)) })
+			rc, err := m.decrypting(f, func() error { return errors.Join(f.Close(), os.Remove(path)) })
+			if err != nil {
+				return nil, err
+			}
+			return fetched{rc, path}, nil
 		}
 		if try == 3 || errCode(err) != codeUnreachable || errors.Is(err, errStalled) {
 			return nil, err

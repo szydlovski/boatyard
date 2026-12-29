@@ -321,9 +321,12 @@ func (e *Engine) sharedKick(ctx context.Context, d *spec.DB) (int, error) {
 
 // sharedDrop deletes a shared database and its login.
 func (e *Engine) sharedDrop(ctx context.Context, d *spec.DB) error {
+	// What a cut-off restore left goes too, or the login couldn't.
 	_, err := e.sharedSQL(ctx, `SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', :'d') \gexec
+SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', :'n') \gexec
+SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', :'o') \gexec
 SELECT format('DROP ROLE IF EXISTS %I', :'u') \gexec
-`, map[string]string{"u": d.User, "d": d.Database})
+`, map[string]string{"u": d.User, "d": d.Database, "n": besideName(d.Database, replaceNew), "o": besideName(d.Database, replaceOld)})
 	return err
 }
 

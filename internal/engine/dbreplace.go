@@ -1,0 +1,564 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"passify/internal/spec"
+)
+
+// Restoring over a database people use. A backup that doesn't load must
+// leave the database as it was, and what the restore throws out must stay
+// around for a while:
+//
+//   - Postgres: the backup is loaded into a new database next to the old one
+//     and checked. Then the two swap names in one transaction, which
+//     disconnects everyone for a moment. What was there is saved and dropped.
+//   - MySQL, MariaDB and MongoDB can't rename a database. The backup is
+//     loaded on trial next to it, what is there is saved, and only then is it
+//     emptied and loaded. When that fails, what was saved is put back.
+
+// SaveOld saves what a restore replaces, which dump writes in the format of
+// DumpDatabase. open reads it again; it is nil when there was nothing.
+type SaveOld func(ctx context.Context, dump func(io.Writer) error) (open func() (io.ReadCloser, error), err error)
+
+// The databases a restore works with, next to the real one.
+const (
+	replaceNew = "__passify_new"
+	replaceOld = "__passify_old"
+)
+
+func besideName(db, suffix string) string {
+	return db[:min(len(db), 63-len(suffix))] + suffix
+}
+
+// ReplaceDatabase puts a dump in place of database db. open is called for
+// each time the dump is read. save may be nil: then what is replaced is lost.
+func (e *Engine) ReplaceDatabase(ctx context.Context, serviceID string, d *spec.DB, db string, open func() (io.ReadCloser, error), save SaveOld, log io.Writer) error {
+	if d == nil {
+		return errors.New("no database settings")
+	}
+	if !ValidPGName(db) {
+		return fmt.Errorf("invalid database name %q", db)
+	}
+	if d.Shared {
+		if db != d.Database {
+			return fmt.Errorf("%s is not this service's database", db)
+		}
+		sharedPGUse.RLock()
+		defer sharedPGUse.RUnlock()
+		pw, err := e.main.sharedAdminPassword(ctx)
+		if err != nil {
+			return err
+		}
+		p := pgReplace{ctr: SharedPGName, db: db, log: log,
+			env:     map[string]string{"PGUSER": "postgres", "PGPASSWORD": pw, "PGHOST": "127.0.0.1", "PFY_ROLE": d.User},
+			load:    `--role="$PFY_ROLE" --no-owner --no-privileges`,
+			dumping: `--no-owner --no-privileges`}
+		return p.run(ctx, open, save)
+	}
+	owner, _, _ := strings.Cut(serviceID, "/")
+	x, cctx, err := e.atCLI(ctx, owner)
+	if err != nil {
+		return err
+	}
+	if x != e {
+		return x.ReplaceDatabase(cctx, serviceID, d, db, open, save, log)
+	}
+	ctx = cctx
+	if d.Engine == spec.EngineRedis {
+		return errors.New("redis is restored from its data volume")
+	}
+	ctr, err := e.pgContainer(ctx, serviceID)
+	if err != nil {
+		return err
+	}
+	switch d.Engine {
+	case spec.EngineMySQL, spec.EngineMariaDB:
+		if strings.ContainsAny(db, "`$-") {
+			return fmt.Errorf("invalid database name %q", db)
+		}
+		return replaceInPlace(ctx, &mysqlSide{ctr: ctr, d: d, log: log}, db, open, save, func(w io.Writer) error { return e.DumpDatabase(ctx, serviceID, d, db, w) }, log)
+	case spec.EngineMongo:
+		return replaceInPlace(ctx, &mongoSide{ctr: ctr, d: d, log: log}, db, open, save, func(w io.Writer) error { return e.DumpDatabase(ctx, serviceID, d, db, w) }, log)
+	}
+	if !ValidPGName(d.User) {
+		return fmt.Errorf("invalid user name %q", d.User)
+	}
+	p := pgReplace{ctr: ctr, db: db, log: log, env: map[string]string{"PGUSER": d.User}}
+	return e.orInPlace(p.run(ctx, open, save), ctx, serviceID, d, db, open, save, log)
+}
+
+// orInPlace restores over the database when there is no room beside it and
+// the caller has given up what is there.
+func (e *Engine) orInPlace(err error, ctx context.Context, serviceID string, d *spec.DB, db string, open func() (io.ReadCloser, error), save SaveOld, log io.Writer) error {
+	if save != nil || !errors.Is(err, ErrNoRoom) {
+		return err
+	}
+	fmt.Fprintf(log, "%v; restoring over %s instead\n", err, db)
+	rc, err := open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	return e.RestoreDatabase(ctx, serviceID, d, db, false, rc, log)
+}
+
+// ---- Postgres ----
+
+type pgReplace struct {
+	ctr, db       string
+	env           map[string]string // how the tools log in
+	load, dumping string            // options of pg_restore and pg_dump
+	log           io.Writer
+}
+
+func (p pgReplace) vars(db string) map[string]string {
+	out := map[string]string{"PGDATABASE": db, "PGOPTIONS": "-c client_min_messages=warning",
+		"PFY_D": p.db, "PFY_N": besideName(p.db, replaceNew), "PFY_O": besideName(p.db, replaceOld)}
+	for k, v := range p.env {
+		out[k] = v
+	}
+	return out
+}
+
+// sql runs a script in a database (template1 for what concerns the server).
+// :d, :n and :o are the database, the new one and the old one.
+func (p pgReplace) sql(ctx context.Context, db, script string) (string, error) {
+	var out strings.Builder
+	err := dockerExec(ctx, p.ctr, p.vars(db), strings.NewReader(script), &out,
+		`exec psql -X -w -q -At -v ON_ERROR_STOP=1 -v d="$PFY_D" -v n="$PFY_N" -v o="$PFY_O" -f -`)
+	return strings.TrimSpace(out.String()), err
+}
+
+const (
+	// pgCreateLike makes the new database with the encoding, locale and owner
+	// of the real one. The columns that say so differ between versions.
+	pgCreateLike = `SELECT format('CREATE DATABASE %I OWNER %I TEMPLATE template0 ENCODING %L LC_COLLATE %L LC_CTYPE %L',
+    :'n', pg_get_userbyid(datdba), pg_encoding_to_char(encoding), j->>'datcollate', j->>'datctype')
+  || CASE j->>'datlocprovider'
+       WHEN 'c' THEN ' LOCALE_PROVIDER libc'
+       WHEN 'i' THEN format(' LOCALE_PROVIDER icu ICU_LOCALE %L', coalesce(j->>'datlocale', j->>'daticulocale')) || coalesce(format(' ICU_RULES %L', j->>'daticurules'), '')
+       WHEN 'b' THEN format(' LOCALE_PROVIDER builtin BUILTIN_LOCALE %L', j->>'datlocale')
+       ELSE '' END
+  || (SELECT format(' TABLESPACE %I', spcname) FROM pg_tablespace t WHERE t.oid = x.dattablespace)
+FROM (SELECT d.*, to_jsonb(d) AS j FROM pg_database d WHERE datname = :'d') x \gexec
+SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'n') FROM pg_database WHERE datname = :'d' AND datacl IS NOT NULL \gexec
+SELECT format('GRANT %s ON DATABASE %I TO %s%s', a.privilege_type, :'n',
+    CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)) END, CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END)
+  FROM pg_database, aclexplode(datacl) a WHERE datname = :'d' \gexec
+`
+	// pgSettingsLike copies ALTER DATABASE … SET and the connection limit;
+	// after the load, which some of them would hinder.
+	pgSettingsLike = `INSERT INTO pg_db_role_setting (setdatabase, setrole, setconfig)
+  SELECT (SELECT oid FROM pg_database WHERE datname = :'n'), setrole, setconfig FROM pg_db_role_setting
+  WHERE setdatabase = (SELECT oid FROM pg_database WHERE datname = :'d');
+SELECT format('ALTER DATABASE %I CONNECTION LIMIT %s', :'n', datconnlimit) FROM pg_database WHERE datname = :'d' AND datconnlimit >= 0 \gexec
+`
+	pgSwap = `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN (:'d', :'n') AND pid <> pg_backend_pid();
+BEGIN;
+SELECT format('ALTER DATABASE %I RENAME TO %I', :'d', :'o') \gexec
+SELECT format('ALTER DATABASE %I RENAME TO %I', :'n', :'d') \gexec
+COMMIT;
+`
+	pgTables = `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
+    AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e');`
+	// roomScript prints the free space, in KiB, of the folder it is given.
+	roomScript = `df -Pk "$1" | awk 'NR==2 {print $4}'`
+)
+
+func (p pgReplace) tables(ctx context.Context, db string) (int, error) {
+	out, err := p.sql(ctx, db, pgTables)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
+}
+
+func (p pgReplace) drop(ctx context.Context, db string) error {
+	return dockerExec(ctx, p.ctr, p.vars(db), nil, io.Discard, `exec dropdb -w --if-exists --maintenance-db=template1 "$PGDATABASE"`)
+}
+
+// room fails when a second copy of the database surely doesn't fit.
+func (p pgReplace) room(ctx context.Context) error {
+	out, err := p.sql(ctx, "template1", `SELECT pg_database_size(:'d'); SHOW data_directory;`)
+	if err != nil {
+		return err
+	}
+	size, dir, _ := strings.Cut(out, "\n")
+	n, err := strconv.ParseInt(size, 10, 64)
+	if err != nil {
+		return fmt.Errorf("size of %s: unexpected answer %q", p.db, size)
+	}
+	return roomFor(ctx, p.ctr, strings.TrimSpace(dir), n)
+}
+
+// roomFor fails when n bytes and some don't fit where dir is.
+func roomFor(ctx context.Context, ctr, dir string, n int64) error {
+	var out strings.Builder
+	if err := dockerExec(ctx, ctr, map[string]string{"PFY_DIR": dir}, nil, &out, `set -- "$PFY_DIR"; `+roomScript); err != nil {
+		return nil // no such tools in the image: the load itself will tell
+	}
+	free, err := strconv.ParseInt(strings.TrimSpace(out.String()), 10, 64)
+	if err != nil {
+		return nil
+	}
+	if need := n + n/10 + 100<<20; free<<10 < need {
+		return fmt.Errorf("%w: it needs about %s next to the current data, and %s are free", ErrNoRoom, humanBytes(need), humanBytes(free<<10))
+	}
+	return nil
+}
+
+// ErrNoRoom means that a second copy of a database doesn't fit on its server.
+var ErrNoRoom = errors.New("not enough free disk space to restore safely")
+
+func (p pgReplace) run(ctx context.Context, open func() (io.ReadCloser, error), save SaveOld) (err error) {
+	newDB, oldDB := besideName(p.db, replaceNew), besideName(p.db, replaceOld)
+	there, err := p.sql(ctx, "template1", `SELECT count(*) FILTER (WHERE datname = :'d') || ' ' || count(*) FILTER (WHERE datname = :'o') FROM pg_database;`)
+	if err != nil {
+		return err
+	}
+	if strings.HasPrefix(there, "0 ") {
+		return fmt.Errorf("there is no database %s", p.db)
+	}
+	if strings.HasSuffix(there, " 1") {
+		// A restore that was cut off after the swap.
+		fmt.Fprintf(p.log, "an earlier restore was cut off and left the data it replaced; keeping that first\n")
+		if err := p.keepOld(ctx, save); err != nil {
+			return fmt.Errorf("keep what an earlier restore replaced (database %s): %w; nothing was changed", oldDB, err)
+		}
+	}
+	if err := p.drop(ctx, newDB); err != nil { // of a restore that was cut off
+		return err
+	}
+	if err := p.room(ctx); err != nil {
+		return fmt.Errorf("%w; nothing was changed", err)
+	}
+	swapped := false
+	defer func() {
+		if !swapped {
+			cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+			if derr := p.drop(cctx, newDB); derr != nil {
+				fmt.Fprintf(p.log, "could not remove %s: %v\n", newDB, derr)
+			}
+		}
+	}()
+	if _, err := p.sql(ctx, "template1", pgCreateLike); err != nil {
+		return fmt.Errorf("create a database next to %s: %w; nothing was changed", p.db, err)
+	}
+	fmt.Fprintf(p.log, "loading the backup next to %s\n", p.db)
+	rc, err := open()
+	if err != nil {
+		return err
+	}
+	err = dockerExec(ctx, p.ctr, p.vars(newDB), rc, p.log, `exec pg_restore -w -d "$PGDATABASE" --exit-on-error `+p.load)
+	rc.Close()
+	if err != nil {
+		return fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, p.db)
+	}
+	n, err := p.tables(ctx, newDB)
+	if err != nil {
+		return err
+	}
+	was, err := p.tables(ctx, p.db)
+	if err != nil {
+		return err
+	}
+	if n == 0 && was > 0 {
+		return fmt.Errorf("this backup holds no tables; %s was left as it is", p.db)
+	}
+	if _, err := p.sql(ctx, newDB, `ANALYZE;`); err != nil {
+		return err
+	}
+	if _, err := p.sql(ctx, "template1", pgSettingsLike); err != nil {
+		return fmt.Errorf("copy the database's settings: %w; %s was left as it is", err, p.db)
+	}
+	fmt.Fprintf(p.log, "it loads and holds %d tables; swapping the two\n", n)
+	for try := 1; ; try++ {
+		// Whoever reconnects between the two steps makes the swap fail.
+		if _, err = p.sql(ctx, "template1", pgSwap); err == nil {
+			break
+		}
+		if try == 20 || ctx.Err() != nil || !strings.Contains(err.Error(), "being accessed by other users") {
+			return fmt.Errorf("swap the databases: %w; %s was left as it is", err, p.db)
+		}
+	}
+	swapped = true
+	fmt.Fprintf(p.log, "%s now holds the backup\n", p.db)
+	if err := p.keepOld(ctx, save); err != nil {
+		// The restore itself is done, and nothing is lost.
+		fmt.Fprintf(p.log, "WARNING: what was there before could not be saved as a backup (%v); it stays on the database server as %s\n", err, oldDB)
+	}
+	return nil
+}
+
+// keepOld saves the database that was swapped out and drops it.
+func (p pgReplace) keepOld(ctx context.Context, save SaveOld) error {
+	oldDB := besideName(p.db, replaceOld)
+	if save != nil {
+		n, err := p.tables(ctx, oldDB)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			if _, err := save(ctx, func(w io.Writer) error {
+				return dockerExec(ctx, p.ctr, p.vars(oldDB), nil, w, `exec pg_dump -w -d "$PGDATABASE" --format=custom `+p.dumping)
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return p.drop(ctx, oldDB)
+}
+
+// ---- MySQL, MariaDB and MongoDB ----
+
+// inPlace is a server whose databases can't be renamed.
+type inPlace interface {
+	// room fails with ErrNoRoom when a second copy of db doesn't fit.
+	room(ctx context.Context, db string) error
+	// create makes a database like like, empty.
+	create(ctx context.Context, db, like string) error
+	// recreate empties db.
+	recreate(ctx context.Context, db string) error
+	drop(ctx context.Context, db string) error
+	load(ctx context.Context, db string, r io.Reader) error
+	// tables counts tables or collections.
+	tables(ctx context.Context, db string) (int, error)
+}
+
+func loadFrom(ctx context.Context, s inPlace, db string, open func() (io.ReadCloser, error)) error {
+	rc, err := open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	return s.load(ctx, db, rc)
+}
+
+func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.ReadCloser, error), save SaveOld, dump func(io.Writer) error, log io.Writer) error {
+	was, err := s.tables(ctx, db)
+	if err != nil {
+		return err
+	}
+	if err := tryBeside(ctx, s, db, was, open, log); err != nil {
+		return err
+	}
+	var saved func() (io.ReadCloser, error)
+	if save != nil && was > 0 {
+		if saved, err = save(ctx, dump); err != nil {
+			return fmt.Errorf("save what is there now: %w; nothing was changed", err)
+		}
+		fmt.Fprintf(log, "saved what is there now\n")
+	}
+	fmt.Fprintf(log, "replacing %s\n", db)
+	if err = s.recreate(ctx, db); err == nil {
+		err = loadFrom(ctx, s, db, open)
+	}
+	if err == nil {
+		return nil
+	}
+	if saved == nil {
+		return fmt.Errorf("%w; %s is incomplete now, restore a backup into it", err, db)
+	}
+	fmt.Fprintf(log, "that failed (%v); putting back what was there\n", err)
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 6*time.Hour)
+	defer cancel()
+	back := s.recreate(bctx, db)
+	if back == nil {
+		back = loadFrom(bctx, s, db, saved)
+	}
+	if back != nil {
+		return fmt.Errorf("%w; what was there could not be put back either (%w): restore it from the Backups page, it is listed as saved before this restore", err, back)
+	}
+	return fmt.Errorf("%w; %s is as it was before", err, db)
+}
+
+// tryBeside loads the backup next to db and removes it again.
+func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (io.ReadCloser, error), log io.Writer) error {
+	beside := besideName(db, replaceNew)
+	if err := s.room(ctx, db); err != nil {
+		if errors.Is(err, ErrNoRoom) {
+			fmt.Fprintf(log, "no trial first: %v\n", err)
+			return nil
+		}
+		return err
+	}
+	if err := s.drop(ctx, beside); err != nil && !accessDenied(err) {
+		return err
+	}
+	if err := s.create(ctx, beside, db); err != nil {
+		if accessDenied(err) {
+			fmt.Fprintf(log, "no trial first: the login may not create databases\n")
+			return nil
+		}
+		return fmt.Errorf("create a database next to %s: %w; nothing was changed", db, err)
+	}
+	defer func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if err := s.drop(cctx, beside); err != nil {
+			fmt.Fprintf(log, "could not remove %s: %v\n", beside, err)
+		}
+	}()
+	fmt.Fprintf(log, "trying the backup next to %s\n", db)
+	if err := loadFrom(ctx, s, beside, open); err != nil {
+		return fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, db)
+	}
+	n, err := s.tables(ctx, beside)
+	if err != nil {
+		return err
+	}
+	if n == 0 && was > 0 {
+		return fmt.Errorf("this backup is empty; %s was left as it is", db)
+	}
+	fmt.Fprintf(log, "it loads and holds %d tables or collections\n", n)
+	return nil
+}
+
+func accessDenied(err error) bool { return strings.Contains(err.Error(), "Access denied") }
+
+type mysqlSide struct {
+	ctr string
+	d   *spec.DB
+	log io.Writer
+}
+
+const mysqlAs = `"$(command -v mariadb || command -v mysql)" -u"$PFY_U" -h 127.0.0.1`
+
+func (s *mysqlSide) env(db string) map[string]string {
+	return map[string]string{"MYSQL_PWD": s.d.Password, "PFY_U": mysqlAdmin(s.d), "PFY_D": db}
+}
+
+func (s *mysqlSide) sql(ctx context.Context, q string) (string, error) {
+	var out strings.Builder
+	err := dockerExec(ctx, s.ctr, s.env(""), strings.NewReader(q), &out, `exec `+mysqlAs+` -N -B`)
+	return strings.TrimSpace(out.String()), err
+}
+
+func (s *mysqlSide) room(ctx context.Context, db string) error {
+	out, err := s.sql(ctx, `SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0), @@datadir FROM information_schema.TABLES WHERE TABLE_SCHEMA = `+sqlString(db)+`;`)
+	if err != nil {
+		return err
+	}
+	size, dir, _ := strings.Cut(out, "\t")
+	n, err := strconv.ParseInt(size, 10, 64)
+	if err != nil {
+		return fmt.Errorf("size of %s: unexpected answer %q", db, out)
+	}
+	return roomFor(ctx, s.ctr, dir, n)
+}
+
+func (s *mysqlSide) create(ctx context.Context, db, like string) error {
+	out, err := s.sql(ctx, `SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = `+sqlString(like)+`;`)
+	if err != nil {
+		return err
+	}
+	set, collate, ok := strings.Cut(out, "\t")
+	if !ok {
+		return fmt.Errorf("there is no database %s", like)
+	}
+	_, err = s.sql(ctx, "CREATE DATABASE "+backquoted(db)+" CHARACTER SET "+set+" COLLATE "+collate+";")
+	return err
+}
+
+// recreate keeps the character set; grants on a database outlive it.
+func (s *mysqlSide) recreate(ctx context.Context, db string) error {
+	out, err := s.sql(ctx, `SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = `+sqlString(db)+`;`)
+	if err != nil {
+		return err
+	}
+	how := ""
+	if set, collate, ok := strings.Cut(out, "\t"); ok {
+		how = " CHARACTER SET " + set + " COLLATE " + collate
+	}
+	_, err = s.sql(ctx, "DROP DATABASE IF EXISTS "+backquoted(db)+";\nCREATE DATABASE "+backquoted(db)+how+";")
+	return err
+}
+
+func (s *mysqlSide) drop(ctx context.Context, db string) error {
+	_, err := s.sql(ctx, "DROP DATABASE IF EXISTS "+backquoted(db)+";")
+	return err
+}
+
+func (s *mysqlSide) load(ctx context.Context, db string, r io.Reader) error {
+	return dockerExec(ctx, s.ctr, s.env(db), r, s.log, `exec `+mysqlAs+` "$PFY_D"`)
+}
+
+func (s *mysqlSide) tables(ctx context.Context, db string) (int, error) {
+	out, err := s.sql(ctx, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = `+sqlString(db)+`;`)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
+}
+
+type mongoSide struct {
+	ctr string
+	d   *spec.DB
+	log io.Writer
+}
+
+func (s *mongoSide) env(db string) map[string]string {
+	return map[string]string{"PFY_U": s.d.User, "PFY_P": s.d.Password, "PFY_D": db}
+}
+
+func (s *mongoSide) eval(ctx context.Context, db, js string) (string, error) {
+	var out strings.Builder
+	err := dockerExec(ctx, s.ctr, s.env(db), nil, &out, `exec mongosh --quiet --norc `+mongoAuth+` --eval '`+js+`'`)
+	return strings.TrimSpace(lastLine(out.String())), err
+}
+
+func (s *mongoSide) room(ctx context.Context, db string) error {
+	out, err := s.eval(ctx, db, `print(Math.ceil(db.getSiblingDB(process.env.PFY_D).stats().totalSize || 0))`)
+	if err != nil {
+		return err
+	}
+	n, err := strconv.ParseInt(out, 10, 64)
+	if err != nil {
+		return fmt.Errorf("size of %s: unexpected answer %q", db, out)
+	}
+	return roomFor(ctx, s.ctr, "/data/db", n)
+}
+
+func (s *mongoSide) create(context.Context, string, string) error { return nil } // the load makes it
+
+func (s *mongoSide) recreate(ctx context.Context, db string) error { return s.drop(ctx, db) }
+
+func (s *mongoSide) drop(ctx context.Context, db string) error {
+	_, err := s.eval(ctx, db, `if (!db.getSiblingDB(process.env.PFY_D).dropDatabase().ok) quit(1)`)
+	return err
+}
+
+func (s *mongoSide) load(ctx context.Context, db string, r io.Reader) error {
+	return dockerExec(ctx, s.ctr, s.env(db), r, s.log,
+		`exec mongorestore --quiet `+mongoAuth+` --archive --gzip --nsFrom '$db$.$coll$' --nsTo "$PFY_D"'.$coll$'`)
+}
+
+func (s *mongoSide) tables(ctx context.Context, db string) (int, error) {
+	out, err := s.eval(ctx, db, `print(db.getSiblingDB(process.env.PFY_D).getCollectionNames().length)`)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
+}
+
+// VolumeHas reports whether a service's Docker volume holds a file at path,
+// or, without a path, anything at all.
+func (e *Engine) VolumeHas(ctx context.Context, serviceID, vol, path string) (bool, error) {
+	ctx, err := e.onVolume(ctx, serviceID, vol)
+	if err != nil {
+		return false, err
+	}
+	var out strings.Builder
+	err = runDocker(ctx, nil, &out, "run", "--rm", "--network", "none", "-v", vol+":/v:ro", volumeHelperImage,
+		"sh", "-c", `if [ -n "$1" ]; then [ ! -e "/v/$1" ] || echo yes; else [ -z "$(ls -A /v)" ] || echo yes; fi`, "sh", path)
+	return strings.TrimSpace(out.String()) == "yes", err
+}

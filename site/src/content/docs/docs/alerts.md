@@ -6,7 +6,7 @@ description: Web Push to your phone, email, Discord, Telegram and webhooks for f
 ## What alerts
 
 - Failed deploys, rollbacks, and containers that keep restarting
-- Failed backups, failed cron runs and failed [restore drills](/docs/restore-drills/)
+- Failed backups, a daily [backup](/docs/backups/) that hasn't worked for 26 hours, failed cron runs and failed [restore drills](/docs/restore-drills/)
 - Less than 10% free disk on a data or Docker disk
 - The 5-minute CPU or memory average reaching a threshold (90% by default)
 

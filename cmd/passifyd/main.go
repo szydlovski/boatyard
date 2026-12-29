@@ -360,6 +360,45 @@ func run(log *slog.Logger) error {
 		_ = alerts.Send(ctx, alert.Alert{Kind: "drill_failed", Severity: "critical",
 			Title: "Restore drill " + d.ID + " failed", Message: d.Error + " Automatic updates wait until a drill passes.", Link: panelLink("/backups")}, "", 0)
 	}
+	// A backup that fails is reported when it does; one that isn't even
+	// tried, for whatever reason, only shows by what is missing.
+	backups.OnStale = func(jobs []backup.StaleJob) {
+		stale := map[string]bool{}
+		for _, j := range jobs {
+			key := "backup-stale:" + j.ServiceID
+			stale[key] = true
+			since, last := j.LastGood, "It has never had one."
+			if since.IsZero() {
+				since = time.Now()
+			} else {
+				last = "The last good one is from " + j.LastGood.Local().Format("2 January, 15:04") + "."
+			}
+			alerts.Raise(ctx, key, since, alert.Alert{Kind: "backup_failed", Severity: "critical",
+				Title: "No good backup of " + j.Service + " for over a day", Message: last + " Its daily backup is on, but doesn't come through.", Link: panelLink("/backups")})
+		}
+		for _, key := range alerts.OpenKeys(ctx, "backup-stale:") {
+			if stale[key] {
+				continue
+			}
+			id := strings.TrimPrefix(key, "backup-stale:")
+			name := "Passify"
+			if id != "" {
+				s, err := st.Service(ctx, id)
+				if err != nil {
+					alerts.Resolve(ctx, key, nil) // it was deleted
+					continue
+				}
+				name = s.Project + "." + s.Environment + "." + s.Name
+			}
+			if on, err := backups.Scheduled(ctx, id); err == nil && !on {
+				alerts.Resolve(ctx, key, nil)
+				continue
+			}
+			alerts.Resolve(ctx, key, func(time.Time) alert.Alert {
+				return alert.Alert{Kind: "backup_failed", Severity: "info", Title: name + " is backed up again", Message: "Its daily backup works again.", Link: panelLink("/backups")}
+			})
+		}
+	}
 	go eng.RemoveDrillLeftovers(ctx)
 	go backups.Loop(ctx)
 	collector := metrics.New()

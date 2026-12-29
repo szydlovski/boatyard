@@ -37,6 +37,7 @@ export function StorageCard() {
           </div>
           <div className="muted" style={{ fontSize: 13 }}>{l.usedBy.length ? l.usedBy.map((k) => USED[k]).join(" · ") : "Not used"}
             {l.status?.failingSince ? <span className="bad-text"> · Takes no copies</span> : l.status?.lastOk ? ` · Last copy ${ago(l.status.lastOk)}` : ""}</div>
+          {l.status?.hidden && <div className="faint" style={{ fontSize: 12, color: "var(--warn)" }}>Expired backups still take room here: {l.status.hidden}</div>}
         </button>
       ))}
       {open && <LocationSheet loc={open === "new" ? null : open} onClose={() => setOpen(null)} />}

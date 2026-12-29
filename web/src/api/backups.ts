@@ -15,9 +15,10 @@ export interface BackupCopy { storage: string; name: string; ok: boolean; assume
 export interface BackupRun {
   id: string; kind: BackupKind; trigger: string; state: "running" | "copying" | "succeeded" | "partial" | "failed"; startedAt: string; finishedAt?: string;
   items: BackupItem[]; error?: string; offsite: boolean; local: boolean;
+  safety?: boolean; // what a restore replaced, kept for a week
 }
 
-export interface TargetStatus { lastOk?: string; failingSince?: string; error?: string; nextTry?: string }
+export interface TargetStatus { lastOk?: string; failingSince?: string; error?: string; nextTry?: string; hidden?: string }
 export interface TargetInput { storage: string; keepDays: number; keepWeeks: number; keepMonths: number }
 export interface BackupTarget { storage: { id: string; name: string }; keepDays: number; keepWeeks: number; keepMonths: number; status?: TargetStatus }
 export interface BackupDestination { local: boolean; keepLocal: number; targets: BackupTarget[] }
@@ -31,12 +32,14 @@ export type StorageLocation = Omit<S3Config, "secretAccessKey"> & {
   sftp?: Omit<SFTPInput, "password" | "privateKey"> & { fingerprint: string; hasPassword: boolean; hasKey: boolean };
 };
 // targets: null follows the usual places, [] keeps copies on this server only.
-export interface BackupPolicy { serviceId: string; enabled: boolean; hour: number; databases?: string[]; volumes?: string[]; sqlite?: string[]; bucket?: boolean; targets: TargetInput[] | null }
+export interface BackupPolicy { serviceId: string; enabled: boolean; hour: number; databases?: string[]; volumes?: string[]; sqlite?: string[]; bucket?: boolean; targets: TargetInput[] | null;
+  // all: everything it has or gets later, but the skipped. notNeeded: no backups, on purpose.
+  all?: boolean; skipDatabases?: string[]; skipVolumes?: string[]; notNeeded?: boolean }
 
 export interface Backups {
   system: BackupDestination & { enabled: boolean; hour: number; running?: string; runs: BackupRun[]; warning?: string };
   apps: BackupDestination & {
-    services: { serviceId: string; service: string; kind: string; databases: string[]; volumes: string[]; bucket?: boolean; policy?: BackupPolicy; targets: BackupTarget[] }[];
+    services: { serviceId: string; service: string; kind: string; databases: string[]; volumes: string[]; bucket?: boolean; policy?: BackupPolicy; uncovered?: { databases: string[]; volumes: string[] }; targets: BackupTarget[] }[];
     running?: string; runs: BackupRun[]; warning?: string;
   };
 }
@@ -58,7 +61,7 @@ export const backupsApi = {
   backups: () => call<Backups>("GET", "/backups"),
   setSystemBackups: (body: { enabled: boolean; hour: number; keepLocal: number; targets: TargetInput[] }) => call<Backups>("PUT", "/backups/system", body),
   setAppBackups: (body: { local: boolean; keepLocal: number; targets: TargetInput[] }) => call<Backups>("PUT", "/backups/apps", body),
-  setBackupPolicy: (service: string, body: { enabled: boolean; hour: number; databases: string[]; volumes: string[]; sqlite: string[]; bucket: boolean; targets: TargetInput[] | null }) =>
+  setBackupPolicy: (service: string, body: { enabled: boolean; hour: number; databases: string[]; volumes: string[]; sqlite: string[]; bucket: boolean; targets: TargetInput[] | null; all?: boolean; skipDatabases?: string[]; skipVolumes?: string[]; notNeeded?: boolean }) =>
     call<Backups>("PUT", `/backups/apps/services/${encodeURIComponent(service)}`, body),
   storage: () => call<{ locations: StorageLocation[] }>("GET", "/storage"),
   saveStorage: (id: string | null, body: StorageInput) => call<StorageLocation>(id ? "PUT" : "POST", id ? `/storage/${id}` : "/storage", body),
@@ -71,7 +74,7 @@ export const backupsApi = {
   sqliteFiles: (service: string) => call<{ files: { name: string; size: number }[] }>("GET", `/backups/apps/services/${encodeURIComponent(service)}/sqlite`),
   runBackup: (kind: BackupKind, services?: string[]) => call<BackupRun>("POST", "/backups/run", { kind, services }),
   backupKey: () => call<{ backupKey: string }>("GET", "/backups/key"),
-  restoreBackup: (body: { run: string; file: string; service: string; database?: string; newDatabase?: boolean; volume?: string; from?: string }) =>
+  restoreBackup: (body: { run: string; file: string; service: string; database?: string; newDatabase?: boolean; volume?: string; from?: string; noSafetyCopy?: boolean }) =>
     call<Operation>("POST", "/backups/restore", body, true),
   drills: () => call<Drills>("GET", "/backups/drills"),
   setDrills: (c: DrillConfig) => call<Drills>("PUT", "/backups/drills", c),

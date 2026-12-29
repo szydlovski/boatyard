@@ -192,8 +192,34 @@ func (s *Server) attentionSlow(ctx context.Context, maxAge time.Duration) []atte
 					out = append(out, attentionItem{Kind: "backups", Level: levelWarn, Message: w})
 				}
 			}
+			if stale, err := s.backups.Stale(ctx, time.Now()); err == nil {
+				for _, j := range stale {
+					last := "has never had one"
+					if !j.LastGood.IsZero() {
+						last = "had its last good one on " + j.LastGood.Local().Format("2 Jan at 15:04")
+					}
+					out = append(out, attentionItem{Kind: "backups", Level: levelBad, What: j.Service, ServiceID: j.ServiceID,
+						Message: fmt.Sprintf("%s %s, though its daily backup is on", j.Service, last)})
+				}
+			}
 			for _, j := range b.Apps.Services {
-				if (j.Kind == "database" || j.Kind == "bucket") && (j.Policy == nil || !j.Policy.Enabled) {
+				const quiet = "; say it isn't needed in its backup job to end this reminder"
+				p := j.Policy
+				switch {
+				case p != nil && p.NotNeeded:
+				case p != nil && !p.Enabled && !p.Empty():
+					out = append(out, attentionItem{Kind: "unprotected", Level: levelWarn, What: j.Service, ServiceID: j.ServiceID,
+						Message: j.Service + " is not being backed up: its backup job is paused" + quiet})
+				case j.Uncovered != nil && len(j.Uncovered.Databases) > 0:
+					out = append(out, attentionItem{Kind: "unprotected", Level: levelWarn, What: j.Service, ServiceID: j.ServiceID,
+						Message: fmt.Sprintf("the backup job of %s leaves out %s: nobody picked or skipped it", j.Service, strings.Join(j.Uncovered.Databases, ", "))})
+				case j.Uncovered != nil:
+					out = append(out, attentionItem{Kind: "unprotected", Level: levelHint, What: j.Service, ServiceID: j.ServiceID,
+						Message: fmt.Sprintf("the backup job of %s leaves out the volume %s: nobody picked or skipped it", j.Service, strings.Join(j.Uncovered.Volumes, ", "))})
+				case p == nil && j.Kind != "database" && j.Kind != "bucket":
+					out = append(out, attentionItem{Kind: "unprotected", Level: levelHint, What: j.Service, ServiceID: j.ServiceID,
+						Message: fmt.Sprintf("%s keeps data in volumes and has no backups: backups service=%s enabled=true turns on a daily one, notNeeded=true ends this reminder", j.Service, j.Service)})
+				case p == nil:
 					out = append(out, attentionItem{Kind: "unprotected", Level: levelHint, What: j.Service, ServiceID: j.ServiceID,
 						Message: fmt.Sprintf("%s (%s) has no backups: backups service=%s enabled=true turns on a daily one", j.Service, j.Kind, j.Service)})
 				}

@@ -551,6 +551,9 @@ func (s *Server) restorePreviewData(ctx context.Context, base store.Environment,
 
 func latestDump(runs []backup.Run, serviceID, db string) (string, string, bool) {
 	for _, r := range runs {
+		if r.Safety {
+			continue // what a restore threw out
+		}
 		for _, it := range r.Items {
 			if it.ServiceID == serviceID && it.Database == db && it.Error == "" && (it.Local || it.Uploaded) {
 				return r.ID, it.Name, true

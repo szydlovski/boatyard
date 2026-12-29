@@ -745,7 +745,7 @@ func TestDueWhileBusy(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	e.m.SetPolicy(ctx, Policy{ServiceID: e.db, Enabled: true, Hour: 2, Databases: []string{"db"}})
-	now := time.Now()
+	now := time.Now().AddDate(0, 0, -1) // the run itself starts now, after its hour on any clock
 	at := time.Date(now.Year(), now.Month(), now.Day(), 2, 59, 0, 0, time.Local)
 	r, err := e.m.begin(Apps, "test")
 	if err != nil {

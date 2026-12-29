@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,9 +42,11 @@ type backupsIn struct {
 	// Policy fields; any of them set changes the service's job.
 	Enabled   *bool    `json:"enabled,omitempty" jsonschema:"with service: turn its daily backup on or off"`
 	Hour      *int     `json:"hour,omitempty" jsonschema:"with service: the local hour (0-23) it runs"`
-	Databases []string `json:"databases,omitempty" jsonschema:"with service: which databases to dump; default all"`
-	Volumes   []string `json:"volumes,omitempty" jsonschema:"with service: which named volumes to archive; default all"`
+	Databases []string `json:"databases,omitempty" jsonschema:"with service: dump only these databases; what is left out stays out, also from reminders"`
+	Volumes   []string `json:"volumes,omitempty" jsonschema:"with service: archive only these named volumes; what is left out stays out"`
 	SQLite    []string `json:"sqlite,omitempty" jsonschema:"with service: SQLite files in its volumes to copy on their own, as <volume>/<path> (operation backups.sqlite.list finds them); without volumes, only these are backed up"`
+	All       *bool    `json:"all,omitempty" jsonschema:"with service: back up everything it has, and whatever databases and volumes it gets later (the default for a new job)"`
+	NotNeeded *bool    `json:"notNeeded,omitempty" jsonschema:"with service: the person decided it needs no backups; removes its job and ends the reminders"`
 	Bucket    *bool    `json:"bucket,omitempty" jsonschema:"with service, a bucket: whether its files are backed up (on by default)"`
 	Storage   []string `json:"storage,omitempty" jsonschema:"with service: the storage locations its copies go to, by name or id, the preferred one first; ['default'] for the server's usual ones, ['local'] for this server only"`
 	RunNow    bool     `json:"runNow,omitempty" jsonschema:"start a backup now: of the service, of the project's services, or of every enabled job"`
@@ -245,6 +248,7 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 		Databases []string       `json:"databases"`
 		Volumes   []string       `json:"volumes"`
 		Bucket    bool           `json:"bucket,omitempty"`
+		Uncovered any            `json:"uncovered,omitempty"`
 		Policy    map[string]any `json:"policy"`
 		Targets   any            `json:"targets"`
 	}
@@ -269,7 +273,7 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 		}
 		svcID = sv.ID
 	}
-	changes := in.Enabled != nil || in.Hour != nil || in.Databases != nil || in.Volumes != nil || in.SQLite != nil || in.Bucket != nil || in.Storage != nil
+	changes := in.Enabled != nil || in.Hour != nil || in.Databases != nil || in.Volumes != nil || in.SQLite != nil || in.Bucket != nil || in.Storage != nil || in.All != nil || in.NotNeeded != nil
 	if changes {
 		if svcID == "" {
 			return nil, nil, fmt.Errorf("changing a backup job needs service")
@@ -283,10 +287,25 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 		if j == nil {
 			return nil, nil, fmt.Errorf("%s has no databases or volumes to back up", in.Service)
 		}
-		p := map[string]any{"enabled": true, "hour": 3, "databases": j.Databases, "volumes": j.Volumes, "bucket": j.Bucket && j.Policy == nil}
-		for k, v := range j.Policy {
-			if k != "serviceId" {
-				p[k] = v
+		p := map[string]any{"enabled": true, "hour": 3, "databases": j.Databases, "volumes": j.Volumes, "bucket": j.Bucket && j.Policy == nil, "all": true}
+		if j.Policy != nil && j.Policy["notNeeded"] != true {
+			p["all"] = false
+			for k, v := range j.Policy {
+				if k != "serviceId" {
+					p[k] = v
+				}
+			}
+		}
+		if in.NotNeeded != nil {
+			p["notNeeded"] = *in.NotNeeded
+		}
+		if in.Databases != nil || in.Volumes != nil || in.SQLite != nil || in.Bucket != nil {
+			p["all"] = false
+		}
+		if in.All != nil {
+			p["all"] = *in.All
+			if *in.All {
+				p["skipDatabases"], p["skipVolumes"] = nil, nil
 			}
 		}
 		if in.Enabled != nil {
@@ -296,19 +315,19 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 			p["hour"] = *in.Hour
 		}
 		if in.Databases != nil {
-			p["databases"] = in.Databases
+			p["databases"], p["skipDatabases"] = in.Databases, without(j.Databases, in.Databases)
 		}
 		if in.SQLite != nil {
 			p["sqlite"] = in.SQLite
 			if j.Policy == nil {
-				p["volumes"] = []string{}
+				p["volumes"], p["skipVolumes"] = []string{}, j.Volumes
 			}
 		}
 		if in.Bucket != nil {
 			p["bucket"] = *in.Bucket
 		}
 		if in.Volumes != nil {
-			p["volumes"] = in.Volumes
+			p["volumes"], p["skipVolumes"] = in.Volumes, without(j.Volumes, in.Volumes)
 		}
 		if in.Storage != nil {
 			targets, err := t.backupTargets(ctx, in.Storage, j.Policy)
@@ -373,6 +392,11 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 		out["passify"] = map[string]any{"enabled": state.System["enabled"], "hour": state.System["hour"], "warning": state.System["warning"]}
 	}
 	return jsonResult(Redact(out))
+}
+
+// without is what of have isn't in not.
+func without(have, not []string) []string {
+	return slices.DeleteFunc(slices.Clone(have), func(x string) bool { return slices.Contains(not, x) })
 }
 
 // backupTargets turns names of storage locations into a policy's targets.

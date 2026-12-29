@@ -44,6 +44,16 @@ type Object struct {
 // errNotThere means the target answered and has no such file.
 var errNotThere = errors.New("the file is not there")
 
+// errOnlyHidden means a deleted file is out of sight, but still takes room.
+var errOnlyHidden = errors.New("deleted, but the storage still keeps the old version")
+
+// sweeper is a target that may still hold what was deleted from it.
+type sweeper interface {
+	// sweep removes, for good, hidden files that due agrees to, and what
+	// uploads that broke off left behind.
+	sweep(ctx context.Context, due func(name string, hiddenAt time.Time) bool) (removed int, bytes int64, err error)
+}
+
 // A targetError is a failure of the target as a whole: trying the next file
 // right away would fail the same way.
 type targetError struct {
@@ -239,7 +249,7 @@ func probe(ctx context.Context, t target) error {
 	if !bytes.Equal(got, want) {
 		return errors.New("the test file came back different")
 	}
-	if err := t.Delete(ctx, probeName); err != nil {
+	if err := t.Delete(ctx, probeName); err != nil && !errors.Is(err, errOnlyHidden) {
 		return fmt.Errorf("delete the test file: %w", err)
 	}
 	return nil

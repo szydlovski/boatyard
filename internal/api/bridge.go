@@ -282,7 +282,7 @@ func (s *Server) reportBackups(ctx context.Context) (report.Backups, bool) {
 		}
 		j := report.BackupJob{What: a.Service, Service: a.ServiceID}
 		for _, x := range b.Apps.Runs {
-			if x.State == "running" {
+			if x.State == "running" || x.Safety {
 				continue
 			}
 			state, why := "", ""

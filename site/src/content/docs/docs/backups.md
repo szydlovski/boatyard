@@ -47,6 +47,14 @@ New to it? [Try your NAS](/docs/try-your-nas/) takes ten minutes.
   backed up any more, the copies it already has keep the rule they were made
   under. The three newest stay until you delete them there yourself.
 
+Backups over 128 MB go to S3 storage in parts, so their size isn't limited by
+the 5 GB of a single upload.
+
+In buckets that keep old versions, such as Backblaze B2, expired backups are
+deleted with all their versions. The key must be allowed to list and delete
+versions (`s3:ListBucketVersions`, `s3:DeleteObjectVersion`); if it isn't, the
+place says under **Storage locations** that expired backups still take room.
+
 ## When a place is down
 
 The backup is made and checked on this server first, then sent to every place at
@@ -67,7 +75,7 @@ Every night (03:00 server time by default) Passify takes a consistent copy of it
 
 ## Your apps (opt in)
 
-Nothing of yours is backed up until you choose. On a service's **Backups** section pick:
+Nothing of yours is backed up until you choose. On a service's **Backups** section tick **Everything, also what is added later**, so a new database or volume is in the next backup by itself. Untick single ones to leave them out. Or pick only:
 
 - **Databases**: dumped with `pg_dump`, `mysqldump` or `mongodump`. Redis is backed up as its volume.
 - **Named volumes**: a tar of the volume. Leave large ones you don't need out.
@@ -76,7 +84,20 @@ Nothing of yours is backed up until you choose. On a service's **Backups** secti
 
 and the hour to run. The project's **Settings** shows every service's backups in one place, and the **Backups** page shows everything. App backups go to `data/backups/apps/`, storage locations, or both, with their own retention.
 
+Databases that a job neither covers nor leaves out on purpose, and paused jobs, are listed under **Needs attention**. For a service that can do without, choose **No backups needed**.
+
 Databases inside Compose stacks can be [adopted](/docs/services/compose/#databases-inside-a-stack) so they're dumped instead of copied as files.
+
+## When a backup is missed
+
+If Passify was off or busy at the hour, the backup is made as soon as it can be,
+about ten minutes after Passify is back. A run that breaks off as a whole is
+tried up to three times.
+
+A daily backup that hasn't worked for 26 hours raises an alert, whatever the
+reason, then once a day until it works. The alert goes wherever
+[alerts](/docs/alerts/) go. A server that is gone can't send one: for that, let
+[Passify Bridge](/docs/bridge/) watch it, which tells you when it goes quiet.
 
 ## Restoring
 
@@ -84,7 +105,17 @@ Databases inside Compose stacks can be [adopted](/docs/services/compose/#databas
 in order. Pick another under **From**. A copy is downloaded and checked before
 anything is overwritten.
 
-Try a database into a new database first. Stop a service before restoring its volume or a SQLite database; restoring a SQLite database leaves the volume's other files alone.
+**What a restore replaces is saved first.** It is listed for a week as **before a
+restore**, on this server only, and **Undo restore…** brings it back. Without
+room for it, untick **Keep a copy of what is there now**.
+
+A database can be replaced while it runs, though it's better to stop the apps that
+write to it. The backup is loaded next to it and checked; if it doesn't load,
+nothing changes. Postgres then swaps the two and disconnects clients for a
+moment. MySQL, MariaDB and MongoDB are emptied and filled, and get their old data
+back if that fails. Both need room for a second copy of the database.
+
+To look at a backup without touching anything, restore it into a new database. Stop a service before restoring its volume or a SQLite database; restoring a SQLite database leaves the volume's other files alone.
 
 Moving Passify to a new server:
 

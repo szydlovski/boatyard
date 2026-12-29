@@ -22,4 +22,19 @@ test("a database is backed up, restored next to the old one, and over it", async
   await dialog(page).getByRole("radio", { name: "Replace an existing database" }).check();
   await dialog(page).getByRole("button", { name: /^(Restore|Replace)/ }).click();
   await expect.poll(() => { try { return sql("safe", "db", "select body from notes"); } catch { return ""; } }, { timeout: 60_000 }).toBe("keep me");
+
+  // What the restore replaced is listed and can be put back.
+  await page.goto("/p/safe/production/db/backups");
+  await expect(page.getByText("before a restore")).toBeVisible();
+  await page.getByRole("button", { name: "Undo restore…" }).click();
+  await dialog(page).getByRole("button", { name: "Replace db" }).click();
+  await expect.poll(() => { try { return sql("safe", "db", "select body from notes"); } catch { return ""; } }, { timeout: 60_000 }).toBe("ruined");
+
+  // Everything, also later databases.
+  await page.goto("/p/safe/production/db/backups");
+  await page.getByLabel("Everything, also what is added later").check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByLabel("Everything, also what is added later")).toBeChecked();
 });

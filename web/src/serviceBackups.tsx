@@ -58,7 +58,7 @@ export function ServiceBackups({ s }: { s: Service }) {
           <div>
             <div className="card-title">Backup job</div>
             <div className="muted" style={{ fontSize: 13 }}>
-              {picked ? (p!.enabled ? `Daily at ${hh(p!.hour)}, server time.` : "Paused.") : "Off: pick what to back up."}
+              {p?.notNeeded ? "Off: marked as not needed." : picked ? (p!.enabled ? `Daily at ${hh(p!.hour)}, server time.` : "Paused.") : "Off: pick what to back up."}
               {" "}{s.spec?.database?.engine === "redis" ? "Redis is saved as its data volume." : s.kind === "bucket" ? "Files are read while the bucket runs." : s.kind === "database" ? "Databases are saved with the engine's own dump tool." : "Volumes are copied file by file; pick a quiet hour. A SQLite database can be copied on its own, safely while the app runs."}
             </div>
           </div>
@@ -85,7 +85,7 @@ export function ProjectBackups({ project, services }: { project: string; service
   const ids = new Set(services.map((s) => s.id));
   const jobs = info.apps.services.filter((x) => ids.has(x.serviceId));
   const active = jobs.filter((j) => j.policy?.enabled && pickedNames(j.policy).length > 0);
-  const lastFor = (id: string) => info.apps.runs.find((r) => r.items.some((it) => it.serviceId === id));
+  const lastFor = (id: string) => info.apps.runs.find((r) => !r.safety && r.items.some((it) => it.serviceId === id));
   const runAll = async () => {
     setStarting(true);
     try {
@@ -123,7 +123,7 @@ export function ProjectBackups({ project, services }: { project: string; service
             return (
               <tr key={j.serviceId}>
                 <td><Link to={`/p/${project}/${env}/${name}/backups`} className="svc-name">{name}</Link><div className="svc-sub">{env}</div></td>
-                <td>{on ? <>Daily {hh(p!.hour)} <span className="faint">· {pickedNames(p).join(", ")}</span></> : <span className="faint">{p && !p.enabled ? "Paused" : "Off"}</span>}</td>
+                <td>{on ? <>Daily {hh(p!.hour)} <span className="faint">· {pickedNames(p).join(", ")}</span></> : <span className="faint">{p?.notNeeded ? "Not needed" : p && !p.enabled ? "Paused" : "Off"}</span>}</td>
                 <td>{last ? <><RunState r={ofService(last, j.serviceId)} /> <span className="muted">{ago(last.startedAt)}</span></> : <span className="faint">—</span>}</td>
               </tr>
             );

@@ -263,7 +263,7 @@ func (m *Manager) targets(ctx context.Context) (out []drillTarget, gone string, 
 		}
 		seen := map[string]bool{}
 		for i, r := range runs {
-			if r.State == "running" || k == Apps && i > 0 && time.Since(r.StartedAt) > drillsCover {
+			if r.State == "running" || r.Safety || k == Apps && i > 0 && time.Since(r.StartedAt) > drillsCover {
 				continue
 			}
 			for _, it := range r.Items {

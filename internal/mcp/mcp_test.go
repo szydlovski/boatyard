@@ -559,3 +559,45 @@ func TestGuideNamesRealEngines(t *testing.T) {
 		}
 	}
 }
+
+// What a changed backup job is sent as.
+func TestBackupJobCoverage(t *testing.T) {
+	var policy string
+	var put map[string]any
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == "PUT" {
+			put = nil
+			_ = json.NewDecoder(r.Body).Decode(&put)
+		}
+		if strings.Contains(r.URL.Path, "/services/") && r.Method == "GET" {
+			io.WriteString(w, `{"id":"svc_1"}`)
+			return
+		}
+		io.WriteString(w, `{"apps":{"services":[{"serviceId":"svc_1","service":"a.b.db","kind":"database","databases":["one","two"],"volumes":["v"]`+policy+`}],"runs":[]}}`)
+	}))
+	defer hs.Close()
+	tl := &tools{c: &Client{BaseURL: hs.URL, Token: "test-token"}}
+	on, off := true, false
+	const old = `,"policy":{"serviceId":"svc_1","enabled":true,"hour":5,"databases":["one"]}`
+	for _, x := range []struct {
+		policy string
+		in     backupsIn
+		want   string
+	}{
+		{"", backupsIn{Enabled: &on}, `"all":true`},
+		{"", backupsIn{Databases: []string{"one"}}, `"all":false,"bucket":false,"databases":["one"],"enabled":true,"hour":3,"skipDatabases":["two"]`},
+		{old, backupsIn{Enabled: &off}, `"all":false,"bucket":false,"databases":["one"],"enabled":false,"hour":5`},
+		{old, backupsIn{All: &on}, `"all":true`},
+		{old, backupsIn{NotNeeded: &on}, `"notNeeded":true`},
+		{`,"policy":{"notNeeded":true,"hour":2}`, backupsIn{NotNeeded: &off, Enabled: &on}, `"all":true`},
+	} {
+		policy, x.in.Service = x.policy, "a.b.db"
+		if _, _, err := tl.backups(t.Context(), nil, x.in); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := json.Marshal(put); !strings.Contains(string(b), x.want) {
+			t.Errorf("%+v sends %s, want %s", x.in, b, x.want)
+		}
+	}
+}
