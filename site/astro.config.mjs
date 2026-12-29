@@ -82,6 +82,7 @@ export default defineConfig({
 					{ label: 'Backups and restore', slug: 'docs/backups' },
 					{ label: 'Restore drills', slug: 'docs/restore-drills' },
 					{ label: 'Try your NAS', slug: 'docs/try-your-nas' },
+					{ label: 'Tailscale', slug: 'docs/tailscale' },
 					{ label: 'Metrics, traffic and logs', slug: 'docs/observability' },
 					{ label: 'Alerts and notifications', slug: 'docs/alerts' },
 					{ label: 'Passify Bridge', slug: 'docs/bridge' },

@@ -1,5 +1,6 @@
 import "./backupTargets.css";
 import { useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type StorageInput, type StorageLocation, type StorageType } from "./api";
 import { ago, describeError, Sheet, useConfirm, useToast } from "./ui";
@@ -179,7 +180,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
       </>}
       {f.type === "sftp" && <>
         <div className="row">
-          <label className="field" style={{ flex: 1 }}><span>Host</span><input className="input mono" value={f.host} onChange={setServer("host")} placeholder="nas.example.com" /></label>
+          <label className="field" style={{ flex: 1 }}><span>Host</span><input className="input mono" value={f.host} onChange={setServer("host")} placeholder="nas.example.com" list="tailnet-devices" /></label>
           <label className="field" style={{ flex: "0 0 90px" }}><span>Port</span><input className="input mono" inputMode="numeric" value={f.port} onChange={(e) => { e.target.value = e.target.value.replace(/\D/g, ""); setServer("port")(e); }} /></label>
         </div>
         <label className="field"><span>User</span><input className="input mono" autoComplete="off" value={f.user} onChange={set("user")} placeholder="passify" /></label>
@@ -204,7 +205,22 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
         )}
         {!f.hostKey && !seen && <div><button type="button" className="btn sm ro-hide" disabled={!f.host || !!busy} onClick={look}>{busy === "key" ? <><span className="spinner" /> Looking…</> : "Show the server's fingerprint"}</button></div>}
       </>}
+      {f.type !== "folder" && <TailnetHint />}
       {err && <div className="error-box"><b>{err.title}</b>{err.body && <div>{err.body}</div>}</div>}
     </Sheet>
   );
+}
+
+// TailnetHint: a NAS at home is reachable by its name once this server is on
+// the owner's Tailscale network.
+function TailnetHint() {
+  const t = useQuery({ queryKey: ["tailscale"], queryFn: api.tailscale, staleTime: 30_000, retry: false }).data;
+  if (!t) return null;
+  if (t.device.state !== "running") {
+    return <div className="faint" style={{ fontSize: 12 }}>Is it a NAS without a public address? Put this server on your <Link to="/settings/tailscale">Tailscale network</Link>, then use the NAS's name there.</div>;
+  }
+  return <>
+    <datalist id="tailnet-devices">{t.devices.map((d) => <option key={d.name} value={d.name} />)}</datalist>
+    <div className="faint" style={{ fontSize: 12 }}>Devices on your Tailscale network work by name, such as <span className="mono">{t.devices[0]?.name ?? "nas"}</span>. No public address or open port is needed.</div>
+  </>;
 }

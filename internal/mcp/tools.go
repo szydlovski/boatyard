@@ -286,6 +286,9 @@ func summary(v map[string]any) map[string]any {
 	if us, ok := v["urls"].([]any); ok && len(us) > 0 {
 		out["urls"] = us // custom and generated addresses it answers on
 	}
+	if u := str(v, "privateUrl"); u != "" {
+		out["privateUrl"] = u // only from the owner's own devices
+	}
 	return out
 }
 

@@ -24,7 +24,7 @@ const (
 // attentionItem is one thing to look at.
 type attentionItem struct {
 	// Kind is down, unhealthy, site, failed, undeployed, input, server,
-	// backups or unprotected.
+	// backups, tailscale or unprotected.
 	Kind  string `json:"kind"`
 	Level string `json:"level"`
 	// What it is about: project.environment.name, or a server's name.
@@ -72,6 +72,7 @@ func (s *Server) attention(ctx context.Context, svcs []ServiceView, maxAge time.
 		}
 		out = append(out, attentionItem{Kind: "server", Level: levelBad, What: r.Name, ServerID: r.ID, Message: "server " + r.Name + " is " + v.Status + ": " + msg})
 	}
+	out = append(out, s.attentionTailscale(svcs, now)...)
 	out = append(out, s.attentionSlow(ctx, maxAge)...)
 	rank := map[string]int{levelBad: 0, levelWarn: 1, levelHint: 2}
 	slices.SortStableFunc(out, func(a, b attentionItem) int { return rank[a.Level] - rank[b.Level] })

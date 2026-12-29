@@ -172,6 +172,9 @@ func (e *Engine) websiteHosts(ctx context.Context, s store.Service, sp *spec.Ser
 			}
 		}
 	}
+	if p := sp.PrivateAddress(); p != nil && p.Port == spec.BucketWebPort {
+		hosts = append(hosts, bucketWebHost(sp.Bucket))
+	}
 	return hosts
 }
 
@@ -219,6 +222,9 @@ func (e *Engine) bucketWebsite(ctx context.Context, rep *ops.Reporter, s store.S
 	}
 	failed := false
 	for _, h := range hosts {
+		if h == bucketWebHost(b) {
+			continue // it answers to that by itself
+		}
 		if _, err := e.garage(ctx, ctr, "bucket", "info", h); err == nil {
 			continue
 		}

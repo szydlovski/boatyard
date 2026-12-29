@@ -54,3 +54,36 @@ func TestRollbackKeepsTheFilesSettings(t *testing.T) {
 		t.Errorf("fields the file doesn't set roll back as before: limits %+v", v.Spec.Limits)
 	}
 }
+
+// Tailscale settings can't come from the file, so they change next to it.
+func TestTailscaleBesideTheFile(t *testing.T) {
+	f := fullServer(t)
+	f.want(201, "POST", "/api/v1/projects", map[string]any{"name": "acme"}, nil)
+	var c createdSvc
+	f.want(201, "POST", "/api/v1/services", map[string]any{"project": "acme", "name": "web",
+		"spec": map[string]any{"kind": "app", "image": "nginx:alpine", "env": map[string]string{"A": "1"}}}, &c)
+	id := c.Service.ID
+	v, err := f.st.Service(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.st.SetStack(context.Background(), v.EnvID, &store.Stack{Repo: "acme/web", Branch: "main",
+		SyncedAt: "2026-12-13T08:00:00Z", Managed: map[string][]string{"web": {"env", "image"}}}); err != nil {
+		t.Fatal(err)
+	}
+	put := func(status int, image string, reach ...string) {
+		t.Helper()
+		sp := map[string]any{"kind": "app", "image": image, "env": map[string]string{"A": "1"}}
+		if len(reach) > 0 {
+			sp["tailscale"] = map[string]any{"reach": reach}
+		}
+		f.want(status, "PUT", "/api/v1/services/"+id+"/spec", map[string]any{"spec": sp}, nil)
+	}
+	put(409, "nginx:latest", "nas:9000")
+	put(409, "nginx:latest")
+	put(200, "nginx:alpine", "nas:9000")
+	if v, _ = f.st.Service(context.Background(), id); v.Spec.Tailscale == nil || v.Spec.Tailscale.Reach[0] != "nas:9000" {
+		t.Errorf("not saved: %+v", v.Spec.Tailscale)
+	}
+	put(200, "nginx:alpine")
+}

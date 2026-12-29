@@ -176,9 +176,15 @@ func (s *Service) StrictestGuard() *Guard {
 // KeepAccess puts cur's protection on an earlier revision of the service,
 // so that going back to it never opens what has been closed since. A host
 // both have keeps its protection of today; any other gets the strictest one
-// on top of its own.
+// on top of its own. What it has to do with the Tailscale network stays as
+// it is today too, and one that is only open there gets no domain back.
 func (s *Service) KeepAccess(cur *Service) {
 	if cur == nil {
+		return
+	}
+	s.Tailscale = cur.Tailscale
+	if cur.PrivateAddress() != nil && len(cur.Served()) == 0 {
+		s.Domains = cur.Domains
 		return
 	}
 	now := map[string]*Domain{}

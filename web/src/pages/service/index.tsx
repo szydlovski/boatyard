@@ -11,6 +11,7 @@ import { versionOf } from "../project";
 import { type Draft, toDraft, fromDraft, stable, type Edit } from "./draft";
 import { DeployButton } from "./deployButton";
 import { AdvancedTab } from "./advanced";
+import { PrivateLink, TailscaleCard } from "./tailscale";
 import { ReviewDialog } from "./review";
 import { Overview } from "./overview";
 import { DeploymentsTab } from "./deployments";
@@ -129,7 +130,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
     if (!dirty) return false;
     const a = fromDraft(draft), b = baseSpec.current;
     switch (t) {
-      case "domains": return stable([a.domains, a.ports]) !== stable([b.domains, b.ports]);
+      case "domains": return stable([a.domains, a.ports, a.tailscale]) !== stable([b.domains, b.ports, b.tailscale]);
       case "cron": return stable(a.cron) !== stable(b.cron);
       case "variables": return stable(a.env ?? {}) !== stable(b.env ?? {});
       case "volumes": return stable([a.volumes, a.files]) !== stable([b.volumes, b.files]);
@@ -137,7 +138,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
       case "compose": return stable(a.compose) !== stable(b.compose);
       case "backups": case "advanced": return false;
       default: {
-        const strip = (x: Spec) => stable({ ...x, domains: 0, ports: 0, cron: 0, env: 0, volumes: 0, files: 0, compose: 0, database: x.database ? { ...x.database, databases: 0 } : 0 });
+        const strip = (x: Spec) => stable({ ...x, domains: 0, ports: 0, tailscale: 0, cron: 0, env: 0, volumes: 0, files: 0, compose: 0, database: x.database ? { ...x.database, databases: 0 } : 0 });
         return strip(a) !== strip(b);
       }
     }
@@ -194,6 +195,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
           </div>
           <div className="muted" style={{ fontSize: 13, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {first && <><a href={first} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>{first.replace(/^https?:\/\//, "")} <Icon name="external" size={12} /></a><span className="faint">·</span></>}
+            {s.privateUrl && <><PrivateLink url={s.privateUrl} /><span className="faint">·</span></>}
             <span className="mono" style={{ fontSize: 12 }}>{sourceLine(s)}{(s.kind === "database" || s.spec?.git) && ` · ${versionOf(s)}`}</span>
             {!deployed && <><span className="faint">·</span><span>not deployed</span></>}
           </div>
@@ -247,6 +249,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
               </fieldset>
               {section === "databases" && <DatabaseUpgrade s={s} />}
               {section === "compose" && <StackDatabaseMoves s={s} />}
+              {section === "domains" && <TailscaleCard s={s} e={edit} locked={readOnly} />}
               {section === "domains" && <AccessCard s={s} domains={draft.domains} />}
               {section === "cron" && <CronTab s={s} locked={locked} value={draft.cron ?? []} onChange={(cron) => edit.set((d) => ({ ...d, cron }))} />}
               <fieldset className="lock-set" disabled={readOnly}>

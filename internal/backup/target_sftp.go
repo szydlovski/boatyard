@@ -156,8 +156,9 @@ func (c *sshConn) Close() error {
 }
 
 func dialSSH(ctx context.Context, addr string, cfg *ssh.ClientConfig) (*sshConn, error) {
-	d := net.Dialer{Timeout: 15 * time.Second}
-	raw, err := d.DialContext(ctx, "tcp", addr)
+	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	raw, err := dial(dctx, "tcp", addr)
+	cancel()
 	if err != nil {
 		return nil, &targetError{code: codeUnreachable, msg: "can't reach " + addr, err: err}
 	}

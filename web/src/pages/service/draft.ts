@@ -73,6 +73,13 @@ export function fromDraft(d: Draft): Spec {
     });
     if (!out.ports.length) delete out.ports;
   }
+  if (out.tailscale) {
+    const p = out.tailscale.private, reach = (out.tailscale.reach ?? []).map((r) => r.trim().toLowerCase()).filter((r) => r && r !== ":");
+    const t: NonNullable<Spec["tailscale"]> = {};
+    if (p) t.private = { ...(p.name?.trim() ? { name: p.name.trim().toLowerCase() } : {}), ...(p.port ? { port: p.port } : {}), ...(p.target?.trim() ? { target: p.target.trim() } : {}) };
+    if (reach.length) t.reach = reach;
+    if (t.private || t.reach) out.tailscale = t; else delete out.tailscale;
+  }
   if (out.build) {
     if (out.build.args && !Object.keys(out.build.args).length) delete out.build.args;
     if (out.build.secrets && !Object.keys(out.build.secrets).length) delete out.build.secrets;

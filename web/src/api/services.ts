@@ -71,6 +71,7 @@ export interface Service {
   activeOperationId?: string;
   pendingChanges: boolean;
   urls?: string[];
+  privateUrl?: string; // its address on the Tailscale network
   connection?: string;
 }
 

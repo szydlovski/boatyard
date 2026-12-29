@@ -39,6 +39,7 @@ import (
 	"passify/internal/spec"
 	"passify/internal/stack"
 	"passify/internal/store"
+	"passify/internal/tailnet"
 	"passify/internal/traffic"
 	"passify/internal/wildcard"
 )
@@ -90,6 +91,7 @@ type Server struct {
 	viewer        viewerCache
 	slow          slowAttention
 	bridge        *report.Sender
+	tailnet       *tailnet.Manager
 	reported      reportCache
 }
 
@@ -116,6 +118,8 @@ type Options struct {
 	Wildcard *wildcard.Issuer
 	// Fleet runs services on other servers; nil: one server only.
 	Fleet *fleet.Fleet
+	// Tailnet is the owner's Tailscale network; nil: not available.
+	Tailnet *tailnet.Manager
 }
 
 func New(st *store.Store, eng *engine.Engine, runner *ops.Runner, hub *ops.Hub, gh *github.Client, log *slog.Logger, token, hookKey string) *Server {
@@ -150,6 +154,9 @@ func (s *Server) With(o Options) *Server {
 	s.traffic = o.Traffic
 	s.wildcard = o.Wildcard
 	s.fleet = o.Fleet
+	if s.tailnet = o.Tailnet; s.tailnet != nil {
+		s.tailnet.OnChange(s.tailnetChanged)
+	}
 	if s.st != nil && s.alerts != nil {
 		s.bridge = s.newBridge()
 	}
@@ -493,6 +500,8 @@ type ServiceView struct {
 	Connection string        `json:"connection,omitempty"`
 	// URLs are the addresses the service answers on, custom and generated.
 	URLs []string `json:"urls,omitempty"`
+	// PrivateURL is its address on the owner's Tailscale network.
+	PrivateURL string `json:"privateUrl,omitempty"`
 	// Provides lists the references other services of the environment can
 	// use for this one, e.g. ${{db.url}} (single-service answers only).
 	Provides []string `json:"provides,omitempty"`
@@ -569,9 +578,10 @@ func (s *Server) servicesView(ctx context.Context, f store.ServiceFilter) ([]Ser
 		return nil, err
 	}
 	out := make([]ServiceView, 0, len(svcs))
-	urls := s.serviceURLs(ctx)
+	urls, nodes := s.serviceURLs(ctx), s.tailscaleNodes()
 	for _, v := range svcs {
 		sv := s.view(v, statuses)
+		sv.PrivateURL = s.privateURL(v, nodes)
 		sv.URLs = urls[v.ID]
 		out = append(out, sv)
 	}
@@ -622,6 +632,7 @@ func (s *Server) getService(w http.ResponseWriter, r *http.Request) error {
 	statuses, _ := s.eng.Statuses(r.Context())
 	sv := s.view(v, statuses)
 	sv.URLs = s.serviceURLs(r.Context())[v.ID]
+	sv.PrivateURL = s.privateURL(v, s.tailscaleNodes())
 	sv.Provides = v.Spec.RefFields(v.Name)
 	writeJSON(w, 200, sv)
 	return nil
@@ -737,6 +748,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	}
 	resp := map[string]any{"service": s.view(v, nil)}
 	ws := append(s.domainWarnings(r.Context(), nil, body.Spec), s.accessWarnings(r.Context(), v.ID, body.Spec)...)
+	ws = append(ws, s.tailscaleWarnings(body.Spec)...)
 	if g := body.Spec.Git; g != nil && !strings.HasPrefix(g.Repo, engine.UploadPrefix) && g.Repo != engine.UploadWaiting {
 		switch {
 		case !body.Spec.AutoDeploy:
@@ -1102,6 +1114,9 @@ func (s *Server) domainClash(ctx context.Context, selfID string, sp *spec.Servic
 	if err := s.checkRedirects(ctx, selfID, sp); err != nil {
 		return err
 	}
+	if err := s.privateClash(ctx, selfID, sp); err != nil {
+		return err
+	}
 	return s.hostClash(ctx, selfID, sp, false)
 }
 
@@ -1251,15 +1266,17 @@ func (s *Server) putSpec(w http.ResponseWriter, r *http.Request) error {
 	if body.Spec == nil {
 		return errf(400, "bad_request", "", "spec is required")
 	}
-	if err := s.checkServiceLock(r.Context(), v, "change its settings in the file", false); err != nil {
-		return err
-	}
 	body.Spec.Upgrade()
 	gitAutoDeploy(raw, v.Spec, body.Spec)
 	if body.Spec.Kind != v.Spec.Kind {
 		return errf(422, "invalid_spec", "create a new service instead", "kind cannot change from %s to %s", v.Kind, body.Spec.Kind)
 	}
 	keepSecrets(v.Spec, body.Spec)
+	if !onlyTailscale(v.Spec, body.Spec) {
+		if err := s.checkServiceLock(r.Context(), v, "change its settings in the file", false); err != nil {
+			return err
+		}
+	}
 	if err := s.dataSwitch(r.Context(), &v, body.Spec); err != nil {
 		return err
 	}

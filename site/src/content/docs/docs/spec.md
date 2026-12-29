@@ -26,6 +26,7 @@ A service spec is the JSON document behind every service. The panel edits it, th
 | `volumes` | object[] | `name` (named volume) or `source` (host path), `target`, `readOnly` |
 | `files` | object[] | `target`, `content`, `secret`, `mode` (default `0444`), `service` (compose) |
 | `domains` | object[] | `host`, `paths`, `port`, `target`, `https`, `proxied`. See [Domains](/docs/domains/) |
+| `tailscale` | object | `private` `{name, port, target}`: an address only your own devices open. `reach` `["nas:9000"]`: devices the service may connect to. Set in the panel, CLI or API, never in `passify.json`. See [Tailscale](/docs/tailscale/) |
 | `health` | object | `path`, `port`, `timeout` (default 90 s), `stableFor` (default 5 s) |
 | `stopGrace` | int | Seconds for the old container to finish (default 10) |
 | `init` | bool | Run a tiny init as PID 1 that passes `SIGTERM` on (for apps that ignore it) |

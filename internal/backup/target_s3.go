@@ -9,12 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"sort"
 	"strings"
 	"time"
+
+	"passify/internal/tailnet"
 )
 
 // A small S3 client: enough to put, list, get and delete backups on AWS S3,
@@ -36,7 +39,7 @@ func (c S3Config) Validate() error {
 	switch {
 	case err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http"):
 		return errors.New("the endpoint must be a URL like https://s3.eu-central-1.amazonaws.com")
-	case u.Scheme == "http" && !isLocalHost(u.Hostname()):
+	case u.Scheme == "http" && !isLocalHost(u.Hostname()) && !tailnet.Inside(u.Hostname()):
 		return errors.New("use an https:// endpoint: backups carry every secret")
 	case c.Bucket == "":
 		return errors.New("the bucket is missing")
@@ -63,7 +66,25 @@ type s3Client struct {
 
 // s3HTTP has no overall time limit: a slow upload may take hours, and one
 // that hangs is cut by its watchdog.
-var s3HTTP = &http.Client{}
+var s3HTTP = &http.Client{Transport: s3Transport()}
+
+func s3Transport() http.RoundTripper {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+		defer cancel()
+		return dial(ctx, network, addr)
+	}
+	// A proxy on the way out knows nothing of the owner's Tailscale devices.
+	proxy := t.Proxy
+	t.Proxy = func(r *http.Request) (*url.URL, error) {
+		if tailnet.Inside(r.URL.Hostname()) {
+			return nil, nil
+		}
+		return proxy(r)
+	}
+	return t
+}
 
 func newS3(cfg S3Config) *s3Client {
 	if cfg.Region == "" {

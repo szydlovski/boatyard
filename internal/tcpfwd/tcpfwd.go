@@ -33,12 +33,17 @@ type Rule struct {
 	// Upstream returns the address to dial for a new connection, or an
 	// error when the service can't take one (stopped, not deployed).
 	Upstream func(ctx context.Context) (string, error)
+	// Dial, when set, connects instead of Upstream.
+	Dial func(ctx context.Context) (net.Conn, error)
 	// Allow, when set, says whether a connection from this address may
 	// go through; the others are closed at once.
 	Allow func(from net.Addr) bool
 	// Elsewhere takes any free port of Host when Port is taken there. The
 	// caller sends traffic for Port to the one Status names.
 	Elsewhere bool
+	// Aside never takes Port itself, only another one: a listener on one
+	// address keeps Docker from publishing the port on all of them.
+	Aside bool
 }
 
 func (r Rule) key() string { return fmt.Sprintf("%s/%s/%d", r.Network, r.Host, r.Port) }
@@ -115,6 +120,9 @@ func (f *Forwarder) Sync(rules []Rule) {
 		}
 		if r.Host != "" {
 			addr = net.JoinHostPort(r.Host, fmt.Sprint(r.Port))
+			if r.Aside {
+				addr = net.JoinHostPort(r.Host, "0")
+			}
 		}
 		ln, err := net.Listen(r.Network, addr)
 		if err != nil && r.Elsewhere && r.Host != "" && errors.Is(err, syscall.EADDRINUSE) {
@@ -132,6 +140,9 @@ func (f *Forwarder) Sync(rules []Rule) {
 			}
 			f.log.Warn("can't publish port", "port", r.Port, "network", r.Network, "service", r.Label, "err", err)
 			continue
+		}
+		if r.Aside && r.Host != "" {
+			l.actual = ln.Addr().(*net.TCPAddr).Port
 		}
 		l.ln = ln
 		// The listener goes along: a Sync or Close right after this one
@@ -209,32 +220,37 @@ func (l *listener) handle(c net.Conn, log *slog.Logger) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	up, err := r.Upstream(ctx)
-	if err == nil {
-		var d net.Dialer
-		var uc net.Conn
-		uc, err = d.DialContext(ctx, "tcp", up)
-		cancel()
-		if err == nil {
-			l.active.Add(1)
-			l.total.Add(1)
-			defer l.active.Add(-1)
-			l.mu.Lock()
-			l.conns[uc] = struct{}{}
-			l.mu.Unlock()
-			defer func() {
-				l.mu.Lock()
-				delete(l.conns, uc)
-				l.mu.Unlock()
-				_ = uc.Close()
-			}()
-			pipe(c, uc)
-			return
-		}
-	} else {
-		cancel()
+	uc, err := r.connect(ctx)
+	cancel()
+	if err != nil {
+		log.Debug("port forward refused", "port", r.Port, "service", r.Label, "err", err)
+		return
 	}
-	log.Debug("port forward refused", "port", r.Port, "service", r.Label, "err", err)
+	l.active.Add(1)
+	l.total.Add(1)
+	defer l.active.Add(-1)
+	l.mu.Lock()
+	l.conns[uc] = struct{}{}
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		delete(l.conns, uc)
+		l.mu.Unlock()
+		_ = uc.Close()
+	}()
+	pipe(c, uc)
+}
+
+func (r Rule) connect(ctx context.Context) (net.Conn, error) {
+	if r.Dial != nil {
+		return r.Dial(ctx)
+	}
+	up, err := r.Upstream(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var d net.Dialer
+	return d.DialContext(ctx, "tcp", up)
 }
 
 // pipe copies both ways until either side is done, passing half-closes on.

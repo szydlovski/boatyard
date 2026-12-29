@@ -5,6 +5,7 @@ import { api } from "../../api";
 import { Crumbs, SectionLayout, useReadOnly, useToast } from "../../ui";
 import { NotificationsSection } from "../../notifications";
 import { BridgeSection } from "./bridge";
+import { TailscaleSection } from "./tailscale";
 import { LogHistoryCard } from "../../logHistory";
 import { RegistriesCard } from "../../registries";
 import { DeployTokensCard } from "../../deployTokens";
@@ -32,6 +33,7 @@ const sections = [
   { id: "access", label: "Access", icon: "lock" },
   { id: "domains", label: "Domains", icon: "domains" },
   { id: "network", label: "Network", icon: "cloud" },
+  { id: "tailscale", label: "Tailscale", icon: "network" },
   { id: "backups", label: "Backups", icon: "backups" },
   { id: "integrations", label: "Integrations", icon: "plug" },
   { id: "alerts", label: "Alerts", icon: "bell" },
@@ -89,6 +91,7 @@ export function Settings() {
       <PortsSettingsCard />
       <TrafficSettingsCard />
     </>,
+    tailscale: <TailscaleSection />,
     backups: <BackupSettings />,
     integrations: <>
       {!gh.data ? <Waiting q={gh} what="GitHub" /> : gh.data.connected ? <Connected info={gh.data} /> : <Connect />}

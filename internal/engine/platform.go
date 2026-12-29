@@ -194,12 +194,13 @@ func pathsOrRoot(ps []string) []string {
 func isLocalHost(h string) bool { return h == "localhost" || strings.HasSuffix(h, ".localhost") }
 
 // routedDomains is what a service routes: its domains, or for a static
-// site with none its platform address, so every site can be opened.
+// site with none its platform address, so every site can be opened. One that
+// is only open on the Tailscale network stays off the internet.
 func routedDomains(s store.Service) []spec.Domain {
 	if s.Spec == nil {
 		return nil
 	}
-	if len(s.Spec.Served()) == 0 && s.Kind == spec.KindStatic {
+	if len(s.Spec.Served()) == 0 && s.Kind == spec.KindStatic && s.Spec.PrivateAddress() == nil {
 		return append([]spec.Domain{{Port: 80}}, s.Spec.Domains...)
 	}
 	return s.Spec.Domains

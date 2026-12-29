@@ -158,6 +158,12 @@ func (r *resolver) lookup(ctx context.Context, e *Engine, ref string, depth int)
 // with its first path, https unless the domain turns it off.
 func (e *Engine) publicURL(ctx context.Context, s store.Service, sp *spec.Service) (string, error) {
 	ds := sp.Served()
+	if p := sp.PrivateAddress(); len(ds) == 0 && p != nil && sp.Kind != spec.KindDatabase {
+		if host := e.privateHost(s.ID); host != "" {
+			return "https://" + host, nil
+		}
+		return "", fmt.Errorf("%s is only on the Tailscale network, and its address there isn't known yet", s.Name)
+	}
 	if len(ds) == 0 && sp.Kind == spec.KindStatic {
 		ds = []spec.Domain{{Port: 80}} // a site with no domain answers at its platform address
 	}

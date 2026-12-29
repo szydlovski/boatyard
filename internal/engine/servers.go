@@ -189,7 +189,7 @@ func (e *Engine) meshActive(ctx context.Context) bool {
 // TCP ports, database or bucket ports, and what the image exposes.
 func (e *Engine) servicePorts(ctx context.Context, sp *spec.Service, image string) []int {
 	set := map[int]bool{}
-	for _, d := range sp.Served() {
+	for _, d := range sp.Reached() {
 		set[d.Port] = true
 	}
 	for _, p := range sp.Ports {
@@ -307,15 +307,15 @@ func (e *Engine) meshAddrs(ctx context.Context) map[string]store.MeshAddr {
 // yet gets one on the server its spec names, so a caller deployed first
 // still finds it once it runs.
 func (e *Engine) extraHosts(ctx context.Context, s store.Service) []string {
-	if !e.meshActive(ctx) {
-		return nil
-	}
-	addrs := e.meshAddrs(ctx)
 	list, err := e.st.Services(ctx, store.ServiceFilter{EnvID: s.EnvID})
 	if err != nil {
 		return nil
 	}
-	var out []string
+	out := e.main.deviceHosts(ctx, s, list)
+	if !e.meshActive(ctx) {
+		return out
+	}
+	addrs := e.meshAddrs(ctx)
 	shared, storage := false, false
 	for _, o := range list {
 		if o.ID == s.ID || o.Kind == spec.KindStatic {
@@ -557,8 +557,8 @@ func (e *Engine) syncMesh(ctx context.Context, svcs []store.Service) {
 	}
 	for _, m := range addrs {
 		x := per[m.Server]
-		if x == nil {
-			continue
+		if x == nil || isDeviceID(m.ServiceID) {
+			continue // a device's address is syncReach's
 		}
 		x.addrs = append(x.addrs, m.Addr)
 		if sp, ok := stacks[m.ServiceID]; ok {
@@ -642,7 +642,12 @@ func (e *Engine) egressPolicy(ctx context.Context, addrs []store.MeshAddr) mesh.
 	}
 	byEnv := map[string][]string{}
 	sharedAddr := map[string]string{}
+	devices := map[string]string{}
 	for _, m := range addrs {
+		if isDeviceID(m.ServiceID) {
+			devices[m.ServiceID] = m.Addr
+			continue
+		}
 		if m.ServiceID == SharedPGMeshID || m.ServiceID == SharedStorageMeshID {
 			sharedAddr[m.ServiceID] = m.Addr
 			continue
@@ -655,6 +660,11 @@ func (e *Engine) egressPolicy(ctx context.Context, addrs []store.MeshAddr) mesh.
 		list := slices.Clone(byEnv[s.EnvID])
 		for _, id := range shared[s.EnvID] {
 			if a := sharedAddr[id]; a != "" {
+				list = append(list, a)
+			}
+		}
+		for _, r := range e.reachOf(ctx, s) {
+			if a := devices[deviceID(r.device)]; a != "" && !slices.Contains(list, a) {
 				list = append(list, a)
 			}
 		}
@@ -709,7 +719,7 @@ func StackPorts(sp *spec.Service) map[int]string {
 	if sp == nil {
 		return out
 	}
-	for _, d := range sp.Served() {
+	for _, d := range sp.Reached() {
 		out[d.Port] = d.Target
 	}
 	for _, p := range sp.Ports {
@@ -729,7 +739,7 @@ func stackPortClash(sp *spec.Service) error {
 		seen[port] = target
 		return nil
 	}
-	for _, d := range sp.Served() {
+	for _, d := range sp.Reached() {
 		if err := check(d.Port, d.Target); err != nil {
 			return err
 		}

@@ -7,7 +7,9 @@ About ten minutes, in the panel. What each place is and does is under [Backups](
 goes now until the last step.
 
 **You need:** SFTP turned on on the NAS and a user just for backups; or a share
-of it already mounted on the server.
+of it already mounted on the server. If the NAS has no public address, put the
+server on your [Tailscale network](/docs/tailscale/) first and use the NAS's name
+there as the host.
 
 1. **Add the NAS.** **Settings → Backups → Add location**.
    - *SFTP:* enter host, port, user, password or key, and a folder such as

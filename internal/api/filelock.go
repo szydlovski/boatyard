@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -58,6 +60,19 @@ func lockedEnv(env store.Environment) *store.Stack {
 		return nil
 	}
 	return env.Stack
+}
+
+// onlyTailscale: next changes nothing but the service's Tailscale settings.
+// A file can't hold those, so they stay editable next to it.
+func onlyTailscale(cur, next *spec.Service) bool {
+	if reflect.DeepEqual(cur.Tailscale, next.Tailscale) {
+		return false
+	}
+	a, b := *cur, *next
+	a.Tailscale, b.Tailscale = nil, nil
+	x, err1 := json.Marshal(a)
+	y, err2 := json.Marshal(b)
+	return err1 == nil && err2 == nil && bytes.Equal(x, y)
 }
 
 // checkEnvLock refuses adding services to a file-managed environment.

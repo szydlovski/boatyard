@@ -125,6 +125,16 @@ Everyday:
                              --yes connects
   bridge alerts on|off       send notifications through Bridge, or not
   bridge leave               disconnect (needs --yes)
+  tailscale                  your Tailscale network: this server and private
+                             services on it, and the devices it sees
+  tailscale on [--name passify] | off
+                             join it (then open the link it shows), or pause
+  tailscale key [--tags tag:passify]
+                             sign in with an OAuth client or auth key instead,
+                             read from stdin (--remove forgets it)
+  tailscale panel on|off     open the panel at its private address too
+  tailscale policy           access rules that keep this server to what it needs
+  tailscale leave            disconnect and forget the settings (needs --yes)
   registries                 logins for private image registries
   registries add <host> --username <name>
                              save one (password or token on stdin)
@@ -288,6 +298,8 @@ func (a *app) main(ctx context.Context, args []string) error {
 		return a.cmdJobs(ctx, c, rest)
 	case "bridge":
 		return a.cmdBridge(ctx, c, rest)
+	case "tailscale":
+		return a.cmdTailscale(ctx, c, rest)
 	case "traffic":
 		return a.cmdTraffic(ctx, c, rest)
 	case "drill":
@@ -512,7 +524,8 @@ type serviceView struct {
 		} `json:"domains"`
 		Server string `json:"server"`
 	} `json:"spec"`
-	URLs []string `json:"urls"`
+	URLs       []string `json:"urls"`
+	PrivateURL string   `json:"privateUrl"` // on the Tailscale network
 }
 
 func (s serviceView) ref() string { return s.Project + "." + s.Environment + "." + s.Name }
@@ -581,6 +594,9 @@ func (a *app) cmdStatus(ctx context.Context, c *mcp.Client, args []string) error
 					hosts = append(hosts, d.Host)
 				}
 			}
+		}
+		if s.PrivateURL != "" {
+			hosts = append(hosts, strings.TrimPrefix(strings.TrimPrefix(s.PrivateURL, "https://"), "http://")+" (private)")
 		}
 		src := s.source()
 		if s.Spec.Server != "" {

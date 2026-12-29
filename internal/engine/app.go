@@ -201,18 +201,20 @@ func (x *Engine) deploy(ctx context.Context, rep *ops.Reporter, s store.Service,
 	}
 
 	// Railpack images listen on $PORT, like on Railway.
-	if _, ok := sp.Env["PORT"]; !ok && len(sp.Served()) > 0 &&
+	if _, ok := sp.Env["PORT"]; !ok && len(sp.Reached()) > 0 &&
 		(x.builtBy(ctx, image) == spec.BuilderRailpack || (sp.Git != nil && sp.Build != nil && sp.Build.Builder == spec.BuilderRailpack)) {
 		if sp.Env == nil {
 			sp.Env = map[string]string{}
 		}
-		sp.Env["PORT"] = strconv.Itoa(sp.Served()[0].Port)
-		rep.Logf("PORT=%d (the domain's port)", sp.Served()[0].Port)
+		sp.Env["PORT"] = strconv.Itoa(sp.Reached()[0].Port)
+		rep.Logf("PORT=%d (the domain's port)", sp.Reached()[0].Port)
 	}
 
 	if sp.Kind == spec.KindBucket {
 		sp.Files = append(append([]spec.File{}, sp.Files...), spec.File{Target: "/etc/garage.toml", Content: garageConfig(sp.Bucket), Mode: "0400"})
 	}
+
+	x.main.allowReach(ctx, rep, s, sp)
 
 	// Other servers reach the service at its own address in the mesh.
 	if x.meshActive(ctx) {
@@ -565,8 +567,8 @@ func (e *Engine) waitHealthy(ctx context.Context, rep *ops.Reporter, name string
 		stableFor = 5 * time.Second
 	}
 	port := h.Port
-	if port == 0 && len(sp.Served()) > 0 {
-		port = sp.Served()[0].Port
+	if port == 0 && len(sp.Reached()) > 0 {
+		port = sp.Reached()[0].Port
 	}
 	probe := h.Path != "" && port > 0 && (e.cfg.ProbeDirect || e.Remote())
 	if h.Path != "" && !probe {

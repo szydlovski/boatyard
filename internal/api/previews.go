@@ -412,7 +412,7 @@ func previewSpec(b store.Service, hosts map[string]string, pv *store.Preview, pr
 			sp.Volumes[i].Name, sp.Volumes[i].External = copiedVolume(sp, v), ""
 		}
 	}
-	sp.Networks = nil
+	sp.Networks, sp.Tailscale = nil, nil
 	if sp.Compose != nil {
 		sp.Compose.Project = ""
 	}

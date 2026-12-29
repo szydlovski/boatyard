@@ -105,6 +105,7 @@ type Caddy struct {
 	trusted []string // CIDRs whose X-Forwarded-For Caddy keeps (cloudflared)
 	front   []string // the same, over HTTPS too: proxies the owner put in front
 	certs   []PEMCert
+	private []Route // see SetPrivate
 }
 
 // SetCertificates replaces the certificates Passify loads into Caddy.
@@ -212,8 +213,7 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 		if ps := pathMatchers(r.Paths); len(ps) > 0 {
 			m["path"] = ps
 		}
-		handler := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": r.Upstream}},
-			"stream_close_delay": streamCloseDelay}
+		handler := toUpstream(r.Upstream)
 		set := map[string]any{}
 		if r.Edge {
 			set["X-Forwarded-Proto"] = []string{"https"}
@@ -284,6 +284,9 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 	c.mu.Unlock()
 	var automate []string
 	servers := map[string]any{"http": plain}
+	if srv := c.privateServer(); srv != nil {
+		servers["private"] = srv
+	}
 	if len(tlsRoutes) > 0 {
 		https := map[string]any{"listen": []string{fmt.Sprintf(":%d", c.cfg.HTTPSPort)}, "routes": append(tlsRoutes, fallback)}
 		if len(front) > 0 {
@@ -321,7 +324,10 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 		}
 	}
 	if len(logged) > 0 {
-		for _, srv := range servers {
+		for name, srv := range servers {
+			if name == "private" {
+				continue
+			}
 			srv.(map[string]any)["logs"] = map[string]any{"logger_names": logged, "skip_unmapped_hosts": true}
 		}
 	}
@@ -390,6 +396,11 @@ func underWildcard(rs []Route, loaded map[string]bool) []string {
 // Caddy would close every one at once, whichever service the change is for.
 // Those of a container that is replaced end with it.
 const streamCloseDelay = "1h"
+
+func toUpstream(addr string) map[string]any {
+	return map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": addr}},
+		"stream_close_delay": streamCloseDelay}
+}
 
 func toHTTPS() map[string]any {
 	return map[string]any{

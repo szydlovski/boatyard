@@ -45,6 +45,9 @@ export interface Spec {
   preDeploy?: string;
   // server runs the service on another server (its name); unset: the main server.
   server?: string;
+  // tailscale: an address only the owner's devices open, and the devices
+  // there this service may connect to ("nas:9000").
+  tailscale?: { private?: { name?: string; port?: number; target?: string }; reach?: string[] };
   cron?: CronJob[];
   ports?: PortSpec[];
   limits?: { cpus?: number; memory?: number };

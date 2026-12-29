@@ -19,7 +19,7 @@ export function ChangeList({ changes, compact }: { changes: Change[]; compact?: 
 export function PlanWarning({ text }: { text: string }) {
   return (
     <div className="notice" style={{ fontSize: 13, display: "block", padding: "10px 14px" }}>
-      <b>{/Cloudflare|DNS zone/.test(text) ? "Domain won't reach this server." : "Data stays behind."}</b> {text}
+      <b>{/Tailscale|private address/.test(text) ? "Check this first:" : /Cloudflare|DNS zone/.test(text) ? "Domain won't reach this server." : "Data stays behind."}</b> {text}
     </div>
   );
 }

@@ -113,6 +113,10 @@ type Service struct {
 	// the API, never by a stack file or preview.
 	Networks []string `json:"networks,omitempty"`
 
+	// Tailscale is the service's address on the owner's Tailscale network,
+	// and the devices there it may connect to.
+	Tailscale *Tailscale `json:"tailscale,omitempty"`
+
 	// Server is the server the service runs on, by name (Servers in the
 	// panel); empty: the main server. Apps, workers, databases and
 	// buckets can run on any server; Compose stacks and static sites run
@@ -543,6 +547,7 @@ func (s *Service) Normalize(name string) {
 	}
 	s.Upgrade()
 	s.normalizeDomains()
+	s.normalizeTailscale()
 	if s.Kind == KindDatabase && s.Database != nil && s.Database.Shared {
 		// Passify names the database and login (store.CreateService) and
 		// keeps them; the server's version is the shared one.
@@ -912,6 +917,7 @@ func (s *Service) Validate() error {
 		}
 	}
 	checkHosts(s.Domains, add)
+	s.checkTailscale(add)
 	if s.Database != nil {
 		dbs := map[string]bool{s.Database.Database: true}
 		for i, d := range s.Database.Databases {

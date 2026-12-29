@@ -248,6 +248,9 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 	if n, ok := file["networks"]; ok && string(n) != "null" && string(n) != "[]" {
 		return nil, nil, errors.New("networks can't come from a stack file: set them on the service with the API or CLI")
 	}
+	if t, ok := file["tailscale"]; ok && string(t) != "null" {
+		return nil, nil, errors.New("tailscale can't come from a stack file: whoever can push would get at your own devices; set it on the service in the panel")
+	}
 	// Image and Git exclude each other: whichever the file names wins.
 	if _, ok := file["image"]; ok {
 		delete(base, "git")
@@ -564,6 +567,10 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 		if len(sp.Networks) > 0 {
 			notes = append(notes, fmt.Sprintf("%s: the networks %s stay in Passify", n.Name, strings.Join(sp.Networks, ", ")))
 			sp.Networks = nil
+		}
+		if sp.Tailscale != nil {
+			notes = append(notes, n.Name+": its Tailscale settings stay in Passify")
+			sp.Tailscale = nil
 		}
 		if sp.Compose != nil {
 			sp.Compose.Project = ""

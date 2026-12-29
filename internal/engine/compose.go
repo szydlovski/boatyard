@@ -191,6 +191,7 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	}
 
 	rep.Step("Compose up")
+	x.main.allowReach(ctx, rep, s, sp)
 	// The mesh firewall must know the stack before its containers start.
 	x.SyncMesh(ctx)
 	if x.Remote() {
@@ -476,8 +477,18 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 			o["logging"] = l
 		}
 		if svc.NetworkMode == "" && len(hosts) > 0 {
-			// Services of the environment on other servers, by name.
-			o["extra_hosts"] = hosts
+			// Services of the environment on other servers and Tailscale
+			// devices, by name; the stack's own services keep theirs.
+			var others []string
+			for _, h := range hosts {
+				n, _, _ := strings.Cut(h, ":")
+				if _, own := parsed.Services[n]; !own {
+					others = append(others, h)
+				}
+			}
+			if len(others) > 0 {
+				o["extra_hosts"] = others
+			}
 		}
 		if svc.NetworkMode == "" {
 			// Other services of the environment reach this stack by name;

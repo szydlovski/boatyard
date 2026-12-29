@@ -54,10 +54,10 @@ func TestEgressRules(t *testing.T) {
 }
 
 func TestRedirectRules(t *testing.T) {
-	if got := RedirectRules(nil); got != "" {
+	if got := RedirectRules(RedirectChain, nil); got != "" {
 		t.Errorf("no relays: %q", got)
 	}
-	got := RedirectRules([]tcpfwd.Status{
+	got := RedirectRules(RedirectChain, []tcpfwd.Status{
 		{Host: "10.209.0.3", Port: 80, Listening: true, Actual: 40001},
 		{Host: "10.209.0.3", Port: 3000, Listening: true},
 		{Host: "10.209.0.4", Port: 443},

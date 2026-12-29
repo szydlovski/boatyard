@@ -36,6 +36,7 @@ import (
 	"passify/internal/sqlitefile"
 	"passify/internal/store"
 	"passify/internal/swapbin"
+	"passify/internal/tailnet"
 	"passify/internal/tcpfwd"
 	"passify/internal/traffic"
 	"passify/internal/wildcard"
@@ -256,6 +257,22 @@ func run(log *slog.Logger) error {
 		go fl.Watch(ctx)
 	}
 
+	// The owner's Tailscale network, when it is switched on in Settings.
+	tn, err := tailnet.New(st, dataDir, log)
+	if err != nil {
+		return err
+	}
+	defer tn.Close()
+	if adminDir != "" {
+		sock := proxy.PrivateSocketPath(adminDir)
+		tn.SetProxy(func(ctx context.Context) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", sock)
+		})
+	}
+	eng.SetTailnet(tn)
+	defer eng.CloseTailnet()
+	backup.SetDial(tn.Dial)
+
 	bootCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	err = eng.Boot(bootCtx)
 	cancel()
@@ -458,6 +475,7 @@ func run(log *slog.Logger) error {
 		Traffic:  trafficC,
 		Wildcard: issuer,
 		Fleet:    fl,
+		Tailnet:  tn,
 		TrustedProxy: func(ip netip.Addr) bool {
 			for _, p := range trusted {
 				if p.Contains(ip) {
@@ -479,6 +497,8 @@ func run(log *slog.Logger) error {
 		if err := eng.ReleaseRoutes(ctx); err != nil {
 			log.Warn("load the proxy's routes", "err", err)
 		}
+		tn.SetPanel(apiSrv.Handler())
+		tn.Start()
 	}()
 	go eng.FollowAccessLogs(ctx, func(ev traffic.Event) {
 		apiSrv.Seen(ev.Host) // previews: idle detection

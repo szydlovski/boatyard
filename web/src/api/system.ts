@@ -20,7 +20,7 @@ export interface SystemInfo {
 
 // AttentionItem is one entry of the server's "needs attention" list, worst first.
 export interface AttentionItem {
-  kind: "down" | "unhealthy" | "site" | "failed" | "undeployed" | "input" | "server" | "backups" | "unprotected";
+  kind: "down" | "unhealthy" | "site" | "failed" | "undeployed" | "input" | "server" | "backups" | "unprotected" | "tailscale";
   level: "bad" | "warn" | "hint";
   what?: string; message: string; serviceId?: string; serverId?: string; operation?: Operation; tries?: number;
 }
@@ -79,7 +79,24 @@ export interface BridgeLink {
   lastAccepted?: string; failingSince?: string; error?: string; noChannels?: boolean;
 }
 
+// The owner's Tailscale network, which Passify can join as a device.
+export interface TailscaleNode {
+  hostname: string; state: "off" | "starting" | "login" | "approval" | "running" | "error"; loginUrl?: string; name?: string; ips?: string[];
+  https: boolean; httpsOff?: boolean; certError?: string; tags?: string[]; keyExpiry?: string; error?: string;
+}
+export interface TailscaleDevice { name: string; fullName: string; os?: string; ips?: string[]; online: boolean; tags?: string[] }
+export interface Tailscale {
+  enabled: boolean; hostname: string; keyKind: "" | "auth" | "oauth"; tags: string[] | null; panel: boolean; panelUrl?: string; network?: string;
+  device: TailscaleNode; devices: TailscaleDevice[];
+  services: (TailscaleNode & { serviceId: string; service: string; url?: string })[];
+  reach: { from: string; device: string; port: number; known: boolean }[]; policy: string;
+}
+export type TailscaleInput = Partial<{ enabled: boolean; hostname: string; key: string; tags: string[]; panel: boolean }>;
+
 export const systemApi = {
+  tailscale: () => call<Tailscale>("GET", "/system/tailscale"),
+  setTailscale: (body: TailscaleInput) => call<Tailscale>("PUT", "/system/tailscale", body),
+  leaveTailscale: () => call<Tailscale>("DELETE", "/system/tailscale"),
   bridge: () => call<BridgeLink>("GET", "/system/bridge"),
   checkBridgeCode: (code: string) => call<{ url: string }>("POST", "/system/bridge", { code, check: true }),
   joinBridge: (code: string) => call<BridgeLink>("POST", "/system/bridge", { code }),

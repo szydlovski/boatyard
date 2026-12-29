@@ -34,6 +34,7 @@ export function domainOf(s: Service): { text: string; host?: string; path?: stri
     const path = u.pathname === "/" ? "" : u.pathname;
     return { text: u.host + path + (s.urls.length > 1 ? ` +${s.urls.length - 1}` : ""), host: u.host, path, https: u.protocol === "https:" };
   }
+  if (s.privateUrl) return { text: s.privateUrl.replace(/^https?:\/\//, "") + " (private)" };
   if (!ds.length) return { text: s.kind === "database" ? "internal" : "—" };
   const d = ds[0];
   const hosts = new Set(ds.map((x) => x.host));

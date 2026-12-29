@@ -155,6 +155,8 @@ type shared struct {
 
 	fleet Fleet // nil: one server
 
+	tailnet tailnetState
+
 	held atomic.Bool // see HoldRoutes
 
 	websites   sync.Map     // service id → what its bucket's website was last set to
@@ -590,7 +592,9 @@ func (e *Engine) syncRoutes(ctx context.Context, forceDNS bool) ([]dns.Change, e
 	if svcs, err := e.st.AllDeployed(ctx); err == nil {
 		unused, moved = e.syncEdge(ctx, svcs)
 		e.syncPorts(svcs)
+		_ = e.syncReach(ctx, svcs) // logged there
 		e.syncMesh(ctx, svcs)
+		e.syncPrivate(ctx, svcs)
 		go e.syncBucketWebsites(context.WithoutCancel(ctx), svcs)
 	}
 	e.caddy.SetTrustedProxies(e.tunnelAgentAddrs(ctx))
@@ -679,7 +683,6 @@ func (e *Engine) Routes(ctx context.Context) ([]proxy.Route, error) {
 	addrs := e.meshAddrs(ctx)
 	var routes []proxy.Route
 	for _, s := range svcs {
-		stopped := s.Desired != "running"
 		for _, d := range routedDomains(s) {
 			host := domainHost(d, s, platform)
 			if host == "" {
@@ -693,49 +696,12 @@ func (e *Engine) Routes(ctx context.Context) ([]proxy.Route, error) {
 				routes = append(routes, domainOptions(proxy.Route{Host: host, Paths: d.Paths, TLS: tls, Edge: edge, ServiceID: s.ID}, s, d))
 				continue
 			}
-			var up, upHost string
-			var site *proxy.StaticSite
-			port := d.Port
-			remote := e.Placement(s.ID) != ""
-			if stopped {
-				up = "stopped"
-			} else if s.Kind == spec.KindStatic && !remote {
-				if site = e.staticRoute(s); site == nil {
-					continue
-				}
-				up = "static"
-			} else if s.Kind == spec.KindCompose && !remote {
-				up = composeAlias(s.ID, d.Target)
-			} else if s.Kind == spec.KindCompose {
-				a, ok := e.remoteUpstream(s.ID, addrs)
-				if !ok {
-					continue
-				}
-				up = a // the stack's address on its server relays to the target
-			} else if s.Spec.IsSharedBucket() {
-				a := e.storageAddr(ctx)
-				if !a.IsValid() {
-					continue
-				}
-				up = a.String()
-				if port == spec.BucketWebPort {
-					upHost = bucketWebHost(s.Spec.Bucket)
-				}
-			} else if live := e.Live(s.ID); live != "" {
-				if s.Kind == spec.KindStatic {
-					port = SiteServerPort // the site's file server on another server
-				}
-				up = live
-				if a, ok := e.remoteUpstream(s.ID, addrs); ok {
-					up = a // on another server: through the mesh
-				}
-			} else {
+			r, ok := e.routeTo(ctx, s, d.Target, d.Port, addrs)
+			if !ok {
 				continue
 			}
-			routes = append(routes, domainOptions(proxy.Route{
-				Host: host, Paths: d.Paths, TLS: tls, Edge: edge, ServiceID: s.ID, Stopped: stopped, Generated: generated,
-				Upstream: fmt.Sprintf("%s:%d", up, port), UpstreamHost: upHost, Static: site,
-			}, s, d))
+			r.Host, r.Paths, r.TLS, r.Edge, r.Generated = host, d.Paths, tls, edge, generated
+			routes = append(routes, domainOptions(r, s, d))
 		}
 	}
 	routes = dropShadowed(routes)
@@ -750,6 +716,51 @@ func (e *Engine) Routes(ctx context.Context) ([]proxy.Route, error) {
 	}
 	sort.SliceStable(routes, func(i, j int) bool { return routes[i].Host < routes[j].Host })
 	return routes, nil
+}
+
+// routeTo is a route to a port of a service, without the addresses it is
+// for; false while nothing of the service is there to send traffic to.
+func (e *Engine) routeTo(ctx context.Context, s store.Service, target string, port int, addrs map[string]store.MeshAddr) (proxy.Route, bool) {
+	r := proxy.Route{ServiceID: s.ID, Stopped: s.Desired != "running"}
+	var up string
+	remote := e.Placement(s.ID) != ""
+	if r.Stopped {
+		up = "stopped"
+	} else if s.Kind == spec.KindStatic && !remote {
+		if r.Static = e.staticRoute(s); r.Static == nil {
+			return r, false
+		}
+		up = "static"
+	} else if s.Kind == spec.KindCompose && !remote {
+		up = composeAlias(s.ID, target)
+	} else if s.Kind == spec.KindCompose {
+		a, ok := e.remoteUpstream(s.ID, addrs)
+		if !ok {
+			return r, false
+		}
+		up = a // the stack's address on its server relays to the target
+	} else if s.Spec.IsSharedBucket() {
+		a := e.storageAddr(ctx)
+		if !a.IsValid() {
+			return r, false
+		}
+		up = a.String()
+		if port == spec.BucketWebPort {
+			r.UpstreamHost = bucketWebHost(s.Spec.Bucket)
+		}
+	} else if live := e.Live(s.ID); live != "" {
+		if s.Kind == spec.KindStatic {
+			port = SiteServerPort // the site's file server on another server
+		}
+		up = live
+		if a, ok := e.remoteUpstream(s.ID, addrs); ok {
+			up = a // on another server: through the mesh
+		}
+	} else {
+		return r, false
+	}
+	r.Upstream = fmt.Sprintf("%s:%d", up, port)
+	return r, true
 }
 
 // ---- small helpers ----

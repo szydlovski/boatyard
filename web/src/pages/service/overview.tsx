@@ -4,6 +4,7 @@ import { HealthStrip } from "../../observe";
 import { api, tailLogs, type Service } from "../../api";
 import { Empty, Icon, OpCard, opTitle, Help, useDomainHref, useOperation, useToast } from "../../ui";
 import { BucketConnection } from "../../serviceExtras";
+import { PrivateLink } from "./tailscale";
 import { DeployButton } from "./deployButton";
 import { parseLine } from "./logs";
 import { copyText } from "../../clipboard";
@@ -41,7 +42,7 @@ export function Overview({ s }: { s: Service }) {
               <button type="button" className="btn sm" onClick={() => copy(s.connection!)}>Copy</button>
             </div>
             <div className="diff" style={{ overflowWrap: "anywhere" }}>{s.connection.replace(/:[^:@/]+@/, ":••••••@")}</div>
-            <div className="muted" style={{ fontSize: 12 }}>For services in {s.environment}. Copy includes the password.</div>
+            <div className="muted" style={{ fontSize: 12 }}>For services in {s.environment}. Copy includes the password.{s.privateUrl && <> Your own devices reach it at <span className="mono">{s.privateUrl}</span>, with the same login.</>}</div>
           </div>
         )}
         {deployed && s.kind !== "static" && s.desired !== "stopped" && <RecentLogs s={s} />}
@@ -62,9 +63,10 @@ export function Overview({ s }: { s: Service }) {
               <a key={i} href={href(d.host, p, d.https !== false)} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 6, alignItems: "center", overflowWrap: "anywhere" }}>
                 {d.host}{p === "/" ? "" : p} <Icon name="external" size={12} />
               </a>
-            )) : (
+            )) : !s.privateUrl && (
               <div className="muted" style={{ fontSize: 13 }}>No public address. Other services in {s.environment} reach it at <span className="mono">{s.name}</span>.</div>
             )}
+            {s.privateUrl && <PrivateLink url={s.privateUrl} />}
           </div>
         )}
         {latest && <OpCard op={latest} title={latest.state === "running" ? `${opTitle(latest)} in progress` : `Last: ${opTitle(latest)}`} />}

@@ -32,14 +32,15 @@ func (s *Server) refuseOlder(ctx context.Context, ver string) error {
 // lostSettings says what an older version would do differently here, the
 // domains that would stand open first.
 func (s *Server) lostSettings(ctx context.Context, ver string) ([]string, error) {
-	if !changelog.Newer("2.0.0", ver) {
+	if !changelog.Newer(tailscaleSince, ver) {
 		return nil, nil
 	}
+	before2 := changelog.Newer("2.0.0", ver)
 	services, err := s.st.Services(ctx, store.ServiceFilter{})
 	if err != nil {
 		return nil, err
 	}
-	var open, redirects, buckets []string
+	var open, redirects, buckets, private []string
 	add := func(to *[]string, name string) {
 		if !slices.Contains(*to, name) {
 			*to = append(*to, name)
@@ -54,6 +55,12 @@ func (s *Server) lostSettings(ctx context.Context, ver string) ([]string, error)
 			sp, err := s.st.Spec(ctx, v.ID, rev)
 			if err != nil {
 				return nil, err
+			}
+			if sp.Tailscale != nil {
+				add(&private, target(v))
+			}
+			if !before2 {
+				continue
 			}
 			for _, d := range sp.Domains {
 				name := d.Host
@@ -82,5 +89,11 @@ func (s *Server) lostSettings(ctx context.Context, ver string) ([]string, error)
 	if len(buckets) > 0 {
 		out = append(out, "Shared buckets that can't be deployed: "+strings.Join(buckets, ", "))
 	}
+	if len(private) > 0 {
+		out = append(out, "Without their Tailscale address and the devices they reach there: "+strings.Join(private, ", "))
+	}
 	return out, nil
 }
+
+// tailscaleSince is the first version with Tailscale.
+const tailscaleSince = "2.5.0"

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -121,4 +122,37 @@ func TestPortTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Close()
+}
+
+// A listener set aside leaves its port free for others.
+func TestAside(t *testing.T) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	f := New(slog.New(slog.DiscardHandler))
+	defer f.Close()
+	f.Sync([]Rule{{Network: "tcp4", Host: "127.0.0.1", Port: port, Aside: true, Dial: func(context.Context) (net.Conn, error) {
+		a, b := net.Pipe()
+		go func() { _, _ = b.Write([]byte("hi")); b.Close() }()
+		return a, nil
+	}}})
+	st := f.Statuses()[0]
+	if !st.Listening || st.Actual == 0 || st.Actual == port {
+		t.Fatalf("%+v", st)
+	}
+	if ln, err = net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port))); err != nil {
+		t.Fatal("the port is taken:", err)
+	}
+	ln.Close()
+	c, err := net.Dial("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(st.Actual)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if b, _ := io.ReadAll(c); string(b) != "hi" {
+		t.Errorf("%q", b)
+	}
 }

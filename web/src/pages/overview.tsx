@@ -120,6 +120,7 @@ function Item({ x, s }: { x: AttentionItem; s?: Service }) {
     case "undeployed": return <Attention tone="warn" to={to} what={what} label="Changes not deployed" />;
     case "input": return <Attention tone="warn" to={`/p/${p}`} what={p} label="Needs a value">{text(x.message)}</Attention>;
     case "server": return <Attention tone="bad" to={`/servers/${x.serverId}`} what={<>Server {x.what}</>} label="Out of reach">{text(x.message)}</Attention>;
+    case "tailscale": return <Attention tone="warn" to="/settings/tailscale" what={<>Tailscale</>} label="Needs you">{text(x.message)}</Attention>;
     case "backups": return <Attention tone="warn" to="/settings/backups" what={<>Backups</>} label="Not safe yet">{text(x.message)}</Attention>;
   }
   return null;

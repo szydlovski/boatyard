@@ -182,6 +182,9 @@ func (s *Server) moveWarnings(ctx context.Context, v store.Service, sp *spec.Ser
 	if v.Spec != nil && sp != nil && !reflect.DeepEqual(v.Spec.Domains, sp.Domains) {
 		out = append(out, s.accessWarnings(ctx, v.ID, sp)...)
 	}
+	if v.Spec != nil && sp != nil && (!reflect.DeepEqual(v.Spec.Tailscale, sp.Tailscale) || sp.Tailscale != nil && !reflect.DeepEqual(v.Spec.Domains, sp.Domains)) {
+		out = append(out, s.tailscaleWarnings(sp)...)
+	}
 	if w := s.serverMoveWarning(ctx, v, sp); w != "" {
 		out = append(out, w)
 	}
