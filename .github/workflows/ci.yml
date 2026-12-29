@@ -48,6 +48,15 @@ jobs:
             go test ./...
           fi
 
+      # Passify runs as root on a server, and giving it the addresses apps
+      # reach Tailscale devices at needs that. Skipping counts as failing.
+      - name: Tailscale against Docker, as root
+        run: |
+          go test -c -o "$RUNNER_TEMP/engine.test" ./internal/engine/
+          cd internal/engine
+          sudo env PASSIFY_E2E_DOCKER=1 "$RUNNER_TEMP/engine.test" -test.v -test.timeout 10m -test.run '^TestE2ETailscale$' | tee "$RUNNER_TEMP/tailscale.log"
+          grep -q '^--- PASS: TestE2ETailscale' "$RUNNER_TEMP/tailscale.log"
+
       # As the runner's user, not root, unlike in releases (release.yml),
       # where every test must run and none may skip.
       - name: End-to-end against Docker
