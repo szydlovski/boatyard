@@ -11,9 +11,11 @@ import (
 	"net/http"
 	"os"
 	"passify/internal/swapbin"
+	"passify/internal/tailnet"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -86,6 +88,9 @@ func (s *Server) setPanelDomain(w http.ResponseWriter, r *http.Request) error {
 		if o, ok := s.eng.PanelClash(r.Context(), host); ok {
 			return errf(409, "domain_taken", "pick another name, or remove it from that service first",
 				"%s is already routed to %s.%s.%s", host, o.Project, o.Environment, o.Name)
+		}
+		if s.tailnet != nil && slices.ContainsFunc(s.tailnet.DeviceDomains(), func(d tailnet.DeviceDomain) bool { return d.Host == host }) {
+			return errf(409, "domain_taken", "pick another name, or remove it under Settings → Tailscale first", "%s leads to another Tailscale device", host)
 		}
 	}
 	if _, err := s.eng.SetPanelDomain(r.Context(), host); err != nil {

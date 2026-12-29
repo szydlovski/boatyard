@@ -32,6 +32,8 @@ type tailscaleView struct {
 	PanelURL string   `json:"panelUrl,omitempty"`
 	tailnet.Status
 	Services []tailscaleService `json:"services"`
+	// Domains are the owner's own that only open there.
+	Domains []tailscaleDomain `json:"domains"`
 	// Reach is what Passify and its services connect to there.
 	Reach []tailscaleReach `json:"reach"`
 	// Policy is an access policy that allows that and nothing else.
@@ -42,6 +44,15 @@ type tailscaleService struct {
 	tailnet.NodeStatus
 	Service string `json:"service"` // project.environment.name
 	URL     string `json:"url,omitempty"`
+}
+
+// tailscaleDomain leads to a service, or to another device.
+type tailscaleDomain struct {
+	engine.PrivateDomain
+	Service     string `json:"service,omitempty"` // project.environment.name
+	Device      string `json:"device,omitempty"`
+	Port        int    `json:"port,omitempty"` // of the device
+	DeviceHTTPS bool   `json:"deviceHttps,omitempty"`
 }
 
 type tailscaleReach struct {
@@ -89,7 +100,7 @@ func nodeURL(n tailnet.NodeStatus) string {
 func (s *Server) tailscale(ctx context.Context) (tailscaleView, error) {
 	c := s.tailnet.Config()
 	v := tailscaleView{Enabled: c.Enabled, Hostname: c.Hostname, KeyKind: c.KeyKind(), Tags: c.Tags, Panel: c.Panel, Status: s.tailnet.Status(),
-		Services: []tailscaleService{}, Reach: []tailscaleReach{}}
+		Services: []tailscaleService{}, Domains: []tailscaleDomain{}, Reach: []tailscaleReach{}}
 	if c.Panel {
 		v.PanelURL = nodeURL(v.Main)
 	}
@@ -147,6 +158,24 @@ func (s *Server) tailscale(ctx context.Context) (tailscaleView, error) {
 				add(target(x), d, p)
 			}
 		}
+	}
+	devices := map[string]tailnet.DeviceDomain{}
+	for _, d := range c.Domains {
+		devices[d.Host] = d
+		add("whoever opens "+d.Host, d.Device, d.Port)
+	}
+	ds, err := s.eng.PrivateDomains(ctx)
+	if err != nil {
+		return v, err
+	}
+	for _, d := range ds {
+		x := tailscaleDomain{PrivateDomain: d}
+		if d.ServiceID != "" {
+			x.Service = target(byID[d.ServiceID])
+		} else if to, ok := devices[d.Host]; ok {
+			x.Device, x.Port, x.DeviceHTTPS = to.Device, to.Port, to.HTTPS
+		}
+		v.Domains = append(v.Domains, x)
 	}
 	v.Policy = accessPolicy(c.Tags, v.Reach, find)
 	return v, nil
@@ -234,7 +263,8 @@ func accessPolicy(tags []string, reach []tailscaleReach, find func(string) (tail
 }
 
 // putTailscale: PUT /api/v1/system/tailscale {"enabled"?, "hostname"?,
-// "key"?, "tags"?, "panel"?}. What is left out stays; "key": "" forgets it.
+// "key"?, "tags"?, "panel"?, "domains"?}. What is left out stays; "key": ""
+// forgets it, and domains is the whole list of those that lead to devices.
 func (s *Server) putTailscale(w http.ResponseWriter, r *http.Request) error {
 	if err := s.tailscaleOff(); err != nil {
 		return err
@@ -245,6 +275,8 @@ func (s *Server) putTailscale(w http.ResponseWriter, r *http.Request) error {
 		Key      *string   `json:"key"`
 		Tags     *[]string `json:"tags"`
 		Panel    *bool     `json:"panel"`
+
+		Domains *[]tailnet.DeviceDomain `json:"domains"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		return err
@@ -265,7 +297,15 @@ func (s *Server) putTailscale(w http.ResponseWriter, r *http.Request) error {
 	if req.Panel != nil {
 		c.Panel = *req.Panel
 	}
+	if req.Domains != nil {
+		c.Domains = *req.Domains
+	}
 	c.Normalize()
+	if req.Domains != nil {
+		if err := s.checkDeviceDomains(r.Context(), c.Domains); err != nil {
+			return err
+		}
+	}
 	if err := c.Validate(); err != nil {
 		return errf(400, "invalid_tailscale", "", "%s", err)
 	}
@@ -279,6 +319,50 @@ func (s *Server) putTailscale(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.log.Info("tailscale settings saved", "enabled", c.Enabled, "panel", c.Panel, "by", actor(r))
 	return s.getTailscale(w, r)
+}
+
+// checkDeviceDomains refuses domains that something else has, and turns an
+// address of a device into its name, which stays when the address changes.
+func (s *Server) checkDeviceDomains(ctx context.Context, ds []tailnet.DeviceDomain) error {
+	all, err := s.st.OtherServices(ctx, "")
+	if err != nil {
+		return err
+	}
+	owner := map[string]string{}
+	if h := s.eng.PanelHost(ctx); h != "" {
+		owner[strings.ToLower(h)] = "the Passify panel"
+	}
+	for _, o := range all {
+		specs := []*spec.Service{o.Spec}
+		if o.DeployedRevision > 0 && o.DeployedRevision != o.Revision {
+			live, err := s.st.Spec(ctx, o.ID, o.DeployedRevision)
+			if err != nil {
+				return err
+			}
+			specs = append(specs, live)
+		}
+		for _, sp := range specs {
+			for _, d := range everyDomain(sp) {
+				owner[d.Host] = target(o)
+			}
+		}
+	}
+	devices := s.tailnet.Status().Devices
+	for i := range ds {
+		d := &ds[i]
+		if o := owner[d.Host]; d.Host != "" && o != "" {
+			return errf(409, "domain_taken", "remove it there first", "%s already belongs to %s", d.Host, o)
+		}
+		if _, err := netip.ParseAddr(d.Device); err != nil {
+			continue
+		}
+		at := slices.IndexFunc(devices, func(x tailnet.Device) bool { return slices.Contains(x.IPs, d.Device) })
+		if at < 0 {
+			return errf(400, "invalid_tailscale", "check the address, and that Tailscale's access rules let this server see the device", "there is no device at %s on the Tailscale network that this server may see", d.Device)
+		}
+		d.Device = devices[at].Name
+	}
+	return nil
 }
 
 // deleteTailscale: DELETE /api/v1/system/tailscale
@@ -330,7 +414,7 @@ func (s *Server) privateClash(ctx context.Context, selfID string, sp *spec.Servi
 
 // tailscaleWarnings are the parts of a service's Tailscale settings that
 // won't work yet, or don't do what someone may expect.
-func (s *Server) tailscaleWarnings(sp *spec.Service) []string {
+func (s *Server) tailscaleWarnings(ctx context.Context, sp *spec.Service) []string {
 	if sp == nil || sp.Tailscale == nil {
 		return nil
 	}
@@ -338,7 +422,18 @@ func (s *Server) tailscaleWarnings(sp *spec.Service) []string {
 		return []string{"this server isn't connected to Tailscale (Settings → Tailscale), so its Tailscale settings do nothing yet"}
 	}
 	var out []string
-	if p := sp.Tailscale.Private; p != nil {
+	if s.dns != nil {
+		var plain []string
+		for _, d := range sp.TailscaleDomains() {
+			if !s.dns.Covers(ctx, d.Host) && !slices.Contains(plain, d.Host) {
+				plain = append(plain, d.Host)
+			}
+		}
+		if len(plain) > 0 {
+			out = append(out, fmt.Sprintf("no connected DNS zone covers %s: point it at this server's Tailscale address (%s) yourself. It opens over http://, as a certificate needs the zone too", strings.Join(plain, ", "), firstNonEmpty(s.tailnet.Address(), "once it has one")))
+		}
+	}
+	if sp.OnTailscale() {
 		var hosts []string
 		for _, d := range sp.Served() {
 			if d.Platform() {
@@ -348,11 +443,11 @@ func (s *Server) tailscaleWarnings(sp *spec.Service) []string {
 			}
 		}
 		if len(hosts) > 0 {
-			out = append(out, "it has a private address, but stays open on the internet too, at "+strings.Join(hosts, ", "))
+			out = append(out, "it opens on Tailscale, but stays open on the internet too, at "+strings.Join(hosts, ", "))
 		}
 		for _, port := range sp.Ports {
 			if port.Public > 0 || port.V6() > 0 {
-				out = append(out, fmt.Sprintf("it has a private address, but its port %d stays open on the internet too", port.Port))
+				out = append(out, fmt.Sprintf("it opens on Tailscale, but its port %d stays open on the internet too", port.Port))
 			}
 		}
 	}
@@ -380,6 +475,37 @@ func (s *Server) privateURL(v store.Service, nodes map[string]tailnet.NodeStatus
 	return nodeURL(n)
 }
 
+// privateURLs adds to a service's view where it opens on the network.
+func (s *Server) privateURLs(ctx context.Context) func(*ServiceView) {
+	nodes := s.tailscaleNodes()
+	var domains []engine.PrivateDomain
+	if s.tailnet != nil && s.tailnet.Enabled() {
+		var err error
+		if domains, err = s.eng.PrivateDomains(ctx); err != nil {
+			s.log.Warn("domains on the tailscale network", "err", err)
+		}
+	}
+	return func(sv *ServiceView) {
+		sv.PrivateURL = s.privateURL(sv.Service, nodes)
+		// By name: several services may share a host by path.
+		for _, x := range sv.Spec.TailscaleDomains() {
+			i := slices.IndexFunc(domains, func(d engine.PrivateDomain) bool { return d.Host == x.Host && d.ServiceID != "" })
+			if i < 0 {
+				continue // not deployed yet
+			}
+			d := domains[i]
+			d.ServiceID = sv.ID
+			if len(x.Paths) > 0 {
+				d.URL += strings.TrimSuffix(x.Paths[0], "/")
+			}
+			sv.PrivateDomains = append(sv.PrivateDomains, d)
+		}
+		if len(sv.PrivateDomains) > 0 {
+			sv.PrivateURL = sv.PrivateDomains[0].URL
+		}
+	}
+}
+
 func (s *Server) tailscaleNodes() map[string]tailnet.NodeStatus {
 	out := map[string]tailnet.NodeStatus{}
 	if s.tailnet != nil {
@@ -390,8 +516,8 @@ func (s *Server) tailscaleNodes() map[string]tailnet.NodeStatus {
 	return out
 }
 
-// attentionTailscale: devices that need a person.
-func (s *Server) attentionTailscale(svcs []ServiceView, now time.Time) []attentionItem {
+// attentionTailscale: devices and domains that need a person.
+func (s *Server) attentionTailscale(ctx context.Context, svcs []ServiceView, now time.Time) []attentionItem {
 	if s.tailnet == nil || !s.tailnet.Enabled() {
 		return nil
 	}
@@ -422,6 +548,27 @@ func (s *Server) attentionTailscale(svcs []ServiceView, now time.Time) []attenti
 		if names[n.ServiceID] != "" {
 			look(n, names[n.ServiceID], n.ServiceID)
 		}
+	}
+	ds, err := s.eng.PrivateDomains(ctx)
+	if err != nil {
+		s.log.Warn("domains on the tailscale network", "err", err)
+	}
+	for _, d := range ds {
+		it := attentionItem{Kind: "tailscale", Level: levelWarn, What: d.Host, ServiceID: d.ServiceID}
+		switch {
+		case d.DNS == "conflict" || d.DNS == "error":
+			it.Message = d.Host + " doesn't lead to its Tailscale address: " + d.DNSMessage
+		case d.CertError != "" && !d.HTTPS:
+			it.Message = "no certificate for " + d.Host + " yet, so it opens over http://: " + d.CertError
+		case d.HTTPS && d.NotAfter.Sub(now) < 14*24*time.Hour:
+			it.Message = fmt.Sprintf("the certificate of %s ends on %s", d.Host, d.NotAfter.Local().Format("2 January"))
+			if d.CertError != "" {
+				it.Message += " and couldn't be renewed: " + d.CertError
+			}
+		default:
+			continue
+		}
+		out = append(out, it)
 	}
 	return out
 }

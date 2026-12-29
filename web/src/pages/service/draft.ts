@@ -1,4 +1,4 @@
-import type { Domain, Spec } from "../../api";
+import type { Domain, PrivateDomain, Spec } from "../../api";
 
 // Settings live in one draft shared by the Domains, Variables, Volumes,
 // Compose and Settings tabs, so edits on several tabs are reviewed and saved
@@ -6,16 +6,31 @@ import type { Domain, Spec } from "../../api";
 // A row with platform set is the service's generated address (host "").
 export type DomainRow = Domain & { pathsText: string; platform?: boolean };
 
-export type Draft = Omit<Spec, "domains"> & { domains: DomainRow[] };
+export type PrivateRow = PrivateDomain & { pathsText: string };
+
+export type Draft = Omit<Spec, "domains"> & { domains: DomainRow[]; privateDomains: PrivateRow[] };
 
 export function toDraft(sp: Spec): Draft {
-  return { ...structuredClone(sp), domains: (sp.domains ?? []).map((d) => ({ ...d, pathsText: (d.paths ?? []).join(", "), ...(d.host ? {} : { platform: true }) })) };
+  return { ...structuredClone(sp),
+    privateDomains: (sp.tailscale?.domains ?? []).map((d) => ({ ...d, pathsText: (d.paths ?? []).join(", ") })),
+    domains: (sp.domains ?? []).map((d) => ({ ...d, pathsText: (d.paths ?? []).join(", "), ...(d.host ? {} : { platform: true }) })) };
+}
+
+const splitPaths = (text: string) => text.split(",").map((p) => p.trim()).filter(Boolean);
+
+// openOnTailscale takes rows from the public domains and opens them on the
+// Tailscale network only. Redirects and generated addresses have no place
+// there; those are dropped.
+export function openOnTailscale(d: Draft, rows: DomainRow[]): Draft {
+  const moved = rows.filter((x) => !x.platform && !x.redirect).map(({ host, port, target, pathsText }) => ({ host, port, ...(target ? { target } : {}), pathsText }));
+  return { ...d, domains: d.domains.filter((x) => !rows.includes(x)), privateDomains: [...d.privateDomains, ...moved] };
 }
 
 export function fromDraft(d: Draft): Spec {
-  const out: Spec = { ...d, domains: undefined };
+  const { privateDomains, ...rest } = d;
+  const out: Spec = { ...rest, domains: undefined };
   const domains = d.domains.filter((x) => x.platform || x.host.trim()).map(({ pathsText, platform, ...x }) => {
-    const paths = pathsText.split(",").map((p) => p.trim()).filter(Boolean);
+    const paths = splitPaths(pathsText);
     const o: Domain = { ...x, host: platform ? "" : x.host.trim().toLowerCase(), port: Number(x.port) || 80 };
     if (o.redirect) {
       o.port = 0;
@@ -73,12 +88,20 @@ export function fromDraft(d: Draft): Spec {
     });
     if (!out.ports.length) delete out.ports;
   }
-  if (out.tailscale) {
-    const p = out.tailscale.private, reach = (out.tailscale.reach ?? []).map((r) => r.trim().toLowerCase()).filter((r) => r && r !== ":");
+  const onTailscale = privateDomains.filter((x) => x.host.trim()).map(({ pathsText, ...x }) => {
+    const paths = splitPaths(pathsText);
+    const o: PrivateDomain = { ...x, host: x.host.trim().toLowerCase(), port: Number(x.port) || 80 };
+    if (paths.length) o.paths = paths; else delete o.paths;
+    if (!o.target) delete o.target;
+    return o;
+  });
+  if (out.tailscale || onTailscale.length) {
+    const p = out.tailscale?.private, reach = (out.tailscale?.reach ?? []).map((r) => r.trim().toLowerCase()).filter((r) => r && r !== ":");
     const t: NonNullable<Spec["tailscale"]> = {};
     if (p) t.private = { ...(p.name?.trim() ? { name: p.name.trim().toLowerCase() } : {}), ...(p.port ? { port: p.port } : {}), ...(p.target?.trim() ? { target: p.target.trim() } : {}) };
     if (reach.length) t.reach = reach;
-    if (t.private || t.reach) out.tailscale = t; else delete out.tailscale;
+    if (onTailscale.length) t.domains = onTailscale;
+    if (t.domains || t.private || t.reach) out.tailscale = t; else delete out.tailscale;
   }
   if (out.build) {
     if (out.build.args && !Object.keys(out.build.args).length) delete out.build.args;

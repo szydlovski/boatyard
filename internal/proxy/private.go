@@ -8,7 +8,7 @@ import (
 // Private services answer on the owner's Tailscale network only. passifyd is
 // the device there; it hands requests to the proxy through a socket next to
 // the admin one, which nothing else can reach, and names the service in a
-// header. The proxy's public ports know nothing of these routes, so no
+// header, or the domain, for one that only opens there. The proxy's public ports know nothing of these routes, so no
 // request from outside gets to one, whatever host or header it claims.
 
 const (
@@ -22,11 +22,24 @@ const (
 // PrivateSocketPath is the socket inside dir, see AdminSocketPath.
 func PrivateSocketPath(dir string) string { return filepath.Join(dir, privateSocketName) }
 
-// SetPrivate replaces the private routes. Only what they lead to counts:
-// ServiceID, Upstream, UpstreamHost, Static and Stopped.
+// PrivateDomainKey is what passifyd puts in PrivateServiceHeader for a
+// request to one of the owner's domains. No service id looks like it.
+func PrivateDomainKey(host string) string { return "domain:" + host }
+
+// SetPrivate replaces the private routes: with a Host (and Paths) one of a
+// domain, without one of the service's own device. Besides those only what
+// they lead to counts: ServiceID, Upstream, UpstreamHost, Static and Stopped.
 func (c *Caddy) SetPrivate(routes []Route) {
-	rs := append([]Route(nil), routes...)
-	sort.SliceStable(rs, func(i, j int) bool { return rs[i].ServiceID < rs[j].ServiceID })
+	rs := onePathEach(routes)
+	sort.SliceStable(rs, func(i, j int) bool {
+		if rs[i].Host != rs[j].Host {
+			return rs[i].Host < rs[j].Host
+		}
+		if a, b := specificity(rs[i]), specificity(rs[j]); a != b {
+			return a > b
+		}
+		return rs[i].ServiceID < rs[j].ServiceID
+	})
 	c.mu.Lock()
 	c.private = rs
 	c.mu.Unlock()
@@ -60,8 +73,16 @@ func (c *Caddy) privateServer() map[string]any {
 		case r.Static != nil:
 			handler = r.Static.handler()
 		}
+		key := r.ServiceID
+		if r.Host != "" {
+			key = PrivateDomainKey(r.Host)
+		}
+		m := map[string]any{"header": map[string]any{PrivateServiceHeader: []string{key}}}
+		if ps := pathMatchers(r.Paths); r.Host != "" && len(ps) > 0 {
+			m["path"] = ps
+		}
 		out = append(out, map[string]any{
-			"match":    []any{map[string]any{"header": map[string]any{PrivateServiceHeader: []string{r.ServiceID}}}},
+			"match":    []any{m},
 			"handle":   []any{handler},
 			"terminal": true,
 		})

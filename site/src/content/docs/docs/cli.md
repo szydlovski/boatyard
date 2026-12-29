@@ -45,7 +45,7 @@ passify uptime acme.production.web  # the last 30 days
 passify domains password acme.production.web      # the visitors' password, read from the terminal
 passify db upgrade acme.production.db 18 --yes          # also: db move, db old, db back
 passify bridge                      # Passify Bridge: bridge join <code>, bridge alerts on|off, bridge leave
-passify tailscale                   # your private network: tailscale on|off, key, panel on|off, policy, leave
+passify tailscale                   # your private network: tailscale on|off, key, domain, panel on|off, policy, leave
 passify update --check              # what a newer Passify changes
 passify update 1.6.4 --older        # go back; asks for --older because old versions ignore new settings
 ```

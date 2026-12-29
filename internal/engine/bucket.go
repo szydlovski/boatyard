@@ -172,7 +172,8 @@ func (e *Engine) websiteHosts(ctx context.Context, s store.Service, sp *spec.Ser
 			}
 		}
 	}
-	if p := sp.PrivateAddress(); p != nil && p.Port == spec.BucketWebPort {
+	p := sp.PrivateAddress()
+	if p != nil && p.Port == spec.BucketWebPort || slices.ContainsFunc(sp.TailscaleDomains(), func(d spec.PrivateDomain) bool { return d.Port == spec.BucketWebPort }) {
 		hosts = append(hosts, bucketWebHost(sp.Bucket))
 	}
 	return hosts
@@ -358,6 +359,11 @@ func (e *Engine) bucketRef(ctx context.Context, s store.Service, sp *spec.Servic
 				one := *sp
 				one.Domains = []spec.Domain{d}
 				return e.publicURL(ctx, s, &one)
+			}
+		}
+		for _, d := range sp.TailscaleDomains() {
+			if d.Port == port {
+				return e.privateDomainURL(ctx, d.Host) + firstPath(d.Paths), nil
 			}
 		}
 		if port == spec.BucketAPIPort {

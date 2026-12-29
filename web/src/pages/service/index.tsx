@@ -195,7 +195,8 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
           </div>
           <div className="muted" style={{ fontSize: 13, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {first && <><a href={first} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>{first.replace(/^https?:\/\//, "")} <Icon name="external" size={12} /></a><span className="faint">·</span></>}
-            {s.privateUrl && <><PrivateLink url={s.privateUrl} /><span className="faint">·</span></>}
+            {(s.privateDomains ?? []).slice(0, 1).map((d) => <span key={d.host} style={{ display: "contents" }}><PrivateLink url={d.url} /><span className="faint">·</span></span>)}
+            {s.privateUrl && !s.privateDomains?.length && <><PrivateLink url={s.privateUrl} /><span className="faint">·</span></>}
             <span className="mono" style={{ fontSize: 12 }}>{sourceLine(s)}{(s.kind === "database" || s.spec?.git) && ` · ${versionOf(s)}`}</span>
             {!deployed && <><span className="faint">·</span><span>not deployed</span></>}
           </div>

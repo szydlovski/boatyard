@@ -39,3 +39,45 @@ func TestTailscale(t *testing.T) {
 		t.Error("left without --yes")
 	}
 }
+
+func TestTailscaleDomains(t *testing.T) {
+	f := newFakeAPI(t)
+	const svc, put = "/services/acme.production.wiki", "PUT /services/acme.production.wiki/spec"
+	f.on("GET "+svc, `{"revision":3,"spec":{"kind":"app","domains":[{"host":"wiki.example.com","port":8080,"access":"password"},{"host":"www.example.com","port":80}],"tailscale":{"reach":["nas:22"]}}}`)
+	f.on(put, `{}`)
+	mustCLI(t, "domains", "add", "acme.production.wiki", "wiki.example.com", "--tailscale")
+	b := f.bodies[put]
+	for _, want := range []string{`"domains":[{"host":"www.example.com","port":80}]`, `"tailscale":{"domains":[{"host":"wiki.example.com","port":8080}],"reach":["nas:22"]}`} {
+		if !strings.Contains(b, want) {
+			t.Errorf("sent %s, want %s", b, want)
+		}
+	}
+	f.on("GET "+svc, `{"revision":4,"privateUrl":"https://wiki.example.com","privateDomains":[{"host":"wiki.example.com","certState":"issuing","dns":"ok"}],"spec":{"kind":"app","tailscale":{"domains":[{"host":"wiki.example.com","port":8080}]}}}`)
+	contains(t, "list", mustCLI(t, "domains", "acme.production.wiki"), "Tailscale only", "https://wiki.example.com (Tailscale only)", "certificate is on the way")
+	if _, _, err := cli("domains", "add", "acme.production.wiki", "wiki.example.com"); err == nil || !strings.Contains(err.Error(), "Tailscale only") {
+		t.Errorf("made public by the way: %v", err)
+	}
+	if _, _, err := cli("domains", "set", "acme.production.wiki", "wiki.example.com", "--access", "password"); err == nil {
+		t.Error("an option that does nothing there was taken")
+	}
+	mustCLI(t, "domains", "remove", "acme.production.wiki", "wiki.example.com")
+	if b := f.bodies[put]; strings.Contains(b, "wiki.example.com") {
+		t.Errorf("removed: %s", b)
+	}
+
+	const path = "/system/tailscale"
+	f.on("GET "+path, `{"enabled":true,"device":{"state":"running","name":"box"},"domains":[{"host":"cam.example.com","url":"https://cam.example.com","device":"cam","port":80},{"host":"wiki.example.com","url":"https://wiki.example.com","service":"acme.production.wiki"}]}`)
+	f.on("PUT "+path, `{"enabled":true,"device":{"state":"running","name":"box"}}`)
+	contains(t, "status", mustCLI(t, "tailscale"), "https://cam.example.com → cam:80", "https://wiki.example.com → acme.production.wiki")
+	mustCLI(t, "tailscale", "domain", "add", "nas.example.com", "nas:5001", "--https")
+	if b := f.bodies["PUT "+path]; !strings.Contains(b, `"host":"cam.example.com"`) || !strings.Contains(b, `"device":"nas","host":"nas.example.com","https":true,"port":5001`) || strings.Contains(b, "wiki") {
+		t.Errorf("sent %s", b)
+	}
+	if _, _, err := cli("tailscale", "domain", "remove", "wiki.example.com"); err == nil || !strings.Contains(err.Error(), "passify domains") {
+		t.Errorf("a service's domain: %v", err)
+	}
+	mustCLI(t, "tailscale", "domain", "remove", "cam.example.com")
+	if b := f.bodies["PUT "+path]; !strings.Contains(b, `"domains":[]`) {
+		t.Errorf("sent %s", b)
+	}
+}

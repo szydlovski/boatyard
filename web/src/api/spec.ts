@@ -45,16 +45,24 @@ export interface Spec {
   preDeploy?: string;
   // server runs the service on another server (its name); unset: the main server.
   server?: string;
-  // tailscale: an address only the owner's devices open, and the devices
-  // there this service may connect to ("nas:9000").
-  tailscale?: { private?: { name?: string; port?: number; target?: string }; reach?: string[] };
+  // tailscale: domains and an address only the owner's devices open, and the
+  // devices there this service may connect to ("nas:9000").
+  tailscale?: { domains?: PrivateDomain[]; private?: { name?: string; port?: number; target?: string }; reach?: string[] };
   cron?: CronJob[];
   ports?: PortSpec[];
   limits?: { cpus?: number; memory?: number };
   bucket?: { shared?: boolean; version?: string; name?: string; accessKey?: string; secretKey?: string; quota?: number; region?: string };
 }
 
+export interface PrivateDomain { host: string; paths?: string[]; port?: number; target?: string }
 export interface CronJob { name: string; schedule: string; command: string; timeout?: number; paused?: boolean }
 export interface PortSpec { port: number; public?: number; public6?: number; target?: string }
 export interface PgDatabase { name: string; user?: string; password?: string }
 export interface SpecFile { target: string; content: string; secret?: boolean; service?: string; mode?: string }
+
+// A domain on the Tailscale network, as it is served now.
+export interface PrivateDomainState {
+  host: string; serviceId?: string; url: string; https: boolean; notAfter?: string;
+  certState?: "issuing" | "error" | "no_zone"; certError?: string;
+  dns?: string; dnsMessage?: string;
+}

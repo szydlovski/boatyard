@@ -6,7 +6,7 @@ import { describeError, Empty, Icon, isLocalHost, useDomainHref, useToast } from
 import { DNSPill, managedZone, TakeOver, useDNS } from "../../dns";
 import { PortsCard } from "../../serviceExtras";
 import { applyOptions, DomainOptions, RedirectField, RedirectPermanent, twinOf } from "../../domainOptions";
-import type { DomainRow, Edit } from "./draft";
+import { openOnTailscale, type DomainRow, type Edit } from "./draft";
 
 export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
   const dns = useDNS().data;
@@ -17,6 +17,8 @@ export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
   const href = useDomainHref();
   const savedHosts = new Set((s.spec?.domains ?? []).map((d) => d.host.toLowerCase()));
   const deployed = s.deployedRevision > 0;
+  const tailscale = useQuery({ queryKey: ["tailscale"], queryFn: api.tailscale, staleTime: 10_000, retry: false }).data?.enabled;
+  const closed = e.draft.privateDomains.length > 0 || !!e.draft.tailscale?.private;
   const rows = e.draft.domains;
   const set = (i: number, patch: Partial<DomainRow>) => e.set((d) => ({ ...d, domains: d.domains.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const options = (i: number, patch: Partial<DomainRow>) => e.set((d) => ({ ...d, domains: applyOptions(d.domains, i, patch) }));
@@ -50,11 +52,11 @@ export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
         {dns && dns.connections.length > 0 ? " Domains in a connected Cloudflare zone get their DNS record from Passify too." : <> Connect Cloudflare in <Link to="/settings/network">Settings</Link> and Passify also creates the DNS records.</>}
       </div>
       {rows.length === 0 && (
-        <Empty title="No domains" action={<div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="btn primary" onClick={() => add()}>Add domain</button>
+        <Empty title={closed ? "Not open on the internet" : "No domains"} action={<div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className={closed ? "btn" : "btn primary"} onClick={() => add()}>{closed ? "Add public domain" : "Add domain"}</button>
           {platform && <button type="button" className="btn" onClick={() => add(true)}>Use {generated.length > 40 ? "a platform address" : generated}</button>}
         </div>}>
-          {s.kind === "app" ? <>Without one, {s.name} is a worker: it runs without a public address, and other services in {s.environment} reach it at <span className="mono">{s.name}</span>.</> :
+          {closed ? <>Only your own devices open {s.name}, over Tailscale (below), and other services in {s.environment}, at <span className="mono">{s.name}</span>.</> : s.kind === "app" ? <>Without one, {s.name} is a worker: it runs without a public address, and other services in {s.environment} reach it at <span className="mono">{s.name}</span>.</> :
             <>Without one, {s.name} is only reachable by other services in {s.environment}, at <span className="mono">{s.name}</span>.</>}
         </Empty>
       )}
@@ -113,6 +115,9 @@ export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
                 </label>
               )}
               {d.redirect && <RedirectPermanent d={d} set={(p) => set(i, p)} />}
+              {tailscale && !d.redirect && (
+                <button type="button" className="btn sm" title="Only devices on your Tailscale network open it then; the internet doesn't" onClick={() => e.set((x) => openOnTailscale(x, [x.domains[i]]))}>Open on Tailscale only</button>
+              )}
               {twin && !rows.some((x) => x.host.trim().toLowerCase() === twin) && (
                 <button type="button" className="btn sm" onClick={() => addRedirect(twin, host, d.https === false)}>Add {twin.startsWith("www.") ? "www" : twin} and redirect it</button>
               )}

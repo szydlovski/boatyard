@@ -183,9 +183,15 @@ func (s *Service) KeepAccess(cur *Service) {
 		return
 	}
 	s.Tailscale = cur.Tailscale
-	if cur.PrivateAddress() != nil && len(cur.Served()) == 0 {
+	if cur.OnTailscale() && len(cur.Served()) == 0 {
 		s.Domains = cur.Domains
 		return
+	}
+	if ds := cur.TailscaleDomains(); len(ds) > 0 {
+		// What only opens on the Tailscale network now stays off the internet.
+		s.Domains = slices.DeleteFunc(slices.Clone(s.Domains), func(d Domain) bool {
+			return slices.ContainsFunc(ds, func(p PrivateDomain) bool { return strings.EqualFold(p.Host, d.Host) })
+		})
 	}
 	now := map[string]*Domain{}
 	for i := range cur.Domains {

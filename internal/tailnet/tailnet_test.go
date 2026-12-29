@@ -417,3 +417,96 @@ func TestConfig(t *testing.T) {
 		}
 	}
 }
+
+// The owner's domains answer on this server's device: a service's through
+// the proxy, others from another device, each with its own certificate.
+func TestDomains(t *testing.T) {
+	c := network(t)
+	laptop, nas := device(t, c, "laptop"), device(t, c, "nas")
+	ln, err := nas.Listen("tcp", ":5000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "nas for %s over %s, %s%s", r.Host, r.Header.Get("X-Forwarded-Proto"), r.Header.Get("Tailscale-User-Login"), r.Header.Get("X-Passify-Service"))
+	}))
+	secure, err := nas.Listen("tcp", ":5001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := httptest.NewUnstartedServer(nil)
+	own.StartTLS() // for its certificate, which nobody trusts
+	defer own.Close()
+	go http.Serve(tls.NewListener(secure, &tls.Config{Certificates: own.TLS.Certificates}), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "nas, encrypted") }))
+
+	m, _, _ := manager(t)
+	sock := filepath.Join(t.TempDir(), "p.sock")
+	pl, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go http.Serve(pl, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, r.Header.Values(proxy.PrivateServiceHeader), r.Header.Get(proxy.PrivateProtoHeader))
+	}))
+	m.SetProxy(func(ctx context.Context) (net.Conn, error) { return (&net.Dialer{}).DialContext(ctx, "unix", sock) })
+	m.SetPanel(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "the panel") }))
+	m.Start()
+	cfg := on()
+	cfg.Panel = true
+	cfg.Domains = []DeviceDomain{{Host: "nas.example.com", Device: "nas", Port: 5000}, {Host: "safe.example.com", Device: "nas", Port: 5001, HTTPS: true}}
+	if err := m.Save(t.Context(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	running(t, m)
+	until(t, "nas", func() bool { return m.FullName("nas") != "" })
+	until(t, "answer", func() bool { return reach(laptop, m.Address()+":80") })
+	cert := &own.TLS.Certificates[0]
+	list := []Domain{{Host: "wiki.example.com", Cert: cert}, {Host: "plain.example.com"}}
+	for _, d := range m.DeviceDomains() {
+		list = append(list, Domain{Host: d.Host, Cert: cert, Device: &d})
+	}
+	m.SetDomains(list)
+
+	// The names lead to this server's device, as their DNS would say.
+	cl := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				_, port, _ := net.SplitHostPort(addr)
+				return laptop.Dial(ctx, network, net.JoinHostPort(m.Address(), port))
+			}}}
+	ask := func(url string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest("GET", url, nil)
+		req.Header.Set(proxy.PrivateServiceHeader, "svc_other")
+		req.Header.Set("Tailscale-User-Login", "boss@example.com")
+		res, err := cl.Do(req)
+		if err != nil {
+			return 0, err.Error()
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b) + res.Header.Get("Location")
+	}
+	for _, x := range []struct {
+		url  string
+		code int
+		want string
+	}{
+		{"https://wiki.example.com/", 200, "[domain:wiki.example.com] https"},
+		{"http://WIKI.example.com/a?b=c", 308, "https://wiki.example.com/a?b=c"},
+		{"http://plain.example.com/", 200, "[domain:plain.example.com] http"},
+		{"https://plain.example.com/", 0, ""}, // no certificate, and not another name's
+		{"https://nas.example.com/", 200, "nas for nas.example.com over https, "},
+		{"https://safe.example.com/", 200, "nas, encrypted"},
+		{"http://" + m.Status().Main.Name + "/", 200, "the panel"},
+	} {
+		if code, body := ask(x.url); code != x.code || code != 0 && !strings.Contains(strings.ReplaceAll(body, "]", "] "), x.want) && body != x.want {
+			t.Errorf("%s: %d %q, want %d %q", x.url, code, body, x.code, x.want)
+		}
+	}
+	// Taken away, it is gone.
+	m.SetDomains(nil)
+	if _, body := ask("http://plain.example.com/"); body != "the panel" {
+		t.Errorf("a removed domain: %q", body)
+	}
+}

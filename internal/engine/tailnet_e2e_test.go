@@ -229,6 +229,56 @@ func TestE2ETailscale(t *testing.T) {
 		t.Errorf("the public port answers for a private site: %d", res.StatusCode)
 	}
 
+	// Domains of the owner's lead to this server's own device: two services
+	// share one by path, another opens the NAS.
+	deploy("wiki", &spec.Service{Kind: spec.KindApp, Image: "nginx:alpine", Tailscale: &spec.Tailscale{Domains: []spec.PrivateDomain{{Host: "wiki.example.com", Port: 80}}}})
+	deploy("wikiapi", &spec.Service{Kind: spec.KindCompose, Compose: &spec.Compose{Inline: "services:\n  web:\n    image: caddy:2\n    command: caddy respond --listen :8080 api\n"},
+		Tailscale: &spec.Tailscale{Domains: []spec.PrivateDomain{{Host: "wiki.example.com", Paths: []string{"/api"}, Port: 8080, Target: "web"}}}})
+	if err := tn.Save(ctx, tailnet.Config{Enabled: true, Hostname: "passify", Domains: []tailnet.DeviceDomain{{Host: "nas.example.com", Device: "nas", Port: 9000}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SyncRoutes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	named := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return laptop.Dial(ctx, network, net.JoinHostPort(tn.Address(), "80"))
+		}}}
+	for _, x := range []struct{ url, want string }{{"http://wiki.example.com/", "Welcome to nginx"}, {"http://wiki.example.com/api/x", "api"}, {"http://nas.example.com/", "nas on 9000"}} {
+		until(x.url, func() bool {
+			res, err := named.Get(x.url)
+			if err != nil {
+				return false
+			}
+			defer res.Body.Close()
+			b, _ := io.ReadAll(res.Body)
+			return strings.Contains(string(b), x.want)
+		})
+	}
+	// The public port doesn't know them, nor does it for an app that asks the
+	// proxy directly and claims to be Passify.
+	for _, host := range []string{"wiki.example.com", "nas.example.com"} {
+		req, _ := http.NewRequest("GET", "http://127.0.0.1/", nil)
+		req.Host = host
+		req.Header.Set(proxy.PrivateServiceHeader, proxy.PrivateDomainKey(host))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 404 {
+			t.Errorf("the public port answers for %s: %d", host, res.StatusCode)
+		}
+	}
+	out, _ = exec.Command("docker", "exec", e.Live(other.ID), "wget", "-qO-", "-T", "5", "--header", "Host: wiki.example.com",
+		"--header", proxy.PrivateServiceHeader+": "+proxy.PrivateDomainKey("wiki.example.com"), "http://"+CaddyName+"/").CombinedOutput()
+	if strings.Contains(string(out), "Welcome") {
+		t.Errorf("an app got to a private domain through the proxy: %s", out)
+	}
+	if ds, err := e.PrivateDomains(ctx); err != nil || len(ds) != 2 || ds[0].Host != "nas.example.com" || ds[0].ServiceID != "" || ds[1].ServiceID == "" || ds[1].HTTPS {
+		t.Errorf("private domains: %+v %v", ds, err)
+	}
+
 	// Switched off, the way to the NAS is shut.
 	if err := tn.Save(ctx, tailnet.Config{Hostname: "passify"}); err != nil {
 		t.Fatal(err)

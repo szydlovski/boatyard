@@ -446,6 +446,8 @@ func run(log *slog.Logger) error {
 		issuer.HTTPClient = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
 		issuer.Propagation = time.Second
 	}
+	eng.OnPrivateDomains(issuer.Soon)
+	issuer.Soon() // the routes were loaded before
 	go issuer.Run(ctx)
 	// Traffic analytics from the proxy's access log.
 	trafficC, err := traffic.New(st.DB(), func() traffic.Resolver {

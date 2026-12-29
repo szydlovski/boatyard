@@ -52,7 +52,7 @@ export function Overview({ s }: { s: Service }) {
         {s.kind !== "database" && (
           <div className="card card-pad" style={{ gap: 10 }}>
             <div className="card-head">
-              <div className="card-title">{s.kind === "app" && !sp.domains?.length ? "Worker" : "Domains"}</div>
+              <div className="card-title">{s.kind === "app" && !sp.domains?.length && !sp.tailscale?.domains?.length ? "Worker" : "Domains"}</div>
               <Link to={`${base}/domains`} className="muted" style={{ fontSize: 13 }}>Edit</Link>
             </div>
             {s.urls?.length ? s.urls.map((u) => (
@@ -63,9 +63,10 @@ export function Overview({ s }: { s: Service }) {
               <a key={i} href={href(d.host, p, d.https !== false)} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 6, alignItems: "center", overflowWrap: "anywhere" }}>
                 {d.host}{p === "/" ? "" : p} <Icon name="external" size={12} />
               </a>
-            )) : !s.privateUrl && (
+            )) : !s.privateUrl && !s.privateDomains?.length && (
               <div className="muted" style={{ fontSize: 13 }}>No public address. Other services in {s.environment} reach it at <span className="mono">{s.name}</span>.</div>
             )}
+            {s.privateDomains?.map((d) => <PrivateLink key={d.host} url={d.url} />)}
             {s.privateUrl && <PrivateLink url={s.privateUrl} />}
           </div>
         )}

@@ -6,6 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,16 +43,31 @@ type tailscaleInfo struct {
 		Port         int
 		Known        bool
 	} `json:"reach"`
-	Policy string `json:"policy"`
+	Domains []tailscaleDomain `json:"domains"`
+	Policy  string            `json:"policy"`
 }
 
-// cmdTailscale: passify tailscale [on | off | key | panel on|off | policy | leave]
+type tailscaleDomain struct {
+	Host        string `json:"host"`
+	URL         string `json:"url"`
+	Service     string `json:"service"`
+	Device      string `json:"device"`
+	Port        int    `json:"port"`
+	DeviceHTTPS bool   `json:"deviceHttps"`
+	CertState   string `json:"certState"`
+	CertError   string `json:"certError"`
+	DNS         string `json:"dns"`
+	DNSMessage  string `json:"dnsMessage"`
+}
+
+// cmdTailscale: passify tailscale [on | off | key | panel on|off | domain … | policy | leave]
 func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) error {
 	fs := flag.NewFlagSet("tailscale", flag.ContinueOnError)
 	name := fs.String("name", "", "")
 	tags := fs.String("tags", "", "")
 	remove := fs.Bool("remove", false, "")
 	yes := fs.Bool("yes", false, "")
+	https := fs.Bool("https", false, "")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -94,6 +112,34 @@ func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) er
 		return do("PUT", map[string]any{"enabled": false})
 	case pos[0] == "panel" && len(pos) == 2 && (pos[1] == "on" || pos[1] == "off"):
 		return do("PUT", map[string]any{"panel": pos[1] == "on"})
+	case pos[0] == "domain" && (len(pos) == 4 && pos[1] == "add" || len(pos) == 3 && (pos[1] == "remove" || pos[1] == "rm")):
+		// The list is sent whole.
+		var v tailscaleInfo
+		if err := c.JSON(ctx, "GET", path, nil, nil, &v); err != nil {
+			return err
+		}
+		list, found := []map[string]any{}, false
+		for _, d := range v.Domains {
+			switch {
+			case strings.EqualFold(d.Host, pos[2]) && d.Service != "":
+				return fmt.Errorf("%s belongs to %s: change it with passify domains", d.Host, d.Service)
+			case strings.EqualFold(d.Host, pos[2]):
+				found = true
+			case d.Service == "":
+				list = append(list, map[string]any{"host": d.Host, "device": d.Device, "port": d.Port, "https": d.DeviceHTTPS})
+			}
+		}
+		if pos[1] == "add" {
+			device, p, err := net.SplitHostPort(pos[3])
+			port, bad := strconv.Atoi(p)
+			if err != nil || bad != nil {
+				return fmt.Errorf("%q must be a device and a port, such as nas:5000", pos[3])
+			}
+			list = append(list, map[string]any{"host": pos[2], "device": device, "port": port, "https": *https})
+		} else if !found {
+			return fmt.Errorf("no domain %s leads to a device", pos[2])
+		}
+		return do("PUT", map[string]any{"domains": list})
 	case pos[0] == "key" && len(pos) == 1:
 		b := map[string]any{"key": ""}
 		if !*remove {
@@ -124,7 +170,7 @@ func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) er
 		}
 		return do("DELETE", nil)
 	}
-	return errors.New("usage: passify tailscale [on [--name passify] | off | key [--tags tag:passify] [--remove] | panel on|off | policy | leave]")
+	return errors.New("usage: passify tailscale [on [--name passify] | off | key [--tags tag:passify] [--remove] | panel on|off | domain add <host> <device:port> [--https] | domain remove <host> | policy | leave]")
 }
 
 // bodyOrNil keeps a nil map from being sent as "null".
@@ -163,6 +209,24 @@ func (a *app) printTailscale(v tailscaleInfo) error {
 	}
 	for _, n := range v.Services {
 		say(n, n.Service)
+	}
+	for _, d := range v.Domains {
+		to := d.Service
+		if d.Device != "" {
+			to = net.JoinHostPort(d.Device, strconv.Itoa(d.Port))
+		}
+		fmt.Fprintf(a.out, "%s → %s\n", d.URL, to)
+		if d.DNS != "" && !slices.Contains([]string{"ok", "created", "updated"}, d.DNS) {
+			fmt.Fprintf(a.out, "  DNS: %s\n", d.DNSMessage)
+		}
+		switch {
+		case d.CertState == "issuing":
+			fmt.Fprintln(a.out, "  its certificate is on the way")
+		case d.CertState == "no_zone":
+			fmt.Fprintln(a.out, "  no certificate: no connected DNS zone covers it")
+		case d.CertError != "":
+			fmt.Fprintf(a.out, "  no new certificate: %s\n", d.CertError)
+		}
 	}
 	if len(v.Devices) > 0 {
 		fmt.Fprintln(a.out)

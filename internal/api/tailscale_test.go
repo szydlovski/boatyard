@@ -79,7 +79,7 @@ func TestTailscaleSettings(t *testing.T) {
 	if v.Main.State != tailnet.StateLogin || v.KeyKind != "" {
 		t.Fatalf("%+v", v.Main)
 	}
-	if out := f.s.attentionTailscale(nil, time.Now()); len(out) != 1 || !strings.Contains(out[0].Message, "isn't signed in") {
+	if out := f.s.attentionTailscale(t.Context(), nil, time.Now()); len(out) != 1 || !strings.Contains(out[0].Message, "isn't signed in") {
 		t.Errorf("attention: %+v", out)
 	}
 	if !c.CompleteAuth(v.Main.LoginURL) {
@@ -148,10 +148,10 @@ func TestPrivateServiceIsNotPublic(t *testing.T) {
 	if err := f.s.privateClash(t.Context(), "", other); err == nil {
 		t.Error("two services with one name")
 	}
-	if ws := f.s.tailscaleWarnings(sp); len(ws) != 1 || !strings.Contains(ws[0], "isn't connected") {
+	if ws := f.s.tailscaleWarnings(t.Context(), sp); len(ws) != 1 || !strings.Contains(ws[0], "isn't connected") {
 		t.Errorf("%v", ws)
 	}
-	if lost, err := f.s.lostSettings(t.Context(), "2.4.0"); err != nil || len(lost) != 1 || !strings.Contains(lost[0], "notes") {
+	if lost, err := f.s.lostSettings(t.Context(), "2.4.0"); err != nil || len(lost) != 2 || !strings.Contains(lost[0], "Open to everyone") || !strings.Contains(lost[1], "notes") {
 		t.Errorf("going back to 2.4.0: %v %v", lost, err)
 	}
 }

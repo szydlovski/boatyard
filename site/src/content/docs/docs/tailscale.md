@@ -11,7 +11,7 @@ It is off until you turn it on, and Passify works the same without it. You need 
 
 **Settings → Tailscale**, pick a name for the server, and choose how it signs in:
 
-- **With a link.** Press **Connect**, open the link and sign in. The quickest way to try it. Every private service is a device of its own and needs the same once, and Tailscale asks again after about six months unless you turn off key expiry for the device under **Machines** in its admin console.
+- **With a link.** Press **Connect**, open the link and sign in. The quickest way to try it. A service that is [a device of its own](#a-device-of-its-own) needs the same once, and Tailscale asks again after about six months unless you turn off key expiry for the device under **Machines** in its admin console.
 - **With a key**, best for keeps. Everything joins by itself and never signs in again:
   1. In Tailscale's **access controls**, add the tag: `"tagOwners": {"tag:passify": ["autogroup:admin"]}`.
   2. Under **Settings → Trust credentials**, make an OAuth client with only **Auth Keys: write** and that tag.
@@ -31,15 +31,35 @@ A mounted folder (SMB, NFS) can't go over it: the mount belongs to the server's 
 
 Tick **Open this panel there too**. It answers at the server's name on your network, and you still sign in. To close its public address, first check that the private one opens, then remove the panel's domain under **Settings → Domains**.
 
-## Private services
+## Your own domains, only from your devices
 
-On a service's **Domains** page, under **Tailscale**, tick **Private address**. It becomes `<service>-<environment>-<project>` on your network, or the name you choose. Websites open in the browser; a database answers on its own port, with the same login.
+Any domain of yours can lead to a service that only your own devices open, such as `wiki.example.com`. This needs Passify 2.6 or newer.
 
-A private address doesn't close the public ones. **Make it private only** takes the service's domains and published ports away.
+On the service's **Domains** page, under **Tailscale**, press **Add domain**, or press **Open on Tailscale only** at a domain it already has. **Make it private only** moves all of its domains and closes its published ports. Save and deploy. From a terminal: `passify domains add acme.production.wiki wiki.example.com --tailscale`.
 
-### HTTPS
+The domain points at this server's own Tailscale address, and Passify passes visits on to the service. There is no device to sign in per service.
 
-Addresses open over `https://` when **HTTPS certificates** are on under **DNS** in Tailscale's admin console, and over `http://` until then, which Tailscale encrypts on the way. Names with a certificate appear in public certificate logs, so don't put a secret in one.
+- **DNS:** with the domain's zone connected under [Settings → Network](/docs/domains/), Passify makes the record. If the name points elsewhere today, press **Take over**.
+- **HTTPS:** Passify gets a Let's Encrypt certificate through the same Cloudflare connection, and renews it. Nothing has to reach the server from the internet for that.
+- **Without Cloudflare:** point the domain at the server's `100.x` address yourself. It then opens over `http://`, which Tailscale encrypts on the way.
+
+### A domain for another device
+
+A domain can also lead to a NAS or any other device on your network. **Settings → Tailscale → Domain for a device** takes the domain, the device's name or its `100.x` address, and the port. Tick the box if the device itself answers over `https://`. From a terminal: `passify tailscale domain add nas.example.com nas:5000`.
+
+### What to know first
+
+- The name isn't a secret. Anyone can look up that it points at a `100.x` address, and names with a certificate appear in public certificate logs. Only your devices can open it.
+- All these domains share the server's one address. Tailscale's rules can let someone reach all of them or none. For rules per service, use a device of its own, below.
+- The same goes for a domain that leads to a device: whoever may reach this server opens it, even if your rules keep them from the device itself.
+- A few home routers and DNS filters refuse public names that point at private addresses (DNS rebinding protection). Allow the domain there if it doesn't open on one network only.
+- A domain is either public or on Tailscale only, never both. Previews and copies of an environment don't get these domains.
+
+## A device of its own
+
+Under **Tailscale** on a service's **Domains** page, tick **A device of its own** when a service needs Tailscale rules of its own. For a database this is called **Private address**, and it is the only way, because databases don't use domains. It becomes `<service>-<environment>-<project>` on your network, or the name you choose, and signs in once like any device. Websites open in the browser; a database answers on its own port, with the same login.
+
+These addresses open over `https://` when **HTTPS certificates** are on under **DNS** in Tailscale's admin console, and over `http://` until then.
 
 ## Let an app use a device
 
@@ -72,6 +92,6 @@ Look again after you add a location or a device: it needs a rule too.
 ## Good to know
 
 - Requests to private addresses are not counted in [traffic](/docs/observability/).
-- Domain protection (passwords, allowed addresses) belongs to domains. A private address is open to every device your Tailscale rules let in.
+- Domain protection (passwords, allowed addresses) belongs to domains. Private addresses and domains on Tailscale are open to every device your Tailscale rules let in.
 - A shared database has no private address; a dedicated one can.
-- Each private service adds a device to your Tailscale plan and takes some memory on the server.
+- Each service that is a device of its own adds one to your Tailscale plan and takes some memory on the server.

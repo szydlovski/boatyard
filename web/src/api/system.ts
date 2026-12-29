@@ -1,5 +1,6 @@
 import { call } from "./client";
 import type { Service, Operation } from "./services";
+import type { PrivateDomainState } from "./spec";
 
 export interface ReleaseInfo {
   repo: string; current: string; latest?: string; name?: string; url?: string; publishedAt?: string; notes?: string;
@@ -89,9 +90,12 @@ export interface Tailscale {
   enabled: boolean; hostname: string; keyKind: "" | "auth" | "oauth"; tags: string[] | null; panel: boolean; panelUrl?: string; network?: string;
   device: TailscaleNode; devices: TailscaleDevice[];
   services: (TailscaleNode & { serviceId: string; service: string; url?: string })[];
+  // The owner's domains that only open there: a service's, or a device's.
+  domains: (PrivateDomainState & { service?: string; device?: string; port?: number; deviceHttps?: boolean })[];
   reach: { from: string; device: string; port: number; known: boolean }[]; policy: string;
 }
-export type TailscaleInput = Partial<{ enabled: boolean; hostname: string; key: string; tags: string[]; panel: boolean }>;
+export interface DeviceDomain { host: string; device: string; port: number; https?: boolean }
+export type TailscaleInput = Partial<{ enabled: boolean; hostname: string; key: string; tags: string[]; panel: boolean; domains: DeviceDomain[] }>;
 
 export const systemApi = {
   tailscale: () => call<Tailscale>("GET", "/system/tailscale"),

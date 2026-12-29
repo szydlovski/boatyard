@@ -79,6 +79,13 @@ type Address struct {
 	IPv6 string `json:"ipv6"`
 }
 
+func (a Address) first() string {
+	if a.IPv4 != "" {
+		return a.IPv4
+	}
+	return a.IPv6
+}
+
 // Want is one domain that should resolve to this server.
 type Want struct {
 	Host      string
@@ -90,6 +97,12 @@ type Want struct {
 	// Generated are the hosts the wildcard should answer for; one that
 	// already has its own record elsewhere is reported as shadowed.
 	Generated []string
+	// Private marks a domain that only opens on the owner's Tailscale
+	// network: it points at Address, this server's there, and never at the
+	// public one, the tunnel or Cloudflare's proxy. While Address isn't
+	// known, the record it has stays.
+	Private bool
+	Address Address
 }
 
 type HostStatus struct {
@@ -98,11 +111,14 @@ type HostStatus struct {
 	Zone       string `json:"zone,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	// State: ok, created, updated, conflict, no_zone, local, no_address,
-	// other_account (the tunnel can't serve the zone), error.
+	// other_account (the tunnel can't serve the zone), error. A private
+	// domain may be waiting for this server's Tailscale address too.
 	State   string `json:"state"`
 	Message string `json:"message"`
 	Proxied bool   `json:"proxied"`
 	Tunnel  bool   `json:"tunnel,omitempty"` // reached through the Cloudflare Tunnel
+	// Private: it points at this server's Tailscale address.
+	Private bool `json:"private,omitempty"`
 	// Shadowed (wildcard only): generated hosts that a record Passify
 	// didn't make already answers, so the wildcard never reaches them.
 	Shadowed  []string  `json:"shadowed,omitempty"`
@@ -499,6 +515,9 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 		if prev, ok := byHost[w.Host]; ok {
 			w.Proxied = w.Proxied || prev.Proxied
 			w.Wildcard = w.Wildcard || prev.Wildcard
+			if prev.Private && !w.Private {
+				w.Private, w.Address = true, prev.Address // never open what is private
+			}
 			w.Generated = append(prev.Generated, w.Generated...)
 			if prev.ServiceID < w.ServiceID {
 				w.ServiceID = prev.ServiceID
@@ -529,8 +548,11 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 	touched := map[string]zoneRef{} // zone id → ref, for cleanup
 
 	for _, h := range hosts {
-		w := byHost[h]
-		st := HostStatus{Host: h, ServiceID: w.ServiceID, Proxied: w.Proxied, CheckedAt: now}
+		w, addr, tun := byHost[h], addr, tun
+		if w.Private {
+			w.Proxied, addr, tun = false, w.Address, nil
+		}
+		st := HostStatus{Host: h, ServiceID: w.ServiceID, Proxied: w.Proxied, Private: w.Private, CheckedAt: now}
 		switch {
 		case isLocal(h):
 			st.State, st.Message = "local", "resolves to this computer; no DNS needed"
@@ -542,6 +564,12 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 					st.Message = "no DNS provider connected; point it at this server yourself"
 				} else {
 					st.Message = "no connected DNS zone covers this domain"
+				}
+				if w.Private {
+					st.Message = "no connected DNS zone covers this domain"
+					if a := addr.first(); a != "" {
+						st.Message += ": point it at this server's Tailscale address, " + a + ", yourself"
+					}
 				}
 				if tun != nil && addr.IPv4 == "" && addr.IPv6 == "" {
 					st.Message += "; this server is reached only through its Cloudflare Tunnel, which serves zones in its own Cloudflare account (" + tun.AccountID +
@@ -566,6 +594,10 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 						}
 					}
 					st.State, st.Message = "other_account", tun.elsewhere(ref)
+					break
+				}
+				if w.Private {
+					st.State, st.Message = "waiting", "waits until this server is on the Tailscale network"
 					break
 				}
 				st.State, st.Message = "no_address", "set this server's public IP in Settings, or turn on the Cloudflare Tunnel"
@@ -594,6 +626,9 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 				st.Message = "points at this server"
 				if viaTunnel {
 					st.Message = "points at this server's Cloudflare Tunnel"
+				}
+				if w.Private {
+					st.Message = "points at this server's Tailscale address"
 				}
 			}
 			if w.Wildcard && state != "conflict" {

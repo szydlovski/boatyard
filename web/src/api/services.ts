@@ -1,5 +1,5 @@
 import { call, ApiError } from "./client";
-import type { Kind, Spec, CronJob } from "./spec";
+import type { Kind, Spec, CronJob, PrivateDomainState } from "./spec";
 import type { UpdateRecord, HistoryLine } from "./system";
 
 export interface JobView extends CronJob { next?: string; running?: string; last: Operation[]; deployed: boolean }
@@ -72,6 +72,7 @@ export interface Service {
   pendingChanges: boolean;
   urls?: string[];
   privateUrl?: string; // its address on the Tailscale network
+  privateDomains?: PrivateDomainState[]; // its deployed domains there
   connection?: string;
 }
 

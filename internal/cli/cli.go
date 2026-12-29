@@ -102,7 +102,9 @@ Everyday:
   domains add <service> <host>
                              route a host to it and deploy (--port, --path,
                              --target for compose, --no-https; "platform" for
-                             its platform address)
+                             its platform address). --tailscale opens it only
+                             from devices on your Tailscale network; a public
+                             domain of the service becomes such a one
   domains set <service> <host>
                              change a domain. Options for add and set:
                              --redirect <host> [--permanent]  send visitors on
@@ -133,6 +135,11 @@ Everyday:
                              sign in with an OAuth client or auth key instead,
                              read from stdin (--remove forgets it)
   tailscale panel on|off     open the panel at its private address too
+  tailscale domain add <host> <device:port> [--https]
+                             open another device there at a domain of yours,
+                             such as nas.example.com nas:5000 (--https: the
+                             device speaks HTTPS on that port)
+  tailscale domain remove <host>
   tailscale policy           access rules that keep this server to what it needs
   tailscale leave            disconnect and forget the settings (needs --yes)
   registries                 logins for private image registries
@@ -526,6 +533,8 @@ type serviceView struct {
 	} `json:"spec"`
 	URLs       []string `json:"urls"`
 	PrivateURL string   `json:"privateUrl"` // on the Tailscale network
+
+	PrivateDomains []struct{ URL string } `json:"privateDomains"`
 }
 
 func (s serviceView) ref() string { return s.Project + "." + s.Environment + "." + s.Name }
@@ -593,6 +602,11 @@ func (a *app) cmdStatus(ctx context.Context, c *mcp.Client, args []string) error
 				if d.Host != "" {
 					hosts = append(hosts, d.Host)
 				}
+			}
+		}
+		for _, d := range s.PrivateDomains {
+			if d.URL != s.PrivateURL {
+				hosts = append(hosts, strings.TrimPrefix(strings.TrimPrefix(d.URL, "https://"), "http://")+" (private)")
 			}
 		}
 		if s.PrivateURL != "" {

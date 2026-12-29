@@ -22,7 +22,8 @@ export interface DNSConnection { id: string; provider: string; name: string; zon
 
 export interface DNSHost {
   host: string; serviceId: string; zone?: string; connection?: string;
-  state: "ok" | "created" | "updated" | "conflict" | "no_zone" | "local" | "no_address" | "other_account" | "error";
+  state: "ok" | "created" | "updated" | "conflict" | "no_zone" | "local" | "no_address" | "other_account" | "waiting" | "error";
+  private?: boolean; // points at the server's Tailscale address
   message: string; proxied: boolean; tunnel?: boolean; checkedAt: string;
 }
 

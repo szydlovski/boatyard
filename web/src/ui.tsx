@@ -2,7 +2,7 @@ import { inBridge } from "./app";
 import { createContext, memo, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api, ApiError, type LogLine, type Operation, type Service, type Step } from "./api";
+import { api, ApiError, type LogLine, type Operation, type Service, type Spec, type Step } from "./api";
 import { useOpLogs } from "./live";
 
 // ---------- icons (stroke, 16px, inherit color) ----------
@@ -215,10 +215,12 @@ export const ENGINE: Record<string, string> = { postgres: "Postgres", mysql: "My
 export const ENGINE_PORT: Record<string, number> = { postgres: 5432, mysql: 3306, mariadb: 3306, mongo: 27017, redis: 6379 };
 const ENGINE_BADGE: Record<string, string> = { postgres: "PG", mysql: "MY", mariadb: "MDB", mongo: "MG", redis: "RDS" };
 
+const hasDomain = (sp: Spec) => !!sp.domains?.length || !!sp.tailscale?.domains?.length;
+
 export function kindBadge(s: Pick<Service, "kind"> & { spec?: Service["spec"] }) {
   if (s.kind === "database") return ENGINE_BADGE[s.spec?.database?.engine ?? "postgres"] ?? "DB";
   if (s.kind === "bucket") return "S3";
-  if (s.kind === "app" && s.spec && !(s.spec.domains ?? []).length) return "WRK";
+  if (s.kind === "app" && s.spec && !hasDomain(s.spec)) return "WRK";
   return s.kind === "compose" ? "YML" : s.kind === "static" ? "WEB" : "APP";
 }
 export function sourceLine(s: Service): string {
@@ -233,7 +235,7 @@ export function sourceLine(s: Service): string {
   if (sp.kind === "static" && sp.build?.builder === "none" && sp.git?.repo.startsWith("upload:"))
     return sp.git.repo === "upload:waiting" ? "Dropped files · waiting for a folder" : `Dropped files · ${sp.git.repo.slice(7, 14)}`;
   if (sp.kind === "static") return `Static site · ${sp.git ? from(sp.git) : ""}`;
-  const worker = (sp.domains ?? []).length ? "" : "Worker · ";
+  const worker = hasDomain(sp) ? "" : "Worker · ";
   if (sp.git) return `${worker}${how === "Git" && sp.git.repo.startsWith("upload:") ? "Folder" : how} · ${from(sp.git)}`;
   return `${worker}Image · ${sp.image}`;
 }

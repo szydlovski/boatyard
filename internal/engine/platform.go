@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -200,7 +201,7 @@ func routedDomains(s store.Service) []spec.Domain {
 	if s.Spec == nil {
 		return nil
 	}
-	if len(s.Spec.Served()) == 0 && s.Kind == spec.KindStatic && s.Spec.PrivateAddress() == nil {
+	if len(s.Spec.Served()) == 0 && s.Kind == spec.KindStatic && !s.Spec.OnTailscale() {
 		return append([]spec.Domain{{Port: 80}}, s.Spec.Domains...)
 	}
 	return s.Spec.Domains
@@ -313,15 +314,25 @@ func (e *Engine) SetPlatformCertStatus(ctx context.Context, st CertStatus) {
 	_ = e.st.SetSetting(ctx, keyPlatformStatus, b)
 }
 
-// loadedCerts is what the proxy should load: the certificates got through
-// DNS for single hosts, and the wildcard when it still matches the platform
+// publicCerts is what the proxy should load. The certificates of domains
+// that only open on the Tailscale network aren't there: it would tell anyone
+// who asks that such a domain is served here.
+func (e *Engine) publicCerts(ctx context.Context, svcs []store.Service) []proxy.PEMCert {
+	private := e.privateHosts(svcs)
+	return slices.DeleteFunc(e.allCerts(ctx, e.PlatformDomain(ctx)), func(c proxy.PEMCert) bool {
+		return len(c.Names) == 1 && slices.Contains(private, c.Names[0])
+	})
+}
+
+// allCerts is every certificate Passify got itself: those got through DNS
+// for single hosts, and the wildcard when it still matches the platform
 // domain. Expired ones are left out, so Caddy gets its own.
-func (e *Engine) loadedCerts(ctx context.Context, domain string) []proxy.PEMCert {
+func (e *Engine) allCerts(ctx context.Context, domain string) []proxy.PEMCert {
 	var out []proxy.PEMCert
 	if hosts, err := e.HostCerts(ctx); err == nil {
 		for _, h := range sortedKeys(hosts) {
 			if c := hosts[h]; c.valid() {
-				out = append(out, proxy.PEMCert{Cert: c.CertPEM, Key: c.KeyPEM, Names: []string{h}})
+				out = append(out, proxy.PEMCert{Cert: c.CertPEM, Key: c.KeyPEM, Names: []string{h}, NotAfter: c.NotAfter})
 			}
 		}
 	}
@@ -332,7 +343,7 @@ func (e *Engine) loadedCerts(ctx context.Context, domain string) []proxy.PEMCert
 	if err != nil || c == nil || c.Domain != domain || time.Now().After(c.NotAfter) {
 		return out
 	}
-	return append(out, proxy.PEMCert{Cert: c.CertPEM, Key: c.KeyPEM, Names: []string{"*." + domain}})
+	return append(out, proxy.PEMCert{Cert: c.CertPEM, Key: c.KeyPEM, Names: []string{"*." + domain}, NotAfter: c.NotAfter})
 }
 
 // RunIn runs a shell command in a service's live container (a preview's

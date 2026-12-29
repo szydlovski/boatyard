@@ -83,6 +83,8 @@ type want struct {
 type serve struct {
 	http http.Handler
 	dial func(ctx context.Context) (net.Conn, error)
+	// sites are the domains it answers for besides its own name.
+	sites map[string]site
 }
 
 // node runs one device until it is stopped.
@@ -158,7 +160,7 @@ func (n *node) set(edit func(*NodeStatus)) {
 			n.ready = make(chan struct{})
 		}
 	}
-	changed := was.Name != n.st.Name || was.State != n.st.State || was.HTTPS != n.st.HTTPS
+	changed := was.Name != n.st.Name || was.address() != n.st.address() || was.State != n.st.State || was.HTTPS != n.st.HTTPS
 	n.mu.Unlock()
 	if changed {
 		n.change()
@@ -486,7 +488,16 @@ func (n *node) listen(srv *tsnet.Server, lc *local.Client) (stop func(), err err
 	go func() { _ = hs.Serve(plainLn) }()
 	go func() {
 		get := func(h *tls.ClientHelloInfo) (*tls.Certificate, error) {
-			st := n.status()
+			n.mu.Lock()
+			st := n.st
+			d, ok := n.serve.sites[strings.ToLower(h.ServerName)]
+			n.mu.Unlock()
+			if ok {
+				if d.cert == nil {
+					return nil, errors.New("no certificate for this domain yet")
+				}
+				return d.cert, nil
+			}
 			if !st.HTTPS {
 				return nil, errors.New("no certificate yet")
 			}
@@ -500,7 +511,19 @@ func (n *node) listen(srv *tsnet.Server, lc *local.Client) (stop func(), err err
 func (n *node) answer(w http.ResponseWriter, r *http.Request) {
 	n.mu.Lock()
 	st, h := n.st, n.serve.http
+	d, ok := n.serve.sites[hostOf(r)]
 	n.mu.Unlock()
+	if ok {
+		switch {
+		case r.TLS == nil && d.cert != nil:
+			http.Redirect(w, r, "https://"+hostOf(r)+r.URL.RequestURI(), http.StatusPermanentRedirect)
+		case d.http == nil:
+			http.Error(w, "The proxy isn't ready. Try again in a minute.", http.StatusBadGateway)
+		default:
+			d.http.ServeHTTP(w, r)
+		}
+		return
+	}
 	if h == nil {
 		http.Error(w, "Nothing is served here.", http.StatusNotFound)
 		return

@@ -47,6 +47,51 @@ type Issuer struct {
 	running bool
 	hosts   map[string]bool // single hosts being issued
 	one     sync.Mutex      // one exchange with the CA at a time
+	soon    chan struct{}   // see Soon
+}
+
+// retryPrivate is how long after a failure a private domain's certificate
+// is asked for again: the CA limits failures to a few an hour.
+const retryPrivate = time.Hour
+
+// Soon has Run look for domains on the Tailscale network without a
+// certificate. It doesn't wait.
+func (i *Issuer) Soon() {
+	select {
+	case i.wake() <- struct{}{}:
+	default: // about to look anyway
+	}
+}
+
+func (i *Issuer) wake() chan struct{} {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.soon == nil {
+		i.soon = make(chan struct{}, 1)
+	}
+	return i.soon
+}
+
+// obtainPrivate gets the missing certificates of domains that only open on
+// the Tailscale network. The proxy can't: a CA doesn't reach them.
+func (i *Issuer) obtainPrivate(ctx context.Context) {
+	if i.DNS == nil {
+		return
+	}
+	hosts, err := i.Eng.PrivateWithoutCert(ctx)
+	if err != nil || len(hosts) == 0 {
+		return
+	}
+	all, err := i.Eng.HostCerts(ctx)
+	if err != nil {
+		return
+	}
+	for _, h := range hosts {
+		if st := all[h].Status; st.State == "error" && time.Since(st.At) < retryPrivate || !i.DNS.Covers(ctx, h) {
+			continue
+		}
+		i.StartHost(h)
+	}
 }
 
 // RenewBefore is how long before expiry a new certificate is fetched.
@@ -112,14 +157,22 @@ func (i *Issuer) Start(force bool) bool {
 	return true
 }
 
-// Run checks twice a day and renews when due.
+// Run checks twice a day and renews when due. For private domains without a
+// certificate it looks every quarter of an hour, and when told to.
 func (i *Issuer) Run(ctx context.Context) {
 	t := time.NewTimer(30 * time.Second)
 	defer t.Stop()
+	private := time.NewTicker(15 * time.Minute)
+	defer private.Stop()
+	soon := i.wake()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-private.C:
+			i.obtainPrivate(ctx)
+		case <-soon:
+			i.obtainPrivate(ctx)
 		case <-t.C:
 			if _, due := i.Due(ctx); due {
 				i.Start(false)

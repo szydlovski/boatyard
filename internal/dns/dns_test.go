@@ -373,3 +373,60 @@ func TestConnNote(t *testing.T) {
 		}
 	}
 }
+
+// A private domain points at the Tailscale address, never at the public one,
+// the proxy or the tunnel, and keeps its record while the address is unknown.
+func TestPrivateDomain(t *testing.T) {
+	m, cf := newManager(t)
+	ctx := context.Background()
+	if _, err := m.AddConnection(ctx, "cloudflare", "", "cf-token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetAddress(ctx, Address{IPv4: "203.0.113.7", IPv6: "2001:db8::7"}); err != nil {
+		t.Fatal(err)
+	}
+	const host = "wiki.pipeville.dev"
+	sync := func(w Want) HostStatus {
+		t.Helper()
+		if _, err := m.Sync(ctx, []Want{w}, true); err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range m.Status() {
+			if h.Host == host {
+				return h
+			}
+		}
+		t.Fatal("no status")
+		return HostStatus{}
+	}
+	is := func(want string) {
+		t.Helper()
+		a := cf.find("z1", host, "A")
+		if len(a) != 1 || a[0].Content != want || a[0].Proxied != (want == "203.0.113.7") {
+			t.Fatalf("A records %+v, want %s", a, want)
+		}
+	}
+	sync(Want{Host: host, ServiceID: "svc_1", Proxied: true})
+	is("203.0.113.7")
+	if h := sync(Want{Host: host, ServiceID: "svc_1", Private: true}); h.State != "waiting" {
+		t.Errorf("%+v", h)
+	}
+	is("203.0.113.7")
+	private := Want{Host: host, ServiceID: "svc_1", Private: true, Address: Address{IPv4: "100.64.0.5"}}
+	if h := sync(private); h.State != "updated" || !h.Private || h.Proxied {
+		t.Errorf("%+v", h)
+	}
+	is("100.64.0.5")
+	if v6 := cf.find("z1", host, "AAAA"); len(v6) != 0 {
+		t.Errorf("still at the public IPv6 address: %+v", v6)
+	}
+	private.Address = Address{}
+	sync(private)
+	is("100.64.0.5")
+	if h := sync(Want{Host: host, ServiceID: "svc_1"}); h.State != "created" || h.Private {
+		t.Errorf("%+v", h)
+	}
+	if a := cf.find("z1", host, "A"); a[0].Content != "203.0.113.7" {
+		t.Errorf("public again: %+v", a)
+	}
+}

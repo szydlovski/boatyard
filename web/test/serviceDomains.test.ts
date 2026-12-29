@@ -28,5 +28,7 @@ test("a domain nothing answers on yet has no link", () => {
 
 test("a private web address counts, a database's doesn't", () => {
   assert.deepEqual(brief(service([], { privateUrl: "https://web.tail.ts.net" })), [["web.tail.ts.net", "https://web.tail.ts.net", "private"]]);
+  const own = { ...service([]), spec: { tailscale: { domains: [{ host: "app.example.com" }, { host: "new.example.com" }] } }, privateDomains: [{ host: "app.example.com", url: "https://app.example.com", https: true }] } as unknown as Parameters<typeof brief>[0];
+  assert.deepEqual(brief(own), [["app.example.com", "https://app.example.com", "private"], ["new.example.com", undefined, "not deployed"]]);
   assert.deepEqual(brief(service([], { privateUrl: "db.tail.ts.net:5432" })), []);
 });

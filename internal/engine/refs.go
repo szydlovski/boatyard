@@ -158,6 +158,10 @@ func (r *resolver) lookup(ctx context.Context, e *Engine, ref string, depth int)
 // with its first path, https unless the domain turns it off.
 func (e *Engine) publicURL(ctx context.Context, s store.Service, sp *spec.Service) (string, error) {
 	ds := sp.Served()
+	if len(ds) == 0 && len(sp.TailscaleDomains()) > 0 {
+		d := sp.TailscaleDomains()[0]
+		return e.privateDomainURL(ctx, d.Host) + firstPath(d.Paths), nil
+	}
 	if p := sp.PrivateAddress(); len(ds) == 0 && p != nil && sp.Kind != spec.KindDatabase {
 		if host := e.privateHost(s.ID); host != "" {
 			return "https://" + host, nil
@@ -179,11 +183,15 @@ func (e *Engine) publicURL(ctx context.Context, s store.Service, sp *spec.Servic
 	if !d.TLS() {
 		scheme = "http://"
 	}
-	p := ""
-	if len(d.Paths) > 0 && d.Paths[0] != "/" {
-		p = strings.TrimSuffix(d.Paths[0], "/")
+	return scheme + host + firstPath(d.Paths), nil
+}
+
+// firstPath is what a domain's URL ends with, "" for its root.
+func firstPath(paths []string) string {
+	if len(paths) == 0 {
+		return ""
 	}
-	return scheme + host + p, nil
+	return strings.TrimSuffix(paths[0], "/")
 }
 
 func (r *resolver) expand(ctx context.Context, e *Engine, v string, depth int) (string, error) {

@@ -589,7 +589,8 @@ func (e *Engine) syncRoutes(ctx context.Context, forceDNS bool) ([]dns.Change, e
 	}
 	var unused []string
 	moved := false
-	if svcs, err := e.st.AllDeployed(ctx); err == nil {
+	svcs, err := e.st.AllDeployed(ctx)
+	if err == nil {
 		unused, moved = e.syncEdge(ctx, svcs)
 		e.syncPorts(svcs)
 		_ = e.syncReach(ctx, svcs) // logged there
@@ -598,7 +599,7 @@ func (e *Engine) syncRoutes(ctx context.Context, forceDNS bool) ([]dns.Change, e
 		go e.syncBucketWebsites(context.WithoutCancel(ctx), svcs)
 	}
 	e.caddy.SetTrustedProxies(e.tunnelAgentAddrs(ctx))
-	e.caddy.SetCertificates(e.loadedCerts(ctx, e.PlatformDomain(ctx)))
+	e.caddy.SetCertificates(e.publicCerts(ctx, svcs))
 	load := e.caddy.Load
 	if moved {
 		load = e.caddy.Reload
@@ -644,6 +645,14 @@ func (e *Engine) dnsWants(ctx context.Context) ([]dns.Want, error) {
 				continue
 			}
 			out = append(out, dns.Want{Host: d.Host, ServiceID: s.ID, Proxied: d.Proxied})
+		}
+		for _, d := range s.Spec.TailscaleDomains() {
+			out = append(out, dns.Want{Host: d.Host, ServiceID: s.ID, Private: true, Address: e.tailnetAddress()})
+		}
+	}
+	if e.main.tailnet.net != nil {
+		for _, d := range e.main.tailnet.net.DeviceDomains() {
+			out = append(out, dns.Want{Host: d.Host, ServiceID: TailscaleServiceID, Private: true, Address: e.tailnetAddress()})
 		}
 	}
 	if platform != "" {

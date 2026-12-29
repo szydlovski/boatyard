@@ -501,7 +501,10 @@ type ServiceView struct {
 	// URLs are the addresses the service answers on, custom and generated.
 	URLs []string `json:"urls,omitempty"`
 	// PrivateURL is its address on the owner's Tailscale network.
+	// The first of its domains there, else its own device.
 	PrivateURL string `json:"privateUrl,omitempty"`
+	// PrivateDomains are its deployed domains that only open there.
+	PrivateDomains []engine.PrivateDomain `json:"privateDomains,omitempty"`
 	// Provides lists the references other services of the environment can
 	// use for this one, e.g. ${{db.url}} (single-service answers only).
 	Provides []string `json:"provides,omitempty"`
@@ -578,10 +581,10 @@ func (s *Server) servicesView(ctx context.Context, f store.ServiceFilter) ([]Ser
 		return nil, err
 	}
 	out := make([]ServiceView, 0, len(svcs))
-	urls, nodes := s.serviceURLs(ctx), s.tailscaleNodes()
+	urls, private := s.serviceURLs(ctx), s.privateURLs(ctx)
 	for _, v := range svcs {
 		sv := s.view(v, statuses)
-		sv.PrivateURL = s.privateURL(v, nodes)
+		private(&sv)
 		sv.URLs = urls[v.ID]
 		out = append(out, sv)
 	}
@@ -632,7 +635,7 @@ func (s *Server) getService(w http.ResponseWriter, r *http.Request) error {
 	statuses, _ := s.eng.Statuses(r.Context())
 	sv := s.view(v, statuses)
 	sv.URLs = s.serviceURLs(r.Context())[v.ID]
-	sv.PrivateURL = s.privateURL(v, s.tailscaleNodes())
+	s.privateURLs(r.Context())(&sv)
 	sv.Provides = v.Spec.RefFields(v.Name)
 	writeJSON(w, 200, sv)
 	return nil
@@ -748,7 +751,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	}
 	resp := map[string]any{"service": s.view(v, nil)}
 	ws := append(s.domainWarnings(r.Context(), nil, body.Spec), s.accessWarnings(r.Context(), v.ID, body.Spec)...)
-	ws = append(ws, s.tailscaleWarnings(body.Spec)...)
+	ws = append(ws, s.tailscaleWarnings(r.Context(), body.Spec)...)
 	if g := body.Spec.Git; g != nil && !strings.HasPrefix(g.Repo, engine.UploadPrefix) && g.Repo != engine.UploadWaiting {
 		switch {
 		case !body.Spec.AutoDeploy:
@@ -1124,7 +1127,7 @@ func (s *Server) domainClash(ctx context.Context, selfID string, sp *spec.Servic
 // that the service doesn't serve already count.
 func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service, rollback bool) error {
 	mine := map[string]bool{}
-	for _, d := range sp.Domains {
+	for _, d := range everyDomain(sp) {
 		if d.Platform() {
 			continue
 		}
@@ -1146,7 +1149,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 			if err != nil {
 				return err
 			}
-			for _, d := range running.Domains {
+			for _, d := range everyDomain(running) {
 				for _, p := range routePaths(d) {
 					delete(fresh, d.Host+p)
 				}
@@ -1162,9 +1165,27 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 		return err
 	}
 	var clashes []string
+	public, private := domainHosts(sp)
+	for _, h := range slices.Concat(public, private) {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(mine)), func(k string) bool { return strings.HasPrefix(k, h+"/") }) {
+			continue // a rollback's, and served already
+		}
+		if s.tailnet != nil && slices.ContainsFunc(s.tailnet.DeviceDomains(), func(d tailnet.DeviceDomain) bool { return d.Host == h }) {
+			clashes = append(clashes, h+" leads to another Tailscale device (Settings → Tailscale)")
+		}
+		// Its DNS points at one place: at everyone's, or the Tailscale network.
+		for _, o := range all {
+			theirs, closed := domainHosts(o.Spec)
+			if slices.Contains(private, h) && slices.Contains(theirs, h) {
+				clashes = append(clashes, fmt.Sprintf("%s is a public domain of %s, so it can't open on Tailscale only", h, target(o)))
+			} else if slices.Contains(public, h) && slices.Contains(closed, h) {
+				clashes = append(clashes, fmt.Sprintf("%s opens on Tailscale only, for %s, so it can't be public", h, target(o)))
+			}
+		}
+	}
 	for _, o := range all {
 		saved := map[string]bool{}
-		for _, d := range o.Spec.Domains {
+		for _, d := range everyDomain(o.Spec) {
 			for _, p := range routePaths(d) {
 				saved[d.Host+p] = true
 				if mine[d.Host+p] {
@@ -1180,7 +1201,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 		if err != nil {
 			return err
 		}
-		for _, d := range live.Domains {
+		for _, d := range everyDomain(live) {
 			for _, p := range routePaths(d) {
 				if fresh[d.Host+p] && !saved[d.Host+p] {
 					clashes = append(clashes, fmt.Sprintf("%s%s is routed to %s.%s.%s until its saved changes are deployed", d.Host, p, o.Project, o.Environment, o.Name))
@@ -1189,7 +1210,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 		}
 	}
 	if ph := s.eng.PanelHost(ctx); ph != "" {
-		for _, d := range sp.Domains {
+		for _, d := range everyDomain(sp) {
 			if strings.EqualFold(d.Host, ph) && slices.ContainsFunc(routePaths(d), func(p string) bool { return mine[d.Host+p] }) {
 				clashes = append(clashes, d.Host+" is the Passify panel's own domain")
 			}
@@ -1206,6 +1227,34 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 // services belong together: one that gives a host up and whose deploy
 // failed must not keep the file from being applied again.
 type stackEnvKey struct{}
+
+// everyDomain is a service's domains, those on the Tailscale network too.
+func everyDomain(sp *spec.Service) []spec.Domain {
+	if len(sp.TailscaleDomains()) == 0 {
+		return sp.Domains
+	}
+	out := slices.Clone(sp.Domains)
+	for _, d := range sp.TailscaleDomains() {
+		out = append(out, spec.Domain{Host: d.Host, Paths: d.Paths, Port: d.Port, Target: d.Target})
+	}
+	return out
+}
+
+// domainHosts are a service's host names: open to everyone, and on the
+// Tailscale network only.
+func domainHosts(sp *spec.Service) (public, private []string) {
+	for _, d := range sp.Domains {
+		if !d.Platform() && !slices.Contains(public, d.Host) {
+			public = append(public, d.Host)
+		}
+	}
+	for _, d := range sp.TailscaleDomains() {
+		if !slices.Contains(private, d.Host) {
+			private = append(private, d.Host)
+		}
+	}
+	return public, private
+}
 
 func routePaths(d spec.Domain) []string {
 	if len(d.Paths) == 0 {

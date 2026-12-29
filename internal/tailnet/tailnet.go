@@ -58,6 +58,8 @@ type Manager struct {
 	panel    http.Handler
 	site     http.Handler
 	siteDial func(ctx context.Context) (net.Conn, error)
+	domains  []Domain
+	devices  map[DeviceDomain]http.Handler // see mainServe
 	onChange func()
 }
 
@@ -140,6 +142,7 @@ func (m *Manager) Config() Config {
 	defer m.mu.Unlock()
 	c := m.cfg
 	c.Tags = slices.Clone(c.Tags)
+	c.Domains = slices.Clone(c.Domains)
 	return c
 }
 
@@ -242,17 +245,13 @@ func (m *Manager) apply() {
 			}
 		}
 	}
-	var sv serve
-	if cfg.Panel {
-		sv.http = m.panel
-	}
 	mw := want{hostname: cfg.Hostname, key: key, tags: strings.Join(tags, ",")}
 	if m.main != nil && (!cfg.Enabled || !same(m.main, mw)) {
 		stop = append(stop, m.main)
 		m.main = nil
 	}
 	if m.main != nil {
-		m.main.setServe(sv)
+		m.main.setServe(m.mainServe())
 	}
 	m.mu.Unlock()
 
@@ -272,7 +271,7 @@ func (m *Manager) apply() {
 		delete(m.names, id)
 	}
 	if cfg.Enabled && m.main == nil {
-		m.main = startNode(m.ctx, mw, filepath.Join(m.dir, "server"), sv, m.log, m.nodeChanged)
+		m.main = startNode(m.ctx, mw, filepath.Join(m.dir, "server"), m.mainServe(), m.log, m.nodeChanged)
 	}
 	for id, w := range wants {
 		if m.nodes[id] == nil {
@@ -511,6 +510,7 @@ func (m *Manager) Dial(ctx context.Context, network, addr string) (net.Conn, err
 
 // ---- private services, through the proxy ----
 
+// serviceKey holds a service's id, or a domain's key (proxy.PrivateDomainKey).
 type serviceKey struct{}
 
 func withService(h http.Handler, id string) http.Handler {
@@ -533,11 +533,7 @@ func siteHandler(dial func(ctx context.Context) (net.Conn, error)) http.Handler 
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(target)
 			r.Out.Host = r.In.Host
-			for k := range r.Out.Header {
-				if strings.HasPrefix(k, "X-Passify-") || strings.HasPrefix(k, "Tailscale-") {
-					r.Out.Header.Del(k)
-				}
-			}
+			dropOwnHeaders(r.Out.Header)
 			id, _ := r.In.Context().Value(serviceKey{}).(string)
 			from, _, _ := net.SplitHostPort(r.In.RemoteAddr)
 			scheme := "http"

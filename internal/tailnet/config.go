@@ -39,6 +39,8 @@ type Config struct {
 	Tags []string `json:"tags,omitempty"`
 	// Panel serves the panel at this server's device name.
 	Panel bool `json:"panel"`
+	// Domains of the owner's that lead to other devices.
+	Domains []DeviceDomain `json:"domains,omitempty"`
 }
 
 // Key kinds, as the API names them.
@@ -88,6 +90,7 @@ func (c *Config) Normalize() {
 		tags = []string{DefaultTag}
 	}
 	c.Tags = tags
+	c.normalizeDomains()
 }
 
 // Validate expects a normalized config.
@@ -106,7 +109,7 @@ func (c Config) Validate() error {
 			return fmt.Errorf("%q is not a tag; tags look like tag:passify", t)
 		}
 	}
-	return nil
+	return c.validateDomains()
 }
 
 // DefaultHostname is passify-<this server's name>.

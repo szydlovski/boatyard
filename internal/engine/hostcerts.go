@@ -84,8 +84,12 @@ func (e *Engine) RemoveHostCertificate(ctx context.Context, host string) error {
 	return e.main.SyncRoutes(ctx)
 }
 
-// RoutesHost reports whether a deployed service serves host over HTTPS.
+// RoutesHost reports whether host is served over HTTPS here, to everyone or
+// on the Tailscale network.
 func (e *Engine) RoutesHost(ctx context.Context, host string) bool {
+	if svcs, err := e.main.st.AllDeployed(ctx); err == nil && slices.Contains(e.privateHosts(svcs), host) {
+		return true
+	}
 	rs, err := e.Routes(ctx)
 	if err != nil {
 		return false

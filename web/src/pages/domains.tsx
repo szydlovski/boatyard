@@ -34,6 +34,7 @@ export function Domains({ embedded }: { embedded?: boolean } = {}) {
   const [filter, setFilter] = useState<"all" | "attention">("all");
   const byId = new Map((services.data ?? []).map((s) => [s.id, s]));
   const dnsByHost = new Map((dns?.hosts ?? []).map((h) => [h.host, h]));
+  const closed = (dns?.hosts ?? []).filter((h) => h.private).length;
   const managed = (dns?.connections.length ?? 0) > 0;
   const grouped = new Map<string, Route[]>();
   // Passify's own sign-in pages on a protected domain aren't a service.
@@ -66,6 +67,7 @@ export function Domains({ embedded }: { embedded?: boolean } = {}) {
           <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
             {routes.data ? <>{domains.length} {domains.length === 1 ? "domain" : "domains"}</> : <Skel w={70} />}
             {needs.length > 0 && <> · <span style={{ color: "var(--warn)" }}>{needs.length} need attention</span></>}
+            {closed > 0 && <> · <Link to="/settings/tailscale">{closed} more on Tailscale only</Link></>}
             {dns && !managed && <> · <Link to="/settings/network">Connect Cloudflare</Link> to manage DNS</>}
           </div>
         </div>

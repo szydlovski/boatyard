@@ -670,6 +670,8 @@ func (t *tools) domains(ctx context.Context, _ *sdk.CallToolRequest, in domainsI
 		Spec struct {
 			Domains []any `json:"domains"`
 		} `json:"spec"`
+		PrivateURL     string `json:"privateUrl"`
+		PrivateDomains []any  `json:"privateDomains"`
 	}
 	if err := t.c.JSON(ctx, "GET", "/services/"+esc(in.Service), nil, nil, &svc); err != nil {
 		return nil, nil, err
@@ -686,6 +688,12 @@ func (t *tools) domains(ctx context.Context, _ *sdk.CallToolRequest, in domainsI
 	if len(svc.URLs) > 0 {
 		out["urls"] = svc.URLs
 	}
+	if svc.PrivateURL != "" {
+		out["privateUrl"] = svc.PrivateURL
+	}
+	if len(svc.PrivateDomains) > 0 {
+		out["tailscaleDomains"] = svc.PrivateDomains
+	}
 	if slices.ContainsFunc(svc.Spec.Domains, func(d any) bool { m, _ := d.(map[string]any); return m["uptime"] != nil }) {
 		var up struct {
 			Targets []struct {
@@ -699,7 +707,7 @@ func (t *tools) domains(ctx context.Context, _ *sdk.CallToolRequest, in domainsI
 			out["uptime24h"] = up.Targets
 		}
 	}
-	if len(svc.Spec.Domains) == 0 && svc.Kind != "static" {
+	if len(svc.Spec.Domains) == 0 && svc.PrivateURL == "" && svc.Kind != "static" {
 		out["note"] = "this service has no domains; add some to spec.domains with update_spec"
 	}
 	return jsonResult(Redact(out))

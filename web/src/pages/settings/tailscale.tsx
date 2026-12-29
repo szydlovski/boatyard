@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Tailscale, type TailscaleInput, type TailscaleNode } from "../../api";
+import { api, type DeviceDomain, type Tailscale, type TailscaleInput, type TailscaleNode } from "../../api";
 import { describeError, Icon, useConfirm, useToast } from "../../ui";
 import { copyText } from "../../clipboard";
 import { Waiting } from "../../loading";
+import { PrivateDomainStatus } from "../service/tailscale";
 
 const ADMIN = "https://console.tailscale.com/admin";
 const Out = ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
@@ -46,7 +47,8 @@ export function TailscaleSection() {
   if (!v.enabled) return <Join v={v} />;
   return <>
     <ThisServer v={v} />
-    {v.device.state === "running" && <PrivateServices v={v} />}
+    {(v.device.state === "running" || v.domains.length > 0) && <Domains v={v} />}
+    {v.device.state === "running" && v.services.length > 0 && <PrivateServices v={v} />}
     {v.device.state === "running" && <Rules v={v} />}
     <KeyCard key={v.keyKind + (v.tags ?? []).join()} v={v} />
     {v.device.state === "running" && <Devices v={v} />}
@@ -72,7 +74,7 @@ function Join({ v }: { v: Tailscale }) {
       </div>
       <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 13, display: "flex", flexDirection: "column", gap: 4 }}>
         <li>backups go straight to a NAS at home</li>
-        <li>this panel, or a service you mark private, opens only from your own devices</li>
+        <li>this panel, or any domain of yours, opens only from your own devices</li>
         <li>an app can use a device there, such as files on the NAS, but only the ones you name</li>
       </ul>
       <label className="field"><span>Name of this server there</span>
@@ -82,7 +84,7 @@ function Join({ v }: { v: Tailscale }) {
         <button type="button" role="radio" aria-checked={how === "key"} className={how === "key" ? "on" : ""} onClick={() => setHow("key")}>Use a key</button>
       </div>
       {how === "link"
-        ? <div className="muted" style={{ fontSize: 13 }}>You get a link to open and sign in with your Tailscale account. Each private service needs that once too, and Tailscale asks again after about six months unless you turn key expiry off there.</div>
+        ? <div className="muted" style={{ fontSize: 13 }}>You get a link to open and sign in with your Tailscale account. Tailscale asks again after about six months unless you turn key expiry off there.</div>
         : <KeyField v={v} value={key} onChange={setKey} />}
       <div><button type="submit" className="btn primary" disabled={busy || !name.trim() || (how === "key" && !key && !v.keyKind)}>{busy ? <><span className="spinner" /> Connecting…</> : "Connect"}</button></div>
     </form>
@@ -116,6 +118,7 @@ function ThisServer({ v }: { v: Tailscale }) {
       This server and its private services sign out, and Passify forgets the key. They stay listed as expired under Machines in Tailscale until you remove them there.
       {v.reach.length > 0 && <> These stop working: {[...new Set(v.reach.map((r) => r.from))].join(", ")}.</>}
       {v.services.length > 0 && <> Private addresses of {v.services.map((s) => s.service).join(", ")} stop answering.</>}
+      {v.domains.length > 0 && <> These domains stop answering: {v.domains.map((d) => d.host).join(", ")}.</>}
       {v.panelUrl && location.hostname === n.name && <b> You are using the panel through Tailscale now, so you'd lose this page.</b>}
     </>,
     run: async () => { qc.setQueryData(["tailscale"], await api.leaveTailscale()); },
@@ -161,12 +164,68 @@ function ThisServer({ v }: { v: Tailscale }) {
   );
 }
 
+const none: DeviceDomain = { host: "", device: "", port: 0 };
+
+// Domains lists the owner's domains that only open on the network, and keeps
+// the ones that lead to another device there.
+function Domains({ v }: { v: Tailscale }) {
+  const { busy, save } = useSave();
+  const ask = useConfirm();
+  const [add, setAdd] = useState<DeviceDomain | null>(null);
+  const devices: DeviceDomain[] = v.domains.filter((d) => d.device).map((d) => ({ host: d.host, device: d.device!, port: d.port!, ...(d.deviceHttps ? { https: true } : {}) }));
+  const remove = (host: string) => void ask({
+    title: `Remove ${host}?`, confirmLabel: "Remove", busyLabel: "Removing", danger: true,
+    body: <>It stops answering, and Passify removes the DNS record it made for it.</>,
+    run: async () => { if (!await save({ domains: devices.filter((d) => d.host !== host) })) throw new Error("It wasn't removed"); },
+  });
+  const change = (x: Partial<DeviceDomain>) => setAdd((d) => ({ ...(d ?? none), ...x }));
+  return (
+    <div className="card card-pad">
+      <div className="card-head">
+        <div>
+          <div className="card-title">Domains only your devices open</div>
+          <div className="muted" style={{ fontSize: 13 }}>They point at this server's address here, and Passify passes visits on. For a service, add the domain on its Domains page; for another device, such as a NAS, add it here.</div>
+        </div>
+        {!add && <button type="button" className="btn sm" onClick={() => setAdd(none)}><Icon name="plus" size={13} /> Domain for a device</button>}
+      </div>
+      {v.domains.map((d) => (
+        <div key={d.host} style={{ display: "flex", gap: 12, alignItems: "flex-start", fontSize: 13 }}>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+            <PrivateDomainStatus state={d} ip={v.device.ips?.[0]} />
+            <span className="muted">Leads to {d.service ? <Link to={`/p/${d.service.split(".").join("/")}/domains`}>{d.service}</Link> : <span className="mono">{d.deviceHttps ? "https://" : ""}{d.device}:{d.port}</span>}</span>
+          </div>
+          {d.device && <button type="button" className="icon-btn" disabled={busy} aria-label={`Remove ${d.host}`} title="Remove" onClick={() => remove(d.host)}><Icon name="x" size={15} /></button>}
+        </div>
+      ))}
+      {add && (
+        <form style={{ display: "flex", flexDirection: "column", gap: 12 }} onSubmit={(e) => { e.preventDefault(); void save({ domains: [...devices, add] }, "Added").then((ok) => { if (ok) setAdd(null); }); }}>
+          <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+            <label className="field" style={{ flex: "3 1 200px" }}><span>Domain</span>
+              <input className="input" value={add.host} autoFocus placeholder="nas.example.com" onChange={(e) => change({ host: e.target.value.trim().toLowerCase() })} /></label>
+            <label className="field" style={{ flex: "2 1 160px" }}><span>Device or its 100.x address</span>
+              <input className="input mono" value={add.device} list="domain-devices" placeholder="nas" onChange={(e) => change({ device: e.target.value.trim().toLowerCase() })} /></label>
+            <label className="field" style={{ flex: "1 1 80px" }}><span>Port</span>
+              <input className="input mono" value={add.port || ""} inputMode="numeric" placeholder="5000" onChange={(e) => change({ port: Number(e.target.value.replace(/\D/g, "")) })} /></label>
+          </div>
+          <datalist id="domain-devices">{v.devices.map((d) => <option key={d.fullName} value={d.name} />)}</datalist>
+          <label className="check"><input type="checkbox" checked={!!add.https} onChange={(e) => change({ https: e.target.checked || undefined })} /> The device itself answers over https:// on that port</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="submit" className="btn primary" disabled={busy || !add.host || !add.device || !add.port}>{busy ? <><span className="spinner" /> Adding…</> : "Add"}</button>
+            <button type="button" className="btn" onClick={() => setAdd(null)}>Cancel</button>
+          </div>
+          <div className="faint" style={{ fontSize: 12 }}>Everyone on your network who reaches this server can open it, even if your Tailscale rules keep them from the device itself.</div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function PrivateServices({ v }: { v: Tailscale }) {
   return (
     <div className="card card-pad">
       <div>
-        <div className="card-title">Private services</div>
-        <div className="muted" style={{ fontSize: 13 }}>Give a service a private address on its Domains page, under Tailscale. Each is a device of its own there.</div>
+        <div className="card-title">Services that are devices of their own</div>
+        <div className="muted" style={{ fontSize: 13 }}>Only needed for Tailscale rules of their own, or a database. Set on the service's Domains page, under Tailscale.</div>
       </div>
       {v.services.map((s) => (
         <div key={s.serviceId} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
@@ -219,7 +278,7 @@ function KeyCard({ v }: { v: Tailscale }) {
         <div>
           <div className="card-title">Joining by itself</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            {v.keyKind === "oauth" ? "An OAuth client is saved: new private services join without you." : v.keyKind === "auth" ? "An auth key is saved. It expires within 90 days; an OAuth client doesn't." : "No key is saved: each new private service shows a link to sign in with."}
+            {v.keyKind === "oauth" ? "An OAuth client is saved: new private services join without you." : v.keyKind === "auth" ? "An auth key is saved. It expires within 90 days; an OAuth client doesn't." : "No key is saved: a service that becomes a device of its own shows a link to sign in with. Domains need none."}
           </div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>

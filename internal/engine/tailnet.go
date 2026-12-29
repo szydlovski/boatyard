@@ -39,10 +39,17 @@ type Tailnet interface {
 	FullName(device string) string
 	DialDevice(ctx context.Context, device string, port int) (net.Conn, error)
 	SetServices(list []tailnet.Service, known map[string]bool)
+	// Address is this server's there, "" while it has none.
+	Address() string
+	// DeviceDomains are the owner's domains that lead to other devices.
+	DeviceDomains() []tailnet.DeviceDomain
+	SetDomains(list []tailnet.Domain)
 }
 
 type tailnetState struct {
 	net Tailnet // nil: none
+	// certSoon: a private domain may need a certificate; may be nil.
+	certSoon func()
 
 	mu sync.Mutex
 	// early is what services on their way (a deploy that runs now) may
@@ -128,6 +135,7 @@ func (e *Engine) syncPrivate(ctx context.Context, svcs []store.Service) {
 		list = append(list, v)
 	}
 	e.caddy.SetPrivate(e.privateRoutes(ctx, svcs, addrs))
+	e.syncPrivateDomains(ctx, svcs)
 	all, err := e.st.Services(ctx, store.ServiceFilter{})
 	if err != nil {
 		return // a device is only removed when its service surely is
@@ -142,12 +150,25 @@ func (e *Engine) syncPrivate(ctx context.Context, svcs []store.Service) {
 func (e *Engine) privateRoutes(ctx context.Context, svcs []store.Service, addrs map[string]store.MeshAddr) []proxy.Route {
 	var out []proxy.Route
 	for _, s := range svcs {
-		p := s.Spec.PrivateAddress()
-		if p == nil || s.Kind == spec.KindDatabase {
+		if s.Kind == spec.KindDatabase {
 			continue
 		}
-		if r, ok := e.routeTo(ctx, s, p.Target, p.Port, addrs); ok {
+		add := func(target string, port int, host string, paths []string) {
+			r, ok := e.routeTo(ctx, s, target, port, addrs)
+			if !ok {
+				return
+			}
+			if s.Kind == spec.KindBucket && port == spec.BucketWebPort {
+				r.UpstreamHost = bucketWebHost(s.Spec.Bucket) // the only name the storage server has for it
+			}
+			r.Host, r.Paths = host, paths
 			out = append(out, r)
+		}
+		if p := s.Spec.PrivateAddress(); p != nil {
+			add(p.Target, p.Port, "", nil)
+		}
+		for _, d := range s.Spec.TailscaleDomains() {
+			add(d.Target, d.Port, d.Host, d.Paths)
 		}
 	}
 	return out

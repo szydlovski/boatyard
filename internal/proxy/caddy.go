@@ -66,6 +66,8 @@ type PEMCert struct {
 	Cert  string
 	Key   string
 	Names []string // the names it covers, e.g. *.passify.example.com
+	// NotAfter is when it ends, for whoever lists it.
+	NotAfter time.Time
 }
 
 // Covers reports whether the certificate is valid for host.

@@ -27,7 +27,7 @@ func TestHostCertificates(t *testing.T) {
 	}
 	// Only a certificate that can be served reaches the proxy: for the
 	// others the proxy keeps getting its own.
-	got := e.loadedCerts(ctx, "")
+	got := e.allCerts(ctx, "")
 	if len(got) != 1 || !got[0].Covers("shop.example.com") || got[0].Covers("www.shop.example.com") {
 		t.Fatalf("loaded %+v", got)
 	}
@@ -35,7 +35,7 @@ func TestHostCertificates(t *testing.T) {
 	if err := e.SetHostCertStatus(ctx, "shop.example.com", CertStatus{State: "error", Message: "no"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.loadedCerts(ctx, ""); len(got) != 1 {
+	if got := e.allCerts(ctx, ""); len(got) != 1 {
 		t.Fatalf("a failed renewal dropped the certificate: %+v", got)
 	}
 	all, _ := e.HostCerts(ctx)

@@ -90,6 +90,11 @@ func (e *Engine) PanelClash(ctx context.Context, host string) (store.Service, bo
 				return s, true
 			}
 		}
+		for _, d := range s.Spec.TailscaleDomains() {
+			if strings.EqualFold(d.Host, host) {
+				return s, true
+			}
+		}
 	}
 	return store.Service{}, false
 }
