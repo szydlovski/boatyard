@@ -35,5 +35,6 @@
 
 **Not tested**
 
-- The whole way on a real Tailscale network with real Cloudflare DNS and Let's
-  Encrypt. Tests use a stand-in for each.
+- A domain for another device, on a real Tailscale network. Tests use a
+  stand-in. Domains for services were tried on a real network, with real
+  Cloudflare DNS and Let's Encrypt.
