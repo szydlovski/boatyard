@@ -705,6 +705,12 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 		for _, d := range sp.Database.Databases {
 			known = append(known, d.Name)
 		}
+		v.Spec = sp
+		there, err := s.eng.ServerDatabases(r.Context(), v, true) // an app may have made more
+		if err != nil {
+			return errf(409, "unavailable", "", "%s doesn't answer: %s", target(v), err)
+		}
+		known = append(known, there...)
 	default:
 		return errf(400, "invalid", "", "%s is not a database service with databases", target(v))
 	}
@@ -747,6 +753,9 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 		if src.noSafety {
 			rep.Logf("not keeping what is there now, as asked")
 		} else {
+			if err := s.backups.RoomToSave(ctx, src.run, src.file); err != nil {
+				return fmt.Errorf("%w; nothing was changed. Free some space, or restore without keeping a copy (noSafetyCopy)", err)
+			}
 			name := db
 			if inStack {
 				name = part + "/" + db
@@ -789,8 +798,8 @@ func (s *Server) restoreVolume(w http.ResponseWriter, r *http.Request, v store.S
 	}
 	return s.restoreFile(w, r, v, src, "volume", "replacing the contents of "+vol,
 		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveVolume(ctx, v, vol, dv) },
-		func(ctx context.Context, rc io.Reader, _ io.Writer) error {
-			return s.eng.RestoreVolume(ctx, v.ID, dv, rc)
+		func(ctx context.Context, open backup.Opener, _ io.Writer) error {
+			return s.eng.RestoreVolume(ctx, v.ID, dv, open)
 		})
 }
 
@@ -805,9 +814,9 @@ func (s *Server) restoreBucket(w http.ResponseWriter, r *http.Request, v store.S
 	}
 	return s.restoreFile(w, r, v, src, "files", "writing them into "+sp.Bucket.Name+"; other files there stay",
 		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveBucket(ctx, v, sp.Bucket) },
-		func(ctx context.Context, rc io.Reader, log io.Writer) error {
+		reading(func(ctx context.Context, rc io.Reader, log io.Writer) error {
 			return s.eng.RestoreBucket(ctx, v.ID, sp.Bucket, rc, log)
-		})
+		}))
 }
 
 // restoreSQLite puts one SQLite file back; the volume's other files stay.
@@ -826,14 +835,26 @@ func (s *Server) restoreSQLite(w http.ResponseWriter, r *http.Request, v store.S
 	}
 	return s.restoreFile(w, r, v, src, "SQLite database", "replacing "+name,
 		func(ctx context.Context) (backup.Opener, error) { return s.backups.SaveSQLite(ctx, v, name, dv, path) },
-		func(ctx context.Context, rc io.Reader, _ io.Writer) error {
+		reading(func(ctx context.Context, rc io.Reader, _ io.Writer) error {
 			return s.eng.RestoreSQLite(ctx, v.ID, dv, path, rc)
-		})
+		}))
+}
+
+// reading is a restore that reads the backup once.
+func reading(restore func(context.Context, io.Reader, io.Writer) error) func(context.Context, backup.Opener, io.Writer) error {
+	return func(ctx context.Context, open backup.Opener, log io.Writer) error {
+		rc, err := open()
+		if err != nil {
+			return err
+		}
+		defer rc.Close()
+		return restore(ctx, rc, log)
+	}
 }
 
 // restoreFile runs a restore from a backup file as an operation: save keeps
 // what is there now, and when restore fails, that is put back.
-func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Service, src backupFile, what, doing string, save func(ctx context.Context) (backup.Opener, error), restore func(ctx context.Context, r io.Reader, log io.Writer) error) error {
+func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Service, src backupFile, what, doing string, save func(ctx context.Context) (backup.Opener, error), restore func(ctx context.Context, open backup.Opener, log io.Writer) error) error {
 	op, err := s.runner.Start(r.Context(), ops.Request{
 		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "restore", Actor: actor(r),
 		Steps: []string{"Fetch backup", "Restore " + what}, IdemKey: r.Header.Get("Idempotency-Key"),
@@ -855,15 +876,8 @@ func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Ser
 		rep.Logf("%s", doing)
 		lw := rep.Writer()
 		defer lw.Flush()
-		put := func(ctx context.Context, open backup.Opener) error {
-			rc, err := open()
-			if err != nil {
-				return err
-			}
-			defer rc.Close()
-			return restore(ctx, rc, lw)
-		}
-		if err = put(ctx, open); err == nil || old == nil {
+		put := func(ctx context.Context, open backup.Opener) error { return restore(ctx, open, lw) }
+		if err = put(ctx, open); err == nil || old == nil || errors.Is(err, engine.ErrUntouched) {
 			return err
 		}
 		rep.Logf("that failed: %s; putting back what was there", err)

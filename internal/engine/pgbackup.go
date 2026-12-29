@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // Postgres dumps and restores run pg_dump / pg_restore inside the service's
@@ -20,6 +21,14 @@ var pgNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$-]{0,62}$`)
 
 // ValidPGName reports whether name is safe as a database or role name.
 func ValidPGName(name string) bool { return pgNameRe.MatchString(name) }
+
+// dumpable reports whether the dump tools take a database name as it is,
+// also one that an app gave and Passify wouldn't.
+func dumpable(name string) bool {
+	return name != "" && len(name) <= 64 && utf8.ValidString(name) && name[0] != '-' && !strings.ContainsFunc(name, func(r rune) bool {
+		return r < ' ' || r == 0x7f || strings.ContainsRune(`=/\\"'`+"`", r)
+	})
+}
 
 // pgContainer finds the container to run a database tool in: a database
 // service's live container, or a compose service ("<id>/<service>").
@@ -107,7 +116,7 @@ func (e *Engine) DumpPostgres(ctx context.Context, serviceID, admin, db string, 
 		}
 		ctx = cctx
 	}
-	if !ValidPGName(admin) || !ValidPGName(db) {
+	if !ValidPGName(admin) || !dumpable(db) {
 		return fmt.Errorf("invalid database or user name %q/%q", db, admin)
 	}
 	ctr, err := e.pgContainer(ctx, serviceID)

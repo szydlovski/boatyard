@@ -31,8 +31,11 @@ import (
 type fakeEngine struct {
 	mu        sync.Mutex
 	restored  map[string][]byte
-	fail      string // database whose dump fails
-	badBucket bool   // dumps of buckets are cut short
+	fail      string            // database whose dump fails
+	badBucket bool              // dumps of buckets are cut short
+	there     []string          // the databases the server really holds
+	unlisted  error             // why it doesn't say
+	folders   map[string]string // the folders of a stack
 }
 
 func (f *fakeEngine) DumpDatabase(_ context.Context, _ string, d *spec.DB, db string, w io.Writer) error {
@@ -141,7 +144,23 @@ func (f *fakeEngine) DumpSQLite(_ context.Context, _, vol, file string, w io.Wri
 	return sqlitefile.Dump(context.Background(), filepath.Join(dir, "a.db"), w)
 }
 
-func (f *fakeEngine) RestoreVolume(_ context.Context, _, name string, r io.Reader) error {
+func (f *fakeEngine) ServiceFolders(context.Context, store.Service) (map[string]string, error) {
+	return f.folders, nil
+}
+
+func (f *fakeEngine) ServerDatabases(_ context.Context, _ store.Service, fresh bool) ([]string, error) {
+	if fresh && f.unlisted != nil {
+		return nil, f.unlisted
+	}
+	return f.there, nil
+}
+
+func (f *fakeEngine) RestoreVolume(_ context.Context, _, name string, open func() (io.ReadCloser, error)) error {
+	r, err := open()
+	if err != nil {
+		return err
+	}
+	defer r.Close()
 	return f.keep("vol:"+name, r)
 }
 
@@ -384,7 +403,7 @@ func TestAppBackupsAreOptIn(t *testing.T) {
 		if strings.HasPrefix(n, "pg-") {
 			err = e.eng.RestoreDatabase(ctx, "", &spec.DB{User: "postgres"}, "extra", false, rc, io.Discard)
 		} else {
-			err = e.eng.RestoreVolume(ctx, "", "uploads", rc)
+			err = e.eng.RestoreVolume(ctx, "", "uploads", func() (io.ReadCloser, error) { return rc, nil })
 		}
 		rc.Close()
 		if err != nil {

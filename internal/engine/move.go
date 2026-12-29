@@ -845,13 +845,13 @@ func copyVolume(ctx context.Context, rep *ops.Reporter, x, y *Engine, id string,
 	pr, pw := io.Pipe()
 	n := &counted{w: pw}
 	g.Go(func() error {
-		err := runDocker(xctx, nil, n, "run", "--rm", "--label", LabelMove+"="+id, "--network", "none", "-v", v.Volume+":/v:ro", volumeHelperImage,
+		err := runDocker(xctx, nil, n, "run", "--rm", "--log-driver", "none", "--label", LabelMove+"="+id, "--network", "none", "-v", v.Volume+":/v:ro", volumeHelperImage,
 			"sh", "-c", "set -o pipefail; tar -C /v -cf - . | gzip -1")
 		_ = pw.CloseWithError(err)
 		return err
 	})
 	g.Go(func() error {
-		err := runDocker(yctx2, pr, io.Discard, "run", "--rm", "-i", "--label", LabelMove+"="+id, "--network", "none", "-v", v.Volume+":/v", volumeHelperImage,
+		err := runDocker(yctx2, pr, io.Discard, "run", "--rm", "-i", "--log-driver", "none", "--label", LabelMove+"="+id, "--network", "none", "-v", v.Volume+":/v", volumeHelperImage,
 			"tar", "-C", "/v", "-xzf", "-")
 		_ = pr.CloseWithError(cmpErr(err, io.ErrClosedPipe))
 		return err

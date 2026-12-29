@@ -376,6 +376,33 @@ func (s *Service) OnSharedServer() bool { return s.IsShared() || s.IsSharedBucke
 // SQL reports whether the engine has databases and users.
 func (d *DB) HasDatabases() bool { return d.Engine != EngineRedis }
 
+// systemDatabases are the databases each engine keeps for itself.
+var systemDatabases = map[string][]string{
+	EngineMySQL:   {"mysql", "sys", "information_schema", "performance_schema"},
+	EngineMariaDB: {"mysql", "sys", "information_schema", "performance_schema"},
+	EngineMongo:   {"admin", "config", "local"},
+	// "postgres" is there from the start too, but it is an ordinary one.
+	EnginePostgres: {"template0", "template1"},
+}
+
+// SystemDatabase reports whether an engine keeps a database of that name for
+// itself. It can't be emptied, and so not be restored over.
+func SystemDatabase(engine, name string) bool {
+	if engine == "" {
+		engine = EnginePostgres
+	}
+	return slices.ContainsFunc(systemDatabases[engine], func(s string) bool { return strings.EqualFold(s, name) })
+}
+
+// DefaultDatabase is the database a service gets when nobody names one: its
+// own name, or "app" where the engine has that for itself.
+func DefaultDatabase(engine, service string) string {
+	if n := strings.ReplaceAll(service, "-", "_"); !SystemDatabase(engine, n) {
+		return n
+	}
+	return "app"
+}
+
 // Upgrade rewrites a pre-engine Postgres spec as a database spec. Stored
 // revisions are upgraded when read, so old and new compare equal.
 func (s *Service) Upgrade() {
@@ -569,7 +596,7 @@ func (s *Service) Normalize(name string) {
 				}
 			}
 			if db.Database == "" {
-				db.Database = strings.ReplaceAll(name, "-", "_")
+				db.Database = DefaultDatabase(db.Engine, name)
 			}
 		} else {
 			db.User, db.Database, db.Databases = "", "", nil

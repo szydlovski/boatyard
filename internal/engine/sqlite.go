@@ -34,7 +34,7 @@ func (e *Engine) FindSQLite(ctx context.Context, serviceID, vol string) ([]SQLit
 		return nil, err
 	}
 	var out bytes.Buffer
-	if err := runDocker(ctx, nil, &out, "run", "--rm", "--network", "none", "-v", vol+":/v:ro", volumeHelperImage, "sh", "-c", findSQLite); err != nil {
+	if err := e.inVolume(ctx, vol, false, nil, &out, findSQLite); err != nil {
 		return nil, err
 	}
 	files := []SQLiteFile{}
@@ -62,8 +62,7 @@ func (e *Engine) DumpSQLite(ctx context.Context, serviceID, vol, path string, w 
 		return err
 	}
 	defer self.Close()
-	err = runDocker(ctx, self, w, "run", "--rm", "-i", "--network", "none", "-v", vol+":/v", volumeHelperImage,
-		"sh", "-c", `cat > /passifyd && chmod 700 /passifyd && exec /passifyd `+sqlitefile.DumpArg+` "/v/$1"`, "sh", path)
+	err = e.inVolume(ctx, vol, true, self, w, `cat > /passifyd && chmod 700 /passifyd && exec /passifyd `+sqlitefile.DumpArg+` "/v/$1"`, path)
 	if err != nil && strings.Contains(err.Error(), "Exec format error") {
 		return errors.New("the app's server has another processor type than Passify's, so its SQLite databases can't be copied; back up the whole volume instead")
 	}
@@ -108,8 +107,7 @@ func (e *Engine) RestoreSQLite(ctx context.Context, serviceID, vol, path string,
 	if err := volumeFree(ctx, vol); err != nil {
 		return err
 	}
-	if err := runDocker(ctx, r, io.Discard, "run", "--rm", "-i", "--network", "none", "-v", vol+":/v", volumeHelperImage,
-		"sh", "-c", restoreSQLite, "sh", path); err != nil {
+	if err := e.inVolume(ctx, vol, true, r, io.Discard, restoreSQLite, path); err != nil {
 		return fmt.Errorf("restore %s: %w", path, err)
 	}
 	return nil

@@ -145,7 +145,7 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	case spec.EngineMongo:
 		env := map[string]string{"PFY_U": scratch.User, "PFY_P": scratch.Password}
 		if err := dockerExec(ctx, name, env, r, log,
-			`exec mongorestore --quiet `+mongoAuth+` --archive --gzip --nsFrom '$db$.$coll$' --nsTo 'drill.$coll$'`); err != nil {
+			mongoRestore(` --nsFrom '$db$.$coll$' --nsTo 'drill.$coll$'`)); err != nil {
 			return DrillResult{}, fmt.Errorf("restore: %w", err)
 		}
 		if err := dockerExec(ctx, name, env, nil, &out, `exec mongosh --quiet --norc `+mongoAuth+` --eval '

@@ -199,10 +199,14 @@ ALTER DATABASE app CONNECTION LIMIT 77; REVOKE ALL ON DATABASE app FROM PUBLIC; 
 			for range 4 {
 				<-done
 			}
-			if err != nil || !strings.Contains(log.String(), "stays on the database server as app__passify_old") {
+			if err == nil || !strings.Contains(err.Error(), "stays on the database server as app__passify_old") {
 				t.Fatalf("%v\n%s", err, log.String())
 			}
-			// The next restore keeps it first.
+			// A restore that keeps nothing doesn't drop it, the next one
+			// saves it first.
+			if err := e.ReplaceDatabase(ctx, "x", d, "app", opener(dump.Bytes()), nil, &log); err == nil || !strings.Contains(err.Error(), "nothing was changed") {
+				t.Fatalf("%v\n%s", err, log.String())
+			}
 			n := 0
 			if err := e.ReplaceDatabase(ctx, "x", d, "app", opener(dump.Bytes()), func(_ context.Context, dump func(io.Writer) error) (func() (io.ReadCloser, error), error) {
 				n++

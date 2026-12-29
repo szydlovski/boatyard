@@ -159,6 +159,7 @@ type shared struct {
 
 	held atomic.Bool // see HoldRoutes
 
+	dbLists    sync.Map     // service id → *dbList: the databases its server holds
 	websites   sync.Map     // service id → what its bucket's website was last set to
 	upgradeMu  sync.Mutex   // serializes changes to the stored database upgrades
 	addrMu     sync.Mutex   // serializes picking addresses in the mesh

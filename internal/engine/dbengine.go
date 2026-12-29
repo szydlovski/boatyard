@@ -176,17 +176,22 @@ func (e *Engine) DumpDatabase(ctx context.Context, serviceID string, d *spec.DB,
 	}
 	switch d.Engine {
 	case spec.EngineMySQL, spec.EngineMariaDB:
-		if !ValidPGName(db) {
+		if !dumpable(db) {
 			return fmt.Errorf("invalid database name %q", db)
 		}
 		ctr, err := e.pgContainer(ctx, serviceID)
 		if err != nil {
 			return err
 		}
-		return dockerExec(ctx, ctr, map[string]string{"MYSQL_PWD": d.Password, "PFY_U": mysqlAdmin(d), "PFY_D": db}, nil, w,
-			`exec "$(command -v mariadb-dump || command -v mysqldump)" -u"$PFY_U" -h 127.0.0.1 --single-transaction --routines --triggers --events --no-tablespaces "$PFY_D"`)
+		skip := ""
+		if strings.EqualFold(db, "mysql") {
+			skip = mysqlOwnTables
+		}
+		return dockerExec(ctx, ctr, map[string]string{"MYSQL_PWD": d.Password, "PFY_U": mysqlAdmin(d), "PFY_D": db, "PFY_SKIP": skip}, nil, w,
+			`for t in $PFY_SKIP; do set -- "$@" "--ignore-table=mysql.$t"; done
+exec "$(command -v mariadb-dump || command -v mysqldump)" -u"$PFY_U" -h 127.0.0.1 --single-transaction --routines --triggers --events --no-tablespaces "$@" "$PFY_D"`)
 	case spec.EngineMongo:
-		if !ValidPGName(db) {
+		if !dumpable(db) {
 			return fmt.Errorf("invalid database name %q", db)
 		}
 		ctr, err := e.pgContainer(ctx, serviceID)
@@ -200,6 +205,20 @@ func (e *Engine) DumpDatabase(ctx context.Context, serviceID string, d *spec.DB,
 	}
 	return e.DumpPostgres(ctx, serviceID, d.User, db, w)
 }
+
+// mysqlOwnTables are the server's own tables in the database "mysql". Older
+// versions put the tables of a service of that name there too: a dump has
+// those alone, since the server's can't be loaded into another database.
+const mysqlOwnTables = "column_stats columns_priv component db default_roles engine_cost event func general_log " +
+	"global_grants global_priv gtid_executed gtid_slave_pos help_category help_keyword help_relation " +
+	"help_topic host index_stats innodb_ddl_log innodb_dynamic_metadata innodb_index_stats " +
+	"innodb_table_stats ndb_binlog_index password_history plugin proc procs_priv proxies_priv " +
+	"replication_asynchronous_connection_failover " +
+	"replication_asynchronous_connection_failover_managed replication_group_configuration_version " +
+	"replication_group_member_actions role_edges roles_mapping server_cost servers slave_master_info " +
+	"slave_relay_log_info slave_worker_info slow_log table_stats tables_priv time_zone " +
+	"time_zone_leap_second time_zone_name time_zone_transition time_zone_transition_type " +
+	"transaction_registry user"
 
 // VerifyDatabaseDump checks that a dump is complete: pg_restore reads it
 // whole, a MySQL dump ends with its "Dump completed" line, a MongoDB
@@ -253,6 +272,26 @@ func verifyMySQLDump(r io.Reader) error {
 
 // mongoArchiveMagic opens every mongodump archive (little-endian 0x8199e26d).
 var mongoArchiveMagic = []byte{0x6d, 0xe2, 0x99, 0x81}
+
+// mongoRestore is the script that loads an archive. Documents that a
+// validator refuses today are in the database all the same (they are older
+// than it), so they are loaded as they are. mongorestore ends well also when
+// documents didn't load, and only says how many.
+func mongoRestore(options string) string {
+	return `{ mongorestore ` + mongoAuth + ` --archive --gzip --bypassDocumentValidation` + options + ` 2>&1 >/dev/null; echo "ended with $?"; } | awk '
+/^ended with [0-9]+$/ { code = $3; next }
+/document\(s\) failed to restore/ { for (i = 2; i <= NF; i++) if ($i == "document(s)" && $(i+1) == "failed" && $(i-1) > 0) lost = $(i-1) }
+/error|Failed|failed/ { if (n < 20 && $0 !~ / 0 document\(s\) failed/) said[n++] = $0; else tail = $0 }
+{ last = $0 }
+END {
+  if (code == 0 && !lost) exit 0
+  for (i = 0; i < n; i++) print said[i] > "/dev/stderr"
+  if (tail != "") print tail > "/dev/stderr"
+  if (!n) print last > "/dev/stderr"
+  if (lost) print lost " documents of the backup did not load" > "/dev/stderr"
+  exit (code > 0 ? code : 1)
+}'`
+}
 
 func verifyMongoDump(r io.Reader) error {
 	zr, err := gzip.NewReader(r)
@@ -320,7 +359,7 @@ func (e *Engine) RestoreDatabase(ctx context.Context, serviceID string, d *spec.
 			drop = ""
 		}
 		return dockerExec(ctx, ctr, map[string]string{"PFY_U": d.User, "PFY_P": d.Password, "PFY_D": db}, r, log,
-			`exec mongorestore --quiet `+mongoAuth+` --archive --gzip`+drop+` --nsFrom '$db$.$coll$' --nsTo "$PFY_D"'.$coll$'`)
+			mongoRestore(drop+` --nsFrom '$db$.$coll$' --nsTo "$PFY_D"'.$coll$'`))
 	case spec.EngineRedis:
 		return errors.New("redis is restored from its data volume")
 	}

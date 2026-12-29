@@ -98,7 +98,7 @@ func TestDrillVolumeElsewhere(t *testing.T) {
 	}
 	on(here, "echo mine > /v/main")
 	on(other.host, "echo changed > /v/a; echo new > /v/b")
-	if err := e.RestoreVolume(ctx, "svc_there", vol, bytes.NewReader(dump.Bytes())); err != nil {
+	if err := e.RestoreVolume(ctx, "svc_there", vol, opener(dump.Bytes())); err != nil {
 		t.Fatal(err)
 	}
 	if got := on(other.host, "cat /v/*"); got != "precious" {
@@ -115,7 +115,7 @@ func TestDrillVolumeElsewhere(t *testing.T) {
 	if err := errors.Join(tw.WriteHeader(&tar.Header{Name: "./", Typeflag: tar.TypeDir, Mode: 0o755}), tw.Close(), gz.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.RestoreVolume(ctx, "svc_there", vol, &empty); err == nil || !strings.Contains(err.Error(), "no files") {
+	if err := e.RestoreVolume(ctx, "svc_there", vol, opener(empty.Bytes())); err == nil || !strings.Contains(err.Error(), "no files") {
 		t.Errorf("empty archive: %v", err)
 	}
 	if got := on(other.host, "cat /v/*"); got != "precious" {

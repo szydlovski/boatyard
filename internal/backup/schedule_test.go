@@ -198,3 +198,57 @@ func TestSaveReplaced(t *testing.T) {
 		t.Fatal("still there after a week")
 	}
 }
+
+// What an app made itself on its database server is backed up with the rest,
+// and shows up where a job only names some.
+func TestDatabasesAnAppMade(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.eng.there = []string{"db", "extra", "tenant_1", "my.app"}
+	s, err := e.st.Service(ctx, e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	have, err := e.m.BackupableOf(ctx, s)
+	if err != nil || strings.Join(have.Databases, ",") != "db,extra,tenant_1,my.app" {
+		t.Fatalf("%v %v", have.Databases, err)
+	}
+	if dbs, _ := (Policy{Databases: []string{"db", "extra"}}).Uncovered(have); strings.Join(dbs, ",") != "tenant_1,my.app" {
+		t.Errorf("left out: %v", dbs)
+	}
+	if _, err := e.m.SetPolicy(ctx, Policy{ServiceID: e.db, Enabled: true, All: true}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.m.RunNow(ctx, Apps, "test", nil)
+	if err != nil || len(r.Items) != 4 {
+		t.Fatalf("%v %+v", err, r.Items)
+	}
+	// A server that doesn't say what it holds: the known ones are saved, and
+	// the run doesn't pass for complete.
+	e.eng.unlisted = errors.New("too many connections")
+	r, err = e.m.RunNow(ctx, Apps, "test", nil)
+	if err == nil || !strings.Contains(err.Error(), "too many connections") {
+		t.Fatalf("%v %+v", err, r.Items)
+	}
+	if it := r.item("pg-acme.production.db-db.dump.pfyb"); it == nil || it.Error != "" {
+		t.Errorf("the known database wasn't saved: %+v", r.Items)
+	}
+}
+
+func TestStackFolderNames(t *testing.T) {
+	b := Backupable{Volumes: map[string]string{"data": "p_data", "./data": "/d/compose/x/data", "./data/more": "/d/compose/x/data/more"}}
+	for in, want := range map[string]string{"data/a.db": "p_data a.db", "./data/a.db": "/d/compose/x/data a.db", "./data/more/sub/a.db": "/d/compose/x/data/more sub/a.db"} {
+		vol, file, err := b.SQLite(in)
+		if err != nil || vol+" "+file != want {
+			t.Errorf("%s: %s %s %v", in, vol, file, err)
+		}
+	}
+	seen := map[string]string{}
+	for _, v := range []string{"data", "./data", "./data/more", "data.more", "../data", "./my-data"} {
+		f := volumeFile("a.b.c", v)
+		if strings.Contains(f, "/") || seen[f] != "" {
+			t.Errorf("%s: %s, also %s", v, f, seen[f])
+		}
+		seen[f] = v
+	}
+}

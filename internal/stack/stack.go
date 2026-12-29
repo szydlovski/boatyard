@@ -631,7 +631,7 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 					db.Databases[i].User = ""
 				}
 			}
-			if db.Database == strings.ReplaceAll(n.Name, "-", "_") {
+			if db.Database == spec.DefaultDatabase(db.Engine, n.Name) {
 				db.Database = ""
 			}
 			if db.User == "postgres" && db.Engine == spec.EnginePostgres || db.User == "root" && db.Engine != spec.EnginePostgres {

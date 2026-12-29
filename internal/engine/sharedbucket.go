@@ -450,7 +450,7 @@ func (e *Engine) dialContainer(ctx context.Context, ctr string, port int) (net.C
 		return nil, err
 	}
 	name := "passify-pipe-" + strings.ToLower(secret.Hex(6))
-	cmd := exec.CommandContext(cctx, "docker", "run", "--rm", "-i", "--name", name, "--label", LabelManaged+"=true",
+	cmd := exec.CommandContext(cctx, "docker", "run", "--rm", "-i", "--log-driver", "none", "--name", name, "--label", LabelManaged+"=true",
 		"--network", "container:"+ctr, volumeHelperImage, "nc", "127.0.0.1", fmt.Sprint(port))
 	cmd.Env = cliEnvOf(cctx)
 	in, err := cmd.StdinPipe()

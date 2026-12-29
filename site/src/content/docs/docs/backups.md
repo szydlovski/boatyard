@@ -71,14 +71,15 @@ number stays, so a dead NAS can't fill the disk; older ones then never reach it.
 
 ## Passify itself (automatic)
 
-Every night (03:00 server time by default) Passify takes a consistent copy of its data directory: `passify.db` through SQLite's `VACUUM INTO`, the master key, the API token and the rest. The last 3 runs stay in `data/backups/system/`; pick a storage location so they survive losing the server. No app data is in it.
+Every night (03:00 server time by default) Passify takes a consistent copy of its data directory: `passify.db` through SQLite's `VACUUM INTO`, the master key, the API token and the rest. The last 3 runs stay in `data/backups/system/`; pick a storage location so they survive losing the server. No app data is in it, apart from what Compose stacks wrote to folders beside their file, without its owners: back those up with the stack.
 
 ## Your apps (opt in)
 
 Nothing of yours is backed up until you choose. On a service's **Backups** section tick **Everything, also what is added later**, so a new database or volume is in the next backup by itself. Untick single ones to leave them out. Or pick only:
 
-- **Databases**: dumped with `pg_dump`, `mysqldump` or `mongodump`. Redis is backed up as its volume.
+- **Databases**: dumped with `pg_dump`, `mysqldump` or `mongodump`. Databases that an app made on the server itself are listed too, and so is Postgres's `postgres` once it holds tables. Redis is backed up as its volume.
 - **Named volumes**: a tar of the volume. Leave large ones you don't need out.
+- **Folders of a stack**: a folder that a Compose stack writes to beside its file, such as `./data`, is handled like a volume. Folders elsewhere on the server, which need **Allow host access**, aren't backed up.
 - **Bucket files**: read while the [bucket](/docs/services/buckets/#backups) runs.
 - **SQLite databases**: Passify finds them in the service's volumes and copies just that file, through SQLite's own backup, while the app keeps running. Pick this instead of the volume to leave the other files out, or next to it: a plain copy of a SQLite file the app is writing to may be damaged.
 
@@ -113,9 +114,20 @@ A database can be replaced while it runs, though it's better to stop the apps th
 write to it. The backup is loaded next to it and checked; if it doesn't load,
 nothing changes. Postgres then swaps the two and disconnects clients for a
 moment. MySQL, MariaDB and MongoDB are emptied and filled, and get their old data
-back if that fails. Both need room for a second copy of the database.
+back if that fails. Both need room for a second copy of the database, and nothing
+is touched without it. A restore stays out of MySQL's binary log, so a replica or
+another program that reads that log doesn't see it.
 
-To look at a backup without touching anything, restore it into a new database. Stop a service before restoring its volume or a SQLite database; restoring a SQLite database leaves the volume's other files alone.
+When Postgres was swapped but the old data couldn't be saved, the restore fails
+and says so. The old data then stays on the database server as
+`<name>__passify_old`, and the next restore that keeps a copy saves it first.
+
+A MySQL or MariaDB inside a stack is restored with the login in the stack's
+environment. Without root's password, a backup with views or triggers that root
+made is refused before anything changes: add the password, or restore into a
+database service of its own.
+
+To look at a backup without touching anything, restore it into a new database. Stop a service before restoring its volume or a SQLite database. A volume's backup is read to its end, and its size compared with the free space, before the volume is emptied; restoring a SQLite database leaves the volume's other files alone.
 
 Moving Passify to a new server:
 

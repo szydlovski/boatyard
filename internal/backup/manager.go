@@ -220,12 +220,18 @@ type Engine interface {
 	RestoreDatabase(ctx context.Context, serviceID string, d *spec.DB, db string, create bool, r io.Reader, log io.Writer) error
 	// ServiceVolumes maps a service's named volumes to Docker volumes.
 	ServiceVolumes(ctx context.Context, s store.Service) (map[string]string, error)
+	// ServiceFolders maps the folders a compose stack writes to beside its
+	// file to paths, which stand for a Docker volume below.
+	ServiceFolders(ctx context.Context, s store.Service) (map[string]string, error)
+	// ServerDatabases lists what a database service's server really holds;
+	// without fresh it may be a little old, and says nothing when it is down.
+	ServerDatabases(ctx context.Context, s store.Service, fresh bool) ([]string, error)
 	// ComposeDatabases finds databases in a compose stack; ComposeDatabase
 	// returns where to dump one adopted database, and its settings.
 	ComposeDatabases(ctx context.Context, s store.Service) ([]engine.ComposeDB, error)
 	ComposeDatabase(ctx context.Context, s store.Service, composeService string) (string, *spec.DB, error)
 	DumpVolume(ctx context.Context, serviceID, vol string, w io.Writer) error
-	RestoreVolume(ctx context.Context, serviceID, vol string, r io.Reader) error
+	RestoreVolume(ctx context.Context, serviceID, vol string, open func() (io.ReadCloser, error)) error
 	// VolumeHas says whether a volume holds a file, or with "" anything.
 	VolumeHas(ctx context.Context, serviceID, vol, path string) (bool, error)
 	// DumpSQLite writes a gzipped copy of a SQLite file in a volume.
@@ -587,6 +593,9 @@ type Backupable struct {
 	Volumes map[string]string
 	// Bucket: it is a bucket, whose files can be read while it runs.
 	Bucket bool
+	// Unlisted are the database servers that didn't tell what they hold, and
+	// why: Databases may lack some of theirs.
+	Unlisted []string
 }
 
 // Nothing reports whether there is nothing to back up.
@@ -606,6 +615,11 @@ func (b Backupable) VolumeNames() []string {
 // SQLite file in it. Whether the file exists shows when it is copied.
 func (b Backupable) SQLite(name string) (vol, file string, err error) {
 	v, file, _ := strings.Cut(name, "/")
+	for n := range b.Volumes { // a folder's name has slashes itself
+		if f, ok := strings.CutPrefix(name, n+"/"); ok && len(n) > len(v) {
+			v, file = n, f
+		}
+	}
 	vol, ok := b.Volumes[v]
 	if !ok {
 		return "", "", fmt.Errorf("no named volume %q; name a SQLite file as <volume>/<path in it>", v)
@@ -635,9 +649,14 @@ func sqliteName(target, name string) string {
 	return "sq-" + spec.BackupPart(target, spec.BackupPart(vol, safe)) + ".gz.pfyb"
 }
 
-// BackupableOf lists a service's Postgres databases and its volumes (for
-// a compose stack, the ones Docker has for it). s.Spec must be set.
+// BackupableOf lists a service's databases, also those that an app made on
+// its server, and its volumes (for a compose stack, the ones Docker has for
+// it and the folders it writes to). s.Spec must be set.
 func (m *Manager) BackupableOf(ctx context.Context, s store.Service) (Backupable, error) {
+	return m.backupable(ctx, s, false)
+}
+
+func (m *Manager) backupable(ctx context.Context, s store.Service, fresh bool) (Backupable, error) {
 	b := Backupable{Volumes: map[string]string{}}
 	if s.Spec == nil {
 		return b, nil
@@ -646,6 +665,15 @@ func (m *Manager) BackupableOf(ctx context.Context, s store.Service) (Backupable
 		b.Databases = append(b.Databases, s.Spec.Database.Database)
 		for _, d := range s.Spec.Database.Databases {
 			b.Databases = append(b.Databases, d.Name)
+		}
+		there, err := m.eng.ServerDatabases(ctx, s, fresh)
+		if err != nil {
+			b.Unlisted = append(b.Unlisted, err.Error())
+		}
+		for _, db := range there {
+			if !slices.Contains(b.Databases, db) {
+				b.Databases = append(b.Databases, db)
+			}
 		}
 	}
 	b.Bucket = s.Spec.Kind == spec.KindBucket && s.Spec.Bucket != nil
@@ -660,6 +688,13 @@ func (m *Manager) BackupableOf(ctx context.Context, s store.Service) (Backupable
 	// their data volumes are left out, since a copy of a running server's
 	// files may not start.
 	if s.Spec.Kind == spec.KindCompose {
+		folders, err := m.eng.ServiceFolders(ctx, s)
+		if err != nil {
+			return b, err
+		}
+		for name, path := range folders {
+			b.Volumes[name] = path
+		}
 		found, err := m.eng.ComposeDatabases(ctx, s)
 		if err != nil {
 			return b, err
@@ -671,6 +706,12 @@ func (m *Manager) BackupableOf(ctx context.Context, s store.Service) (Backupable
 			for _, db := range d.Databases {
 				b.Databases = append(b.Databases, d.Service+"/"+db)
 			}
+			if d.Unlisted != "" {
+				b.Unlisted = append(b.Unlisted, d.Service+": "+d.Unlisted)
+			}
+			if len(d.Databases) == 0 {
+				continue // no dump stands in for its volume
+			}
 			for name, dv := range b.Volumes {
 				if slices.Contains(d.Volumes, dv) {
 					delete(b.Volumes, name)
@@ -679,6 +720,35 @@ func (m *Manager) BackupableOf(ctx context.Context, s store.Service) (Backupable
 		}
 	}
 	return b, nil
+}
+
+// volumesOf maps a service's volumes and its stack's folders to where they
+// are.
+func (m *Manager) volumesOf(ctx context.Context, s store.Service) (map[string]string, error) {
+	out := map[string]string{}
+	vols, err := m.eng.ServiceVolumes(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	folders, err := m.eng.ServiceFolders(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	for _, from := range []map[string]string{vols, folders} {
+		for name, at := range from {
+			out[name] = at
+		}
+	}
+	return out, nil
+}
+
+// volumeFile names the backup of a volume or of a stack's folder, whose
+// "./data" becomes ".data": no volume's name starts with a dot.
+func volumeFile(target, name string) string {
+	if rel, ok := strings.CutPrefix(name, "./"); ok {
+		name = "." + rel
+	}
+	return "vol-" + spec.BackupPart(target, strings.ReplaceAll(name, "/", "~")) + ".tar.gz.pfyb"
 }
 
 // Running is the id of a system's run in progress, if any.
@@ -896,7 +966,7 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 			}
 			target := s.Project + "." + s.Environment + "." + s.Name
 			if p.All {
-				have, err := m.BackupableOf(ctx, s)
+				have, err := m.backupable(ctx, s, s.Desired != "stopped")
 				if err != nil {
 					r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "find what there is to back up: " + err.Error()})
 					continue
@@ -909,6 +979,11 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					part, _, inStack := strings.Cut(db, "/")
 					if inStack && !slices.Contains(p.SkipDatabases, db) && !slices.ContainsFunc(have.Databases, func(x string) bool { return strings.HasPrefix(x, part+"/") }) {
 						p.Databases = append(p.Databases, db)
+					}
+				}
+				if s.Desired != "stopped" {
+					for _, why := range have.Unlisted {
+						r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "can't tell whether every database is backed up: " + why})
 					}
 				}
 				if len(p.Databases)+len(p.Volumes)+len(p.SQLite) == 0 && !p.Bucket {
@@ -964,10 +1039,10 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 			}
 			var vols map[string]string
 			if len(p.Volumes)+len(p.SQLite) > 0 {
-				vols, err = m.eng.ServiceVolumes(ctx, s)
+				vols, err = m.volumesOf(ctx, s)
 			}
 			for _, v := range p.Volumes {
-				it := Item{Kind: "volume", ServiceID: s.ID, Service: target, Volume: v, Name: "vol-" + spec.BackupPart(target, v) + ".tar.gz.pfyb"}
+				it := Item{Kind: "volume", ServiceID: s.ID, Service: target, Volume: v, Name: volumeFile(target, v)}
 				dv, ok := vols[v]
 				if err != nil || !ok {
 					it.Error = "volume not found; not backed up (is the service deployed?)"

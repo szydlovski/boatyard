@@ -1,10 +1,13 @@
 package engine
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -74,15 +77,15 @@ func (e *Engine) ReplaceDatabase(ctx context.Context, serviceID string, d *spec.
 	if d.Engine == spec.EngineRedis {
 		return errors.New("redis is restored from its data volume")
 	}
+	if spec.SystemDatabase(d.Engine, db) {
+		return fmt.Errorf("%s is the server's own database, which can't be replaced; restore this backup into a new database instead. Nothing was changed", db)
+	}
 	ctr, err := e.pgContainer(ctx, serviceID)
 	if err != nil {
 		return err
 	}
 	switch d.Engine {
 	case spec.EngineMySQL, spec.EngineMariaDB:
-		if strings.ContainsAny(db, "`$-") {
-			return fmt.Errorf("invalid database name %q", db)
-		}
 		return replaceInPlace(ctx, &mysqlSide{ctr: ctr, d: d, log: log}, db, open, save, func(w io.Writer) error { return e.DumpDatabase(ctx, serviceID, d, db, w) }, log)
 	case spec.EngineMongo:
 		return replaceInPlace(ctx, &mongoSide{ctr: ctr, d: d, log: log}, db, open, save, func(w io.Writer) error { return e.DumpDatabase(ctx, serviceID, d, db, w) }, log)
@@ -228,7 +231,10 @@ func (p pgReplace) run(ctx context.Context, open func() (io.ReadCloser, error), 
 		return fmt.Errorf("there is no database %s", p.db)
 	}
 	if strings.HasSuffix(there, " 1") {
-		// A restore that was cut off after the swap.
+		// A restore that was cut off after the swap, or couldn't save it.
+		if save == nil {
+			return fmt.Errorf("an earlier restore could not save what it replaced, which is still on the database server as %s. Restore with a copy kept, which saves that first, or drop the database %s yourself when nobody needs it; nothing was changed", oldDB, oldDB)
+		}
 		fmt.Fprintf(p.log, "an earlier restore was cut off and left the data it replaced; keeping that first\n")
 		if err := p.keepOld(ctx, save); err != nil {
 			return fmt.Errorf("keep what an earlier restore replaced (database %s): %w; nothing was changed", oldDB, err)
@@ -293,8 +299,7 @@ func (p pgReplace) run(ctx context.Context, open func() (io.ReadCloser, error), 
 	swapped = true
 	fmt.Fprintf(p.log, "%s now holds the backup\n", p.db)
 	if err := p.keepOld(ctx, save); err != nil {
-		// The restore itself is done, and nothing is lost.
-		fmt.Fprintf(p.log, "WARNING: what was there before could not be saved as a backup (%v); it stays on the database server as %s\n", err, oldDB)
+		return fmt.Errorf("%s holds the backup now, but what was there before could not be saved, so this can't be undone from the Backups page: %w. It stays on the database server as %s: free some disk space, then restore again with a copy kept, which saves it first, or drop that database when nobody needs it", p.db, err, oldDB)
 	}
 	return nil
 }
@@ -332,6 +337,8 @@ type inPlace interface {
 	load(ctx context.Context, db string, r io.Reader) error
 	// tables counts tables or collections.
 	tables(ctx context.Context, db string) (int, error)
+	// loads fails when a dump holds what the login may not create.
+	loads(ctx context.Context, open func() (io.ReadCloser, error)) error
 }
 
 func loadFrom(ctx context.Context, s inPlace, db string, open func() (io.ReadCloser, error)) error {
@@ -348,8 +355,16 @@ func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.R
 	if err != nil {
 		return err
 	}
-	if err := tryBeside(ctx, s, db, was, open, log); err != nil {
+	tried, err := tryBeside(ctx, s, db, was, open, log)
+	if errors.Is(err, ErrNoRoom) && save == nil {
+		fmt.Fprintf(log, "no trial first: %v\n", err) // the caller has given up what is there
+	} else if err != nil {
 		return err
+	}
+	if !tried {
+		if err := s.loads(ctx, open); err != nil {
+			return fmt.Errorf("%w; nothing was changed", err)
+		}
 	}
 	var saved func() (io.ReadCloser, error)
 	if save != nil && was > 0 {
@@ -357,6 +372,11 @@ func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.R
 			return fmt.Errorf("save what is there now: %w; nothing was changed", err)
 		}
 		fmt.Fprintf(log, "saved what is there now\n")
+		if !tried {
+			if err := s.loads(ctx, saved); err != nil {
+				return fmt.Errorf("what is there now could not be put back if this restore failed: %w; nothing was changed", err)
+			}
+		}
 	}
 	fmt.Fprintf(log, "replacing %s\n", db)
 	if err = s.recreate(ctx, db); err == nil {
@@ -381,25 +401,22 @@ func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.R
 	return fmt.Errorf("%w; %s is as it was before", err, db)
 }
 
-// tryBeside loads the backup next to db and removes it again.
-func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (io.ReadCloser, error), log io.Writer) error {
+// tryBeside loads the backup next to db and removes it again. It isn't tried
+// where the login may not create databases.
+func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (io.ReadCloser, error), log io.Writer) (tried bool, err error) {
 	beside := besideName(db, replaceNew)
 	if err := s.room(ctx, db); err != nil {
-		if errors.Is(err, ErrNoRoom) {
-			fmt.Fprintf(log, "no trial first: %v\n", err)
-			return nil
-		}
-		return err
+		return false, fmt.Errorf("%w; nothing was changed", err)
 	}
 	if err := s.drop(ctx, beside); err != nil && !accessDenied(err) {
-		return err
+		return false, err
 	}
 	if err := s.create(ctx, beside, db); err != nil {
 		if accessDenied(err) {
 			fmt.Fprintf(log, "no trial first: the login may not create databases\n")
-			return nil
+			return false, nil
 		}
-		return fmt.Errorf("create a database next to %s: %w; nothing was changed", db, err)
+		return false, fmt.Errorf("create a database next to %s: %w; nothing was changed", db, err)
 	}
 	defer func() {
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
@@ -410,17 +427,17 @@ func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (
 	}()
 	fmt.Fprintf(log, "trying the backup next to %s\n", db)
 	if err := loadFrom(ctx, s, beside, open); err != nil {
-		return fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, db)
+		return false, fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, db)
 	}
 	n, err := s.tables(ctx, beside)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if n == 0 && was > 0 {
-		return fmt.Errorf("this backup is empty; %s was left as it is", db)
+		return false, fmt.Errorf("this backup is empty; %s was left as it is", db)
 	}
 	fmt.Fprintf(log, "it loads and holds %d tables or collections\n", n)
-	return nil
+	return true, nil
 }
 
 func accessDenied(err error) bool { return strings.Contains(err.Error(), "Access denied") }
@@ -429,6 +446,35 @@ type mysqlSide struct {
 	ctr string
 	d   *spec.DB
 	log io.Writer
+	// quiet keeps a session out of the server's binary log, which would take
+	// as much disk as the data again, each time it is loaded. logs: there is
+	// such a log, and the login may not do that.
+	quiet string
+	logs  bool
+	asked bool
+}
+
+const mysqlQuiet = "SET SESSION sql_log_bin = 0;\n"
+
+// askLog finds out about the binary log.
+func (s *mysqlSide) askLog(ctx context.Context) error {
+	if s.asked {
+		return nil
+	}
+	on, err := s.sql(ctx, `SELECT @@log_bin;`)
+	if err != nil {
+		return err
+	}
+	s.asked = true
+	if on != "1" {
+		return nil
+	}
+	if _, err := s.sql(ctx, mysqlQuiet); err != nil {
+		s.logs = true
+	} else {
+		s.quiet = mysqlQuiet
+	}
+	return nil
 }
 
 const mysqlAs = `"$(command -v mariadb || command -v mysql)" -u"$PFY_U" -h 127.0.0.1`
@@ -444,6 +490,9 @@ func (s *mysqlSide) sql(ctx context.Context, q string) (string, error) {
 }
 
 func (s *mysqlSide) room(ctx context.Context, db string) error {
+	if err := s.askLog(ctx); err != nil {
+		return err
+	}
 	out, err := s.sql(ctx, `SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0), @@datadir FROM information_schema.TABLES WHERE TABLE_SCHEMA = `+sqlString(db)+`;`)
 	if err != nil {
 		return err
@@ -453,7 +502,54 @@ func (s *mysqlSide) room(ctx context.Context, db string) error {
 	if err != nil {
 		return fmt.Errorf("size of %s: unexpected answer %q", db, out)
 	}
+	if s.logs {
+		n *= 3 // the trial, and what it and the restore write into the log
+	}
 	return roomFor(ctx, s.ctr, dir, n)
+}
+
+// definerRe finds who made a view, trigger, routine or event in a dump.
+var definerRe = regexp.MustCompile("DEFINER=(`(?:[^`]|``)*`)@(`(?:[^`]|``)*`)")
+
+// loads reads a dump for what a login without root's rights may not create:
+// objects of someone else, and triggers and functions where the server logs
+// what changes. The load would stop there, with half of the data in place.
+func (s *mysqlSide) loads(ctx context.Context, open func() (io.ReadCloser, error)) error {
+	out, err := s.sql(ctx, `SELECT CURRENT_USER(), @@log_bin AND NOT @@log_bin_trust_function_creators;`)
+	if err != nil {
+		return err
+	}
+	me, strict, _ := strings.Cut(out, "\t")
+	rc, err := open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	const help = "; put root's password into the stack's environment (MYSQL_ROOT_PASSWORD or MARIADB_ROOT_PASSWORD) and deploy it, or restore into a database service of its own"
+	unquote := func(b []byte) string { return strings.ReplaceAll(string(b[1:len(b)-1]), "``", "`") }
+	r := bufio.NewReaderSize(rc, 64<<10)
+	for {
+		line, err := r.ReadSlice('\n')
+		if !bytes.HasPrefix(line, []byte("INSERT ")) && !bytes.HasPrefix(line, []byte("(")) { // not a row
+			if m := definerRe.FindSubmatch(line); m != nil {
+				if who := unquote(m[1]) + "@" + unquote(m[2]); who != me {
+					return fmt.Errorf("the backup holds a view, trigger, routine or event made by %s, which the login %s may not create%s", who, me, help)
+				}
+				if strict == "1" && (bytes.Contains(line, []byte(" TRIGGER ")) || bytes.Contains(line, []byte(" FUNCTION "))) {
+					return fmt.Errorf("the backup holds a trigger or function, which the login %s may not create while the server keeps a binary log%s", me, help)
+				}
+			}
+		}
+		for errors.Is(err, bufio.ErrBufferFull) { // the rest of a long line
+			_, err = r.ReadSlice('\n')
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read the backup: %w", err)
+		}
+	}
 }
 
 func (s *mysqlSide) create(ctx context.Context, db, like string) error {
@@ -465,7 +561,7 @@ func (s *mysqlSide) create(ctx context.Context, db, like string) error {
 	if !ok {
 		return fmt.Errorf("there is no database %s", like)
 	}
-	_, err = s.sql(ctx, "CREATE DATABASE "+backquoted(db)+" CHARACTER SET "+set+" COLLATE "+collate+";")
+	_, err = s.sql(ctx, s.quiet+"CREATE DATABASE "+backquoted(db)+" CHARACTER SET "+set+" COLLATE "+collate+";")
 	return err
 }
 
@@ -479,17 +575,17 @@ func (s *mysqlSide) recreate(ctx context.Context, db string) error {
 	if set, collate, ok := strings.Cut(out, "\t"); ok {
 		how = " CHARACTER SET " + set + " COLLATE " + collate
 	}
-	_, err = s.sql(ctx, "DROP DATABASE IF EXISTS "+backquoted(db)+";\nCREATE DATABASE "+backquoted(db)+how+";")
+	_, err = s.sql(ctx, s.quiet+"DROP DATABASE IF EXISTS "+backquoted(db)+";\nCREATE DATABASE "+backquoted(db)+how+";")
 	return err
 }
 
 func (s *mysqlSide) drop(ctx context.Context, db string) error {
-	_, err := s.sql(ctx, "DROP DATABASE IF EXISTS "+backquoted(db)+";")
+	_, err := s.sql(ctx, s.quiet+"DROP DATABASE IF EXISTS "+backquoted(db)+";")
 	return err
 }
 
 func (s *mysqlSide) load(ctx context.Context, db string, r io.Reader) error {
-	return dockerExec(ctx, s.ctr, s.env(db), r, s.log, `exec `+mysqlAs+` "$PFY_D"`)
+	return dockerExec(ctx, s.ctr, s.env(db), io.MultiReader(strings.NewReader(s.quiet), r), s.log, `exec `+mysqlAs+` "$PFY_D"`)
 }
 
 func (s *mysqlSide) tables(ctx context.Context, db string) (int, error) {
@@ -499,6 +595,8 @@ func (s *mysqlSide) tables(ctx context.Context, db string) (int, error) {
 	}
 	return strconv.Atoi(out)
 }
+
+func (s *mongoSide) loads(context.Context, func() (io.ReadCloser, error)) error { return nil }
 
 type mongoSide struct {
 	ctr string
@@ -539,7 +637,7 @@ func (s *mongoSide) drop(ctx context.Context, db string) error {
 
 func (s *mongoSide) load(ctx context.Context, db string, r io.Reader) error {
 	return dockerExec(ctx, s.ctr, s.env(db), r, s.log,
-		`exec mongorestore --quiet `+mongoAuth+` --archive --gzip --nsFrom '$db$.$coll$' --nsTo "$PFY_D"'.$coll$'`)
+		mongoRestore(` --nsFrom '$db$.$coll$' --nsTo "$PFY_D"'.$coll$'`))
 }
 
 func (s *mongoSide) tables(ctx context.Context, db string) (int, error) {
@@ -558,7 +656,6 @@ func (e *Engine) VolumeHas(ctx context.Context, serviceID, vol, path string) (bo
 		return false, err
 	}
 	var out strings.Builder
-	err = runDocker(ctx, nil, &out, "run", "--rm", "--network", "none", "-v", vol+":/v:ro", volumeHelperImage,
-		"sh", "-c", `if [ -n "$1" ]; then [ ! -e "/v/$1" ] || echo yes; else [ -z "$(ls -A /v)" ] || echo yes; fi`, "sh", path)
+	err = e.inVolume(ctx, vol, false, nil, &out, `if [ -n "$1" ]; then [ ! -e "/v/$1" ] || echo yes; else [ -z "$(ls -A /v/)" ] || echo yes; fi`, path)
 	return strings.TrimSpace(out.String()) == "yes", err
 }

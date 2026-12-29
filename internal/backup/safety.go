@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -50,6 +51,29 @@ func (r *roomWriter) Write(p []byte) (int, error) {
 	return r.w.Write(p)
 }
 
+// RoomToSave fails when a copy of what a restore replaces surely doesn't fit
+// on Passify's disk, going by the backup's own size: some restores can only
+// make that copy when the backup is in place already.
+func (m *Manager) RoomToSave(ctx context.Context, run, file string) error {
+	r, err := m.st.BackupRun(ctx, string(Apps), run)
+	if err != nil {
+		return nil // the restore itself tells
+	}
+	var x Run
+	if json.Unmarshal(r, &x) != nil {
+		return nil
+	}
+	it := x.item(file)
+	if it == nil {
+		return nil
+	}
+	free, ok := freeSpace(m.dataDir)
+	if need := it.Size + safetyRoom; ok && free < uint64(need) {
+		return fmt.Errorf("not enough free disk space on Passify's server for a copy of what is there now: it needs about %d MiB, and %d are free", need>>20, free>>20)
+	}
+	return nil
+}
+
 // Opener reads a backup again from its start.
 type Opener func() (io.ReadCloser, error)
 
@@ -77,7 +101,7 @@ func (m *Manager) SaveDatabase(ctx context.Context, s store.Service, name, where
 // SaveVolume saves a volume of s, dv in Docker.
 func (m *Manager) SaveVolume(ctx context.Context, s store.Service, name, dv string) (Opener, error) {
 	it := Item{Kind: "volume", ServiceID: s.ID, Service: targetOf(s), Volume: name}
-	it.Name = "vol-" + spec.BackupPart(it.Service, name) + ".tar.gz.pfyb"
+	it.Name = volumeFile(it.Service, name)
 	r, err := m.SaveReplaced(ctx, it, beforeRestore, func(w io.Writer) error {
 		if has, err := m.eng.VolumeHas(ctx, s.ID, dv, ""); err != nil {
 			return err

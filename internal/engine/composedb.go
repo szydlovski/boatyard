@@ -33,15 +33,17 @@ type ComposeDB struct {
 	// Databases are the ones the server holds (system databases left out),
 	// or the configured one when the server can't be asked.
 	Databases []string `json:"databases"`
-	// Volumes are the Docker volumes its data lives in: left out of volume
-	// backups once adopted.
+	// Volumes are the Docker volumes (or folders) its data lives in: left out
+	// of volume backups once adopted.
 	Volumes []string `json:"volumes,omitempty"`
 	Adopted bool     `json:"adopted"`
 	// Problem says why it can't be backed up as a database (not running,
 	// no admin credentials in its environment, …).
 	Problem string `json:"problem,omitempty"`
-	ctr     string
-	db      *spec.DB
+	// Unlisted says why the server didn't tell which databases it holds.
+	Unlisted string `json:"-"`
+	ctr      string
+	db       *spec.DB
 }
 
 // ComposeTarget names one compose service where the dump helpers expect a
@@ -166,34 +168,98 @@ func composeDB(engine string, env []string) (*spec.DB, string) {
 	return d, ""
 }
 
-// listDatabasesScript asks each engine for its user databases, one per line.
+// listDatabasesScript asks each engine for its databases, one per line.
+// Postgres makes "postgres" itself, so that one counts when something is in
+// it: it is where tables go when nobody names a database.
 var listDatabasesScript = map[string]string{
-	spec.EnginePostgres: `exec psql -U "$PFY_U" -d postgres -Atc "select datname from pg_database where not datistemplate order by 1"`,
-	spec.EngineMySQL:    `exec "$(command -v mariadb || command -v mysql)" -u"$PFY_U" -h 127.0.0.1 -N -e "show databases"`,
-	spec.EngineMongo:    `exec mongosh --quiet --norc ` + mongoAuth + ` --eval 'db.adminCommand({listDatabases: 1}).databases.forEach(d => print(d.name))'`,
+	spec.EnginePostgres: `ask() { psql -X -w -U "$PFY_U" -d "$1" -Atc "$2"; }
+q="select datname from pg_database where not datistemplate and datallowconn and datname <> 'postgres' order by 1"
+ask postgres "$q" 2>/dev/null || ask "$PFY_D" "$q" || exit 1
+ask postgres "select 'postgres' where exists (select from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_(toast|temp)'
+    and not exists (select from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e'))" 2>/dev/null || true`,
+	spec.EngineMySQL: `exec "$(command -v mariadb || command -v mysql)" -u"$PFY_U" -h 127.0.0.1 -N -e "show databases"`,
+	spec.EngineMongo: `exec mongosh --quiet --norc ` + mongoAuth + ` --eval 'db.adminCommand({listDatabases: 1}).databases.forEach(d => print(d.name))'`,
 }
 
-var systemDatabases = []string{"postgres", "information_schema", "mysql", "performance_schema", "sys", "admin", "config", "local"}
-
+// listDatabases lists the databases a server holds, without the engine's own
+// and the ones a restore only tries a backup in.
 func (e *Engine) listDatabases(ctx context.Context, ctr string, d *spec.DB) ([]string, error) {
 	eng := d.Engine
 	if eng == spec.EngineMariaDB {
 		eng = spec.EngineMySQL
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	var out bytes.Buffer
-	env := map[string]string{"PFY_U": d.User, "PFY_P": d.Password, "MYSQL_PWD": d.Password}
+	env := map[string]string{"PFY_U": d.User, "PFY_P": d.Password, "PFY_D": d.Database, "MYSQL_PWD": d.Password}
+	if eng == spec.EngineMySQL {
+		env["PFY_U"] = mysqlAdmin(d)
+	}
 	if err := dockerExec(ctx, ctr, env, nil, &out, listDatabasesScript[eng]); err != nil {
 		return nil, err
 	}
 	var dbs []string
 	for _, l := range strings.Split(out.String(), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !slices.Contains(systemDatabases, l) && ValidPGName(l) {
+		if l = strings.TrimSuffix(l, "\r"); strings.TrimSpace(l) != "" && !spec.SystemDatabase(eng, l) && !strings.HasSuffix(l, replaceNew) {
 			dbs = append(dbs, l)
 		}
 	}
 	return dbs, nil
+}
+
+type dbList struct {
+	at      time.Time
+	names   []string
+	reading bool
+}
+
+// ServerDatabases lists the databases on a database service's own server,
+// also those that an app made there and Passify has no part in. Unless
+// fresh is set, the answer may be a minute old or, while it is read again,
+// older, and a server that can't be asked now is no error.
+func (e *Engine) ServerDatabases(ctx context.Context, s store.Service, fresh bool) ([]string, error) {
+	if s.Spec == nil || s.Spec.Kind != spec.KindDatabase || s.Spec.Database == nil || !s.Spec.Database.HasDatabases() || s.Spec.Database.Shared {
+		return nil, nil
+	}
+	read := func(ctx context.Context) ([]string, error) {
+		x, cctx, err := e.atCLI(ctx, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		ctr, err := x.pgContainer(cctx, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		return x.listDatabases(cctx, ctr, s.Spec.Database)
+	}
+	keep := func(names []string, err error) {
+		v := &dbList{at: time.Now(), names: names}
+		if old, ok := e.main.dbLists.Load(s.ID); err != nil && ok {
+			v.names = old.(*dbList).names
+		}
+		e.main.dbLists.Store(s.ID, v)
+	}
+	if fresh {
+		names, err := read(ctx)
+		if err == nil {
+			keep(names, nil)
+		}
+		return names, err
+	}
+	old, ok := e.main.dbLists.Load(s.ID)
+	if ok {
+		l := old.(*dbList)
+		if time.Since(l.at) > time.Minute && !l.reading && e.main.dbLists.CompareAndSwap(s.ID, l, &dbList{at: l.at, names: l.names, reading: true}) {
+			go func() { keep(read(context.WithoutCancel(ctx))) }()
+		}
+		return l.names, nil
+	}
+	names, err := read(ctx)
+	if ctx.Err() == nil {
+		keep(names, err)
+	}
+	return names, nil
 }
 
 // ComposeDatabases finds the databases in a deployed compose stack.
@@ -232,6 +298,8 @@ func (e *Engine) ComposeDatabases(ctx context.Context, s store.Service) ([]Compo
 		for _, m := range in.Container.Mounts {
 			if m.Type == "volume" && m.Name != "" {
 				x.Volumes = append(x.Volumes, m.Name)
+			} else if m.Type == "bind" && m.RW {
+				x.Volumes = append(x.Volumes, m.Source) // a folder of the stack
 			}
 		}
 		var problem string
@@ -248,6 +316,8 @@ func (e *Engine) ComposeDatabases(ctx context.Context, s store.Service) ([]Compo
 			if x.Problem == "" {
 				if dbs, err := e.listDatabases(ctx, x.ctr, x.db); err == nil {
 					x.Databases = dbs
+				} else {
+					x.Unlisted = err.Error()
 				}
 			}
 		}

@@ -729,6 +729,9 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	}
 	keepSecrets(nil, body.Spec)
 	_ = s.dataSwitch(r.Context(), nil, body.Spec)
+	if err := ownDatabase(body.Spec); err != nil {
+		return err
+	}
 	if err := validSpec(body.Spec, body.Name); err != nil {
 		return err
 	}
@@ -988,6 +991,24 @@ func sharedSwitch(old, new *spec.Service) error {
 		"a database can't switch between shared and dedicated after it is created")
 }
 
+// ownDatabase refuses a new service whose tables would go into a database
+// that the engine keeps for itself: no backup of it could be restored.
+func ownDatabase(sp *spec.Service) error {
+	if sp == nil || sp.Database == nil || !sp.Database.HasDatabases() {
+		return nil
+	}
+	names := []string{sp.Database.Database}
+	for _, d := range sp.Database.Databases {
+		names = append(names, d.Name)
+	}
+	for _, n := range names {
+		if spec.SystemDatabase(sp.Database.Engine, n) {
+			return errf(422, "invalid_spec", "name it after the app, e.g. app", "%s keeps the database %s for itself: a backup of it can't be restored", sp.Database.Engine, n)
+		}
+	}
+	return nil
+}
+
 // dataSwitch refuses changes that would part a database from its data, and
 // keeps the name of the volume it is in, which only an upgrade changes.
 // v is nil for a new service.
@@ -1017,6 +1038,9 @@ func (s *Server) dataSwitch(ctx context.Context, v *store.Service, new *spec.Ser
 	}
 	if was.Database != nil {
 		new.Database.Volume = was.Database.Volume // where the data is
+		if d := was.Database.Database; spec.SystemDatabase(was.Database.Engine, d) && new.Database.Database == spec.DefaultDatabase(new.Database.Engine, v.Name) {
+			new.Database.Database = d // older versions chose it, and its tables are there
+		}
 	}
 	new.Upgrade()
 	if err := engine.OtherVersion(was, new); err != nil {

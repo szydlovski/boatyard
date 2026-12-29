@@ -2,16 +2,21 @@ package engine
 
 import (
 	"archive/tar"
-	"bytes"
 	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 
 	"passify/internal/spec"
@@ -87,6 +92,117 @@ func (e *Engine) volumeHelper(ctx context.Context) error {
 	return e.pull(ctx, volumeHelperImage, io.Discard)
 }
 
+// ServiceFolders maps the folders that a compose stack writes to beside its
+// file ("./data") to where they are on its server. They can be backed up
+// like volumes: wherever a Docker volume is asked for, such a path does.
+func (e *Engine) ServiceFolders(ctx context.Context, s store.Service) (map[string]string, error) {
+	out := map[string]string{}
+	if s.Spec == nil || s.Spec.Kind != spec.KindCompose || s.Spec.Compose == nil {
+		return out, nil
+	}
+	x, err := e.at(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := x.stackContainers(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	root, err := filepath.Abs(x.composeRoot(s))
+	if err != nil {
+		return nil, err
+	}
+	dir, _, err := x.composePaths(s)
+	if err != nil {
+		return nil, err
+	}
+	if dir, err = filepath.Abs(dir); err != nil {
+		return nil, err
+	}
+	var found []string
+	for _, c := range list {
+		for _, m := range c.Mounts {
+			if m.Type != mount.TypeBind || !m.RW || !within(root, m.Source) || slices.Contains(found, m.Source) {
+				continue
+			}
+			// What isn't a folder came with the stack's files, which the main
+			// server has, also for a stack that runs on another one.
+			if fi, err := os.Lstat(m.Source); err == nil && !fi.IsDir() {
+				continue
+			}
+			found = append(found, m.Source)
+		}
+	}
+	for _, f := range found {
+		if slices.ContainsFunc(found, func(o string) bool { return o != f && within(o, f) }) {
+			continue // it is in another one
+		}
+		rel, err := filepath.Rel(dir, f)
+		if err != nil {
+			continue
+		}
+		name := filepath.ToSlash(rel)
+		if name != "." && !strings.HasPrefix(name, "../") {
+			name = "./" + name
+		}
+		out[name] = f
+	}
+	return out, nil
+}
+
+// inVolume runs a script in a throwaway container that has a service's
+// volume, or a folder of its stack, at /v. The folder is reached from inside
+// the container, so a link that the stack put in its way leads nowhere.
+func (x *Engine) inVolume(ctx context.Context, vol string, write bool, stdin io.Reader, stdout io.Writer, script string, args ...string) error {
+	name := "passify-volume-" + suffix()
+	// Docker would write all that comes out into the container's log too.
+	run := []string{"run", "--rm", "--name", name, "--log-driver", "none", "--network", "none"}
+	if stdin != nil {
+		run = append(run, "-i")
+	}
+	ro := ":ro"
+	if write {
+		ro = ""
+	}
+	if !filepath.IsAbs(vol) {
+		run = append(run, "-v", vol+":/v"+ro)
+	} else {
+		root, rel, err := x.stackFolder(vol)
+		if err != nil {
+			return err
+		}
+		run = append(run, "-v", root+":/s"+ro, "-e", "PFY_AT=/s/"+rel)
+		first := `[ -d "$PFY_AT/." ] || { echo "the folder isn't there" >&2; exit 1; }; `
+		if write {
+			first = `mkdir -p "$PFY_AT"; `
+		}
+		script = first + `ln -s "$PFY_AT" /v; ` + script
+	}
+	err := runDocker(ctx, stdin, stdout, append(append(run, volumeHelperImage, "sh", "-c", script, "sh"), args...)...)
+	if err != nil {
+		// Only the command line ended: the container may go on reading.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		_ = runDocker(cctx, nil, io.Discard, "rm", "-f", name)
+	}
+	return err
+}
+
+// stackFolder splits the path of a folder of a stack into the stack's own
+// folder and the way from there.
+func (x *Engine) stackFolder(path string) (root, rel string, err error) {
+	all, err := filepath.Abs(filepath.Join(x.cfg.DataDir, "compose"))
+	if err != nil {
+		return "", "", err
+	}
+	in, err := filepath.Rel(all, path)
+	id, rel, ok := strings.Cut(in, string(filepath.Separator))
+	if err != nil || !ok || id == ".." || id == "." {
+		return "", "", fmt.Errorf("%s is not in a stack's folder", path)
+	}
+	return filepath.Join(all, id), rel, nil
+}
+
 // onVolume points the Docker command line at the server a service runs on,
 // which is where its volumes are, with the helper image there. A volume's
 // name alone never tells: another server may have one of the same name.
@@ -94,6 +210,9 @@ func (e *Engine) onVolume(ctx context.Context, serviceID, vol string) (context.C
 	x, ctx, err := e.atCLI(ctx, serviceID)
 	if err != nil {
 		return nil, err
+	}
+	if filepath.IsAbs(vol) {
+		return ctx, x.volumeHelper(ctx)
 	}
 	// Docker would create a missing one, empty.
 	if err := runDocker(ctx, nil, io.Discard, "volume", "inspect", vol); err != nil {
@@ -113,48 +232,86 @@ func (e *Engine) DumpVolume(ctx context.Context, serviceID, vol string, w io.Wri
 	if err != nil {
 		return err
 	}
-	return runDocker(ctx, nil, w, "run", "--rm", "--network", "none", "-v", vol+":/v:ro", volumeHelperImage,
-		"tar", "-C", "/v", "-czf", "-", ".")
+	return e.inVolume(ctx, vol, false, nil, w, "exec tar -C /v -czf - .")
 }
 
-// RestoreVolume replaces the contents of a service's Docker volume with the
-// tar.gz in r. Nothing may be using the volume.
-func (e *Engine) RestoreVolume(ctx context.Context, serviceID, vol string, r io.Reader) error {
-	r, err := withFiles(r)
+// RestoreVolume replaces the contents of a service's Docker volume with a
+// tar.gz, which open opens: once to read it to the end, so that a broken or
+// too big one empties nothing, and again to unpack it. Nothing may be using
+// the volume.
+func (e *Engine) RestoreVolume(ctx context.Context, serviceID, vol string, open func() (io.ReadCloser, error)) error {
+	rc, err := open()
 	if err != nil {
 		return err
+	}
+	need, err := unpackedSize(rc)
+	rc.Close()
+	if err != nil {
+		return untouched(err)
 	}
 	ctx, err = e.onVolume(ctx, serviceID, vol)
 	if err != nil {
-		return err
+		return untouched(err)
 	}
 	if err := volumeFree(ctx, vol); err != nil {
+		return untouched(err)
+	}
+	if err := e.inVolume(ctx, vol, true, nil, io.Discard, volumeRoom, strconv.FormatInt(need>>10, 10)); err != nil {
+		return untouched(err)
+	}
+	if rc, err = open(); err != nil {
 		return err
 	}
-	return runDocker(ctx, r, io.Discard, "run", "--rm", "-i", "--network", "none", "-v", vol+":/v", volumeHelperImage,
-		"sh", "-c", "find /v -mindepth 1 -delete && tar -C /v -xzf -")
+	defer rc.Close()
+	return e.inVolume(ctx, vol, true, rc, io.Discard, "cd /v && find . -mindepth 1 -delete && exec tar -C /v -xzf -")
 }
 
-// withFiles looks for the first file in a tar.gz and returns the whole
-// stream again. An archive without any must not empty a volume.
-func withFiles(r io.Reader) (io.Reader, error) {
-	var head bytes.Buffer
-	gz, err := gzip.NewReader(io.TeeReader(r, &head))
+// ErrUntouched marks a restore that failed before it changed anything.
+var ErrUntouched = errors.New("what is there was left as it is")
+
+func untouched(err error) error { return fmt.Errorf("%w; %w", err, ErrUntouched) }
+
+// volumeRoom fails when $1 KiB don't fit in the volume once it is empty.
+const volumeRoom = `free=$(df -Pk /v/. | awk 'NR==2 {print $4}'); used=$(du -sk /v/. | cut -f1)
+[ -n "$free" ] && [ -n "$used" ] || exit 0
+[ "$1" -le $((free + used)) ] || { echo "not enough free disk space: the backup unpacks to $(($1 / 1024)) MiB, and there is room for $(((free + used) / 1024)) MiB" >&2; exit 1; }`
+
+// unpackedSize reads a tar.gz to its end and returns about how much disk it
+// takes unpacked. An archive without any file must not empty a volume.
+func unpackedSize(r io.Reader) (int64, error) {
+	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return nil, fmt.Errorf("read the backup: %w", err)
+		return 0, fmt.Errorf("read the backup: %w", err)
 	}
+	const block = 4 << 10
+	var n int64
+	files := false
 	for tr := tar.NewReader(gz); ; {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return nil, errors.New("this backup holds no files; the volume was left as it is")
+			break
+		}
+		if err == nil {
+			_, err = io.Copy(io.Discard, tr)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("read the backup: %w", err)
+			return 0, fmt.Errorf("read the backup: %w", err)
 		}
-		if path.Clean(h.Name) != "." {
-			return io.MultiReader(&head, r), nil
+		files = files || path.Clean(h.Name) != "."
+		switch h.Typeflag {
+		case tar.TypeReg:
+			n += (h.Size + block - 1) / block * block
+		case tar.TypeDir:
+			n += block
 		}
 	}
+	if !files {
+		return 0, errors.New("this backup holds no files")
+	}
+	if _, err := io.Copy(io.Discard, gz); err != nil {
+		return 0, fmt.Errorf("read the backup: %w", err)
+	}
+	return n, nil
 }
 
 // volumeFree refuses when a running container uses the volume.
