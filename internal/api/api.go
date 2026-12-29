@@ -1913,6 +1913,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) error {
 	fmt.Fprint(w, ": connected\n\n")
 	f.Flush()
 
+	signer, _ := s.signer(r)
 	ch, cancel := s.hub.Subscribe()
 	defer cancel()
 	ping := time.NewTicker(20 * time.Second)
@@ -1922,6 +1923,10 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) error {
 		case <-r.Context().Done():
 			return nil
 		case <-ping.C:
+			// A sign-in revoked while the stream is open must end it.
+			if signer != "" && !s.stillSigned(r.Context(), signer) {
+				return nil
+			}
 			fmt.Fprint(w, ": ping\n\n")
 			f.Flush()
 		case e, ok := <-ch:

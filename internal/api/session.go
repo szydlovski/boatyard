@@ -120,6 +120,8 @@ func (s *Server) signer(r *http.Request) (string, bool) {
 		}
 	case id.Kind == "token":
 		return "token." + s.tokenFP(), true
+	case id.Kind == "app" && id.GrantID != "":
+		return "app." + id.GrantID, true
 	}
 	return "", false
 }
@@ -140,6 +142,8 @@ func (s *Server) stillSigned(ctx context.Context, signer string) bool {
 		return t != nil && t.Hash == ref
 	case "token":
 		return ref == s.tokenFP()
+	case "app":
+		return s.st != nil && s.st.OAuthGrantLive(ctx, ref, time.Now())
 	}
 	return false
 }
@@ -309,8 +313,17 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) error {
 	if keep == "" {
 		clearSessionCookie(w)
 	}
-	s.log.Info("panel sessions revoked", "count", n, "keptCurrent", keep != "", "by", actor(r), "ip", s.clientIP(r))
-	writeJSON(w, 200, map[string]any{"revoked": n})
+	// Signing out everywhere also disconnects apps approved through the
+	// identity provider: their access is tied to a person, not to the API
+	// token, so it should end with that person's sessions. Token- and
+	// read-only-token-approved apps are integrations and stay (the API
+	// token, or the read-only token, controls those).
+	apps, err := s.st.DeleteOAuthGrantsByMethod(r.Context(), "oidc")
+	if err != nil {
+		s.log.Warn("disconnect provider apps", "err", err)
+	}
+	s.log.Info("panel sessions revoked", "count", n, "apps", apps, "keptCurrent", keep != "", "by", actor(r), "ip", s.clientIP(r))
+	writeJSON(w, 200, map[string]any{"revoked": n, "appsDisconnected": apps})
 	return nil
 }
 
@@ -324,5 +337,13 @@ func (s *Server) endProviderSessions(ctx context.Context, why string) {
 		s.log.Warn("sign out provider sessions", "err", err)
 	} else if n > 0 {
 		s.log.Info("signed out provider sessions", "count", n, "why", why)
+	}
+	// The roles of apps approved through the provider came from the groups
+	// the person was in; disconnect them too, or a departed person's
+	// connected app or CLI would keep working for up to its refresh window.
+	if n, err := s.st.DeleteOAuthGrantsByMethod(ctx, "oidc"); err != nil {
+		s.log.Warn("disconnect provider apps", "err", err)
+	} else if n > 0 {
+		s.log.Info("disconnected provider apps", "count", n, "why", why)
 	}
 }

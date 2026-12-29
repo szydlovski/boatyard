@@ -283,6 +283,7 @@ type authCode struct {
 	Challenge string
 	Who       string
 	Role      string
+	Method    string // how the approver signed in: "token", "oidc", viewer
 	Exp       time.Time
 }
 
@@ -403,8 +404,12 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		code := "pfc_" + randomString(32)
 		role := roleOf(q.ReadOnly || id.ReadOnly)
+		method := ""
+		if se, ok := s.current(r); ok {
+			method = se.Method
+		}
 		s.codes.put(hashSecret(code), authCode{Audience: audience(q.Resource), ClientID: c.ID, Redirect: q.RedirectURI, Challenge: q.CodeChallenge,
-			Who: id.Who, Role: role, Exp: time.Now().Add(codeTTL)})
+			Who: id.Who, Role: role, Method: method, Exp: time.Now().Add(codeTTL)})
 		v.Set("code", code)
 		s.log.Info("oauth app approved", "app", c.ID, "name", c.Name, "audience", audience(q.Resource), "role", role, "by", id.Actor, "ip", s.clientIP(r))
 	}
@@ -446,7 +451,7 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 		var err error
-		g, err = s.st.CreateOAuthGrant(r.Context(), store.OAuthGrant{ClientID: a.ClientID, Who: a.Who, Role: a.Role, TokenFP: s.tokenFP(), Audience: a.Audience,
+		g, err = s.st.CreateOAuthGrant(r.Context(), store.OAuthGrant{ClientID: a.ClientID, Who: a.Who, Role: a.Role, Method: a.Method, TokenFP: s.tokenFP(), Audience: a.Audience,
 			CreatedAt: now, LastUsed: now, ExpiresAt: now.Add(refreshTTL), AccessExpires: now.Add(accessTTL)},
 			hashSecret(access), hashSecret(refresh))
 		if err != nil {

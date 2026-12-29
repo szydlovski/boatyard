@@ -232,11 +232,12 @@ export function SessionsCard() {
       title: keepCurrent ? "Sign out every other browser?" : "Sign out everywhere?", danger: true,
       confirmLabel: "Sign out", busyLabel: "Signing out",
       body: keepCurrent
-        ? <>Every other browser has to sign in again. {!inBridge && <>Agents using the API token are not affected; rotate <span className="mono">data/api-token</span> for that.</>}</>
-        : <>Every browser, this one included, has to sign in again. {!inBridge && "Agents using the API token are not affected."}</>,
+        ? <>Every other browser has to sign in again, and apps connected through your identity provider are disconnected. {!inBridge && <>Agents using the API token are not affected; rotate <span className="mono">data/api-token</span> for that.</>}</>
+        : <>Every browser, this one included, has to sign in again, and apps connected through your identity provider are disconnected. {!inBridge && "Agents using the API token are not affected."}</>,
       run: async () => {
         const r = await api.revokeSessions(keepCurrent);
-        toast({ title: `${r.revoked} session${r.revoked === 1 ? "" : "s"} signed out` });
+        const extra = r.appsDisconnected ? `, ${r.appsDisconnected} app${r.appsDisconnected === 1 ? "" : "s"} disconnected` : "";
+        toast({ title: `${r.revoked} session${r.revoked === 1 ? "" : "s"} signed out${extra}` });
       },
     });
     if (!ok) return;

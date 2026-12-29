@@ -327,6 +327,18 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 			}
 		}
 	}
+	// A stack file may build a service only from the repository the file
+	// itself lives in. Letting git.repo name another repository would have
+	// Passify clone it with the owner's GitHub token, so whoever can push
+	// this file (or open a preview from it) could read repositories they
+	// have no access to. Uploads ("upload:…") and an unlinked inline file
+	// (src.Repo == "") carry no such token and are left alone.
+	if src.Repo != "" && !strings.HasPrefix(src.Repo, uploadPrefix) &&
+		sp.Git != nil && sp.Git.Repo != "" && !strings.HasPrefix(sp.Git.Repo, uploadPrefix) &&
+		!sameRepo(sp.Git.Repo, src.Repo) {
+		return nil, nil, fmt.Errorf("git.repo %q is not the repository this passify.json comes from (%s): a stack file can only build from its own repository; add the service in the panel to build from another one",
+			NormRepo(sp.Git.Repo), NormRepo(src.Repo))
+	}
 	if mapHost != nil {
 		var ds []spec.Domain
 		for _, d := range sp.Domains {
@@ -346,6 +358,10 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 	}
 	return &sp, fields, nil
 }
+
+// uploadPrefix marks a git.repo that is an uploaded folder, not a clone
+// (mirrors engine.UploadPrefix; kept here to avoid an import cycle).
+const uploadPrefix = "upload:"
 
 // noHostMounts refuses host paths in a file's volumes. The file comes from
 // a repository, and a push or a pull request's preview applies it: a host

@@ -158,11 +158,51 @@ func (e *Engine) registryAuth(ctx context.Context, ref string) (user, password s
 	}
 	if host == "ghcr.io" {
 		owner, _, _ := strings.Cut(strings.TrimPrefix(ref, "ghcr.io/"), "/")
-		if tok := e.githubToken(ctx, owner); tok != "" {
-			return "x-access-token", tok, true
+		// The install's GitHub token can reach every owner it is on. Hand it
+		// to a deploy only for the owner that deploy is entitled to, so a
+		// stack file can't borrow it to pull another owner's private image
+		// (a public image needs no token and still pulls without one).
+		if owner != "" && e.ghcrOwnerAllowed(ctx, owner) {
+			if tok := e.githubToken(ctx, owner); tok != "" {
+				return "x-access-token", tok, true
+			}
 		}
 	}
 	return "", "", false
+}
+
+// ghcrOwnerKey carries, through a deploy's context, the one GitHub owner
+// whose ghcr images this deploy may use the install token for. It is set
+// when the deploy follows an untrusted stack file; an empty or absent value
+// means no restriction (a panel or CLI deploy the admin drives directly).
+type ghcrOwnerKey struct{}
+
+func withGHCROwner(ctx context.Context, owner string) context.Context {
+	if owner == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, ghcrOwnerKey{}, owner)
+}
+
+func (e *Engine) ghcrOwnerAllowed(ctx context.Context, owner string) bool {
+	only, _ := ctx.Value(ghcrOwnerKey{}).(string)
+	return only == "" || strings.EqualFold(only, owner)
+}
+
+// repoOwner is the owner segment of a GitHub repository, however it is
+// written; "" for an uploaded folder or anything without an owner.
+func repoOwner(repo string) string {
+	if repo == "" || strings.HasPrefix(repo, UploadPrefix) {
+		return ""
+	}
+	r := strings.TrimSuffix(repo, ".git")
+	r = strings.TrimPrefix(r, "https://github.com/")
+	r = strings.TrimPrefix(r, "git@github.com:")
+	owner, _, ok := strings.Cut(r, "/")
+	if !ok {
+		return ""
+	}
+	return owner
 }
 
 // withRegistries gives the docker command line the saved logins: a

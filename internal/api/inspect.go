@@ -135,6 +135,27 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) error {
 	c.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	// End the session if the sign-in behind it is revoked while it is open:
+	// the shell runs on a detached context, so nothing else would notice.
+	if signer, ok := s.signer(r); ok {
+		go func() {
+			t := time.NewTicker(45 * time.Second)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+					if !s.stillSigned(ctx, signer) {
+						cancel()
+						return
+					}
+				}
+			}
+		}()
+	}
+
 	fail := func(msg string) {
 		b, _ := json.Marshal(map[string]string{"error": msg})
 		_ = c.Write(ctx, websocket.MessageText, b)

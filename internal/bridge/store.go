@@ -204,7 +204,16 @@ func (s *Store) saveReport(ctx context.Context, id string, now time.Time, r *rep
 			return err
 		}
 	}
+	// Only keep stats for servers this instance actually reports, so a
+	// forged flood of made-up server names can't pile up rows.
+	known := map[string]bool{report.Main: true}
+	for _, sv := range r.Servers {
+		known[sv.ID] = true
+	}
 	for _, x := range stats {
+		if !known[x.Server] {
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO stats(instance,server,t,cpu,load,mem_used,mem_total,disk_used,disk_total,net_rx,net_tx) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 			id, x.Server, x.T, x.CPU, x.Load, int64(x.MemUsed), int64(x.MemTotal), int64(x.DiskUsed), int64(x.DiskTotal), x.NetRx, x.NetTx); err != nil {
 			return err
@@ -336,6 +345,15 @@ const (
 	keepAlerts = 90 * 24 * time.Hour
 )
 
+// Backstops so no single instance can fill Bridge even within the age
+// window: a ceiling of rows kept per instance, newest first. Both sit well
+// above what an honest instance stores (stats are 5-minute averages, so one
+// server fills ~8,640 rows a month). Vars so a test can lower them.
+var (
+	maxStatsPerInstance  int64 = 2_000_000
+	maxAlertsPerInstance int64 = 10_000
+)
+
 func (s *Store) prune(ctx context.Context, now time.Time) error {
 	for _, q := range []struct {
 		sql string
@@ -345,6 +363,16 @@ func (s *Store) prune(ctx context.Context, now time.Time) error {
 		{`DELETE FROM alerts WHERE at<? AND state<>'pending'`, ms(now.Add(-keepAlerts))},
 		{`DELETE FROM sessions WHERE expires<=?`, ms(now)},
 		{`DELETE FROM joins WHERE expires<=?`, ms(now)},
+		// Per-instance ceilings (newest kept). Pending alerts are left for
+		// the delivery loop to resolve, never dropped here.
+		{`DELETE FROM stats WHERE (instance,server,t) IN (
+			SELECT instance,server,t FROM (
+				SELECT instance,server,t, row_number() OVER (PARTITION BY instance ORDER BY t DESC) AS rn FROM stats
+			) WHERE rn>?)`, maxStatsPerInstance},
+		{`DELETE FROM alerts WHERE state<>'pending' AND (instance,id) IN (
+			SELECT instance,id FROM (
+				SELECT instance,id, row_number() OVER (PARTITION BY instance ORDER BY at DESC) AS rn FROM alerts WHERE state<>'pending'
+			) WHERE rn>?)`, maxAlertsPerInstance},
 	} {
 		if _, err := s.db.ExecContext(ctx, q.sql, q.arg); err != nil {
 			return err
