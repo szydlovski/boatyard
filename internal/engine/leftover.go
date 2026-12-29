@@ -31,6 +31,9 @@ type Leftover struct {
 	Name      string `json:"name"` // project.environment.service
 	// Project is the compose project of a stack.
 	Project string `json:"project,omitempty"`
+	// Untaken: the service never ran under that project, so its networks
+	// and volumes are someone else's.
+	Untaken bool `json:"untaken,omitempty"`
 	// Volumes and PurgeProject: the owner asked to delete the data too.
 	Volumes      []string `json:"volumes,omitempty"`
 	PurgeProject bool     `json:"purgeProject,omitempty"`
@@ -217,7 +220,7 @@ func (x *Engine) cleanContainers(ctx context.Context, l Leftover) error {
 	}
 	if l.Project != "" {
 		byProject := make(client.Filters).Add("label", "com.docker.compose.project="+l.Project)
-		if nets, err := x.docker.NetworkList(ctx, client.NetworkListOptions{Filters: byProject}); err == nil {
+		if nets, err := x.docker.NetworkList(ctx, client.NetworkListOptions{Filters: byProject}); err == nil && !l.Untaken {
 			for _, n := range nets.Items {
 				_, _ = x.docker.NetworkRemove(ctx, n.ID, client.NetworkRemoveOptions{})
 			}
@@ -231,7 +234,7 @@ func (x *Engine) cleanContainers(ctx context.Context, l Leftover) error {
 
 func (x *Engine) cleanVolumes(ctx context.Context, l Leftover) error {
 	vols := slices.Clone(l.Volumes)
-	if l.Project != "" && l.PurgeProject {
+	if l.Project != "" && l.PurgeProject && !l.Untaken {
 		res, err := x.docker.VolumeList(ctx, client.VolumeListOptions{
 			Filters: make(client.Filters).Add("label", "com.docker.compose.project="+l.Project)})
 		if err != nil {
@@ -254,7 +257,7 @@ func leftover(s store.Service, sp *spec.Service, serverID string, purge bool) Le
 	l := Leftover{Server: serverID, ServiceID: s.ID, Name: s.Project + "." + s.Environment + "." + s.Name}
 	if sp != nil && sp.Kind == spec.KindCompose {
 		s.Spec = sp
-		l.Project, l.PurgeProject = composeProject(s), purge
+		l.Project, l.PurgeProject, l.Untaken = composeProject(s), purge, untaken(s, sp)
 	} else if purge && sp != nil {
 		for _, v := range sp.Volumes {
 			if v.Name != "" {
@@ -263,6 +266,47 @@ func leftover(s store.Service, sp *spec.Service, serverID string, purge bool) Le
 		}
 	}
 	return l
+}
+
+// namedProject: the owner chose the compose project, which may be a stack
+// that ran on the server before Passify.
+func namedProject(sp *spec.Service) bool {
+	return sp != nil && sp.Kind == spec.KindCompose && sp.Compose != nil && sp.Compose.Project != ""
+}
+
+// untaken: the service was to take over a stack, but no deploy did it. The
+// stack is still its owner's.
+func untaken(s store.Service, sp *spec.Service) bool {
+	return s.DeployedRevision == 0 && namedProject(sp)
+}
+
+// asDeployed gives a stack's spec the compose project it runs under: one
+// that was edited since names something else.
+func (e *Engine) asDeployed(ctx context.Context, s store.Service, sp *spec.Service) (*spec.Service, error) {
+	if s.DeployedRevision == 0 || s.DeployedRevision == s.Revision {
+		return sp, nil
+	}
+	was, err := e.st.Spec(ctx, s.ID, s.DeployedRevision)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return sp, nil
+		}
+		return nil, fmt.Errorf("read what is deployed: %w", err)
+	}
+	if was.Kind != spec.KindCompose || sp.Compose == nil {
+		return sp, nil
+	}
+	project := ""
+	if was.Compose != nil {
+		project = was.Compose.Project
+	}
+	if project == sp.Compose.Project {
+		return sp, nil
+	}
+	c, d := *sp, *sp.Compose
+	d.Project = project
+	c.Compose = &d
+	return &c, nil
 }
 
 // Unreachable says why a service's server can't be driven now, or nil. A

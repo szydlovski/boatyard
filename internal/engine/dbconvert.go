@@ -737,7 +737,7 @@ func (x *Engine) nameDatabase(ctx context.Context, c *dbConvert) error {
 		}
 	}
 	if _, err := x.docker.NetworkConnect(ctx, net, client.NetworkConnectOptions{Container: ctr,
-		EndpointConfig: &network.EndpointSettings{Aliases: []string{db.Name}}}); err != nil {
+		EndpointConfig: &network.EndpointSettings{Aliases: []string{db.Name, ownName(db.ID)}}}); err != nil {
 		return fmt.Errorf("connect %s to the environment: %w", c.Name, err)
 	}
 	c.Named = true

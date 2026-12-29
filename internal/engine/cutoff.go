@@ -233,6 +233,11 @@ func (x *Engine) cleanUpContainers(ctx context.Context, rep *ops.Reporter, s sto
 	return true, left
 }
 
+// stackPlaceOf is which container of its stack c is: its service and number.
+func stackPlaceOf(c container.Summary) string {
+	return c.Labels[composeServiceLabel] + " " + cmp.Or(c.Labels["com.docker.compose.container-number"], "1")
+}
+
 // cleanUpStack finishes what compose had begun: a container that was to
 // replace another goes when that one is still there, and the rest runs, or
 // doesn't, as the owner wants.
@@ -259,9 +264,7 @@ func (x *Engine) cleanUpStack(ctx context.Context, rep *ops.Reporter, s store.Se
 	if list, err = x.stackContainers(ctx, s); err != nil {
 		return err
 	}
-	place := func(c container.Summary) string {
-		return c.Labels[composeServiceLabel] + " " + cmp.Or(c.Labels["com.docker.compose.container-number"], "1")
-	}
+	place := stackPlaceOf
 	older := map[string]bool{} // places that have a container which was started
 	replaced := map[string]bool{}
 	oneShots := false

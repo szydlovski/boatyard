@@ -23,6 +23,7 @@ func (e *Engine) removeFolders(ctx context.Context, serviceID string, purge bool
 	e.removeSites(serviceID)
 	e.removeFiles(serviceID)
 	_ = os.RemoveAll(filepath.Join(e.cfg.DataDir, "src", serviceID))
+	_ = os.RemoveAll(e.stackCopyDir(serviceID))
 	root := e.composeRoot(store.Service{ID: serviceID})
 	if purge {
 		_ = os.RemoveAll(root)

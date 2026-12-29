@@ -25,6 +25,16 @@ A domain on a compose stack names which service inside the stack gets the traffi
 "domains": [{ "host": "ntfy.acme.com", "port": 80, "target": "ntfy" }]
 ```
 
+## Names
+
+Inside a stack, a service's name leads to that stack's own service, as in plain Compose. Two stacks in one environment can both have a `db`, and each reaches its own.
+
+From another service of the environment, use `<stack>-<service>`, such as `shop-db`. Don't use a plain name that two stacks have: it leads to either one. An app or database of Passify that is called `db` keeps the name, whatever the stacks call theirs.
+
+## When a deploy fails
+
+A deploy that fails, or that you cancel, after it has touched the containers puts the previous version back, with the images it ran on.
+
 ## Host access
 
 A deploy is refused when the file reaches past its own containers, and the error names what it found: `privileged`, `cap_add`, devices, a GPU, a `runtime`, any `security_opt` except `no-new-privileges`, the host's network or processes, files outside the checkout, or another stack's volumes and networks. A writable mount of the folder the compose file is in (`./:/app`) is refused too, because the stack could change its own file: add `:ro`, or mount a folder inside it. For the same reason, nothing else the deploy reads can be inside a folder the stack can write to. If you trust everyone who can change the file, turn on **Allow host access** on the service's **Compose** tab. A stack file can't turn it on.
@@ -58,4 +68,4 @@ Stacks can run on another server too: see [More servers](/docs/multi-server/).
 
 ## Taking over a running stack
 
-`compose.project` sets the compose project name. Give it the name of a stack that already runs on the server (`docker compose ls` lists them) and the first deploy replaces its containers in place and keeps its volumes. The name can't change after the first deploy, and a [stack file](/docs/stack-file/) can't set it.
+`compose.project` sets the compose project name. Give it the name of a stack that already runs on the server (`docker compose ls` lists them) and the first deploy replaces its containers in place and keeps its volumes. The name can't change after the first deploy, and a [stack file](/docs/stack-file/) can't set it. Until a deploy has worked, the running stack isn't Passify's: deleting the service leaves its containers, networks and volumes alone.

@@ -142,10 +142,13 @@ func (e *Engine) syncComposeSource(ctx context.Context, rep *ops.Reporter, s sto
 }
 
 func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, rev int) (err error) {
+	var was *spec.Service
 	if s.DeployedRevision > 0 {
 		// Under another project name this would be a second stack, and the
 		// running one would be left behind.
-		if was, err := e.st.Spec(ctx, s.ID, s.DeployedRevision); err == nil && was.Compose != nil {
+		if was, err = e.st.Spec(ctx, s.ID, s.DeployedRevision); err != nil || was.Compose == nil {
+			was = nil
+		} else {
 			s.Spec = was
 			old := composeProject(s)
 			if s.Spec = sp; composeProject(s) != old {
@@ -180,6 +183,16 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 			return err
 		}
 	}
+	xctx, err := x.withCLI(ctx)
+	if err != nil {
+		return err
+	}
+	env := cliEnvOf(xctx)
+	var back *stackCopy
+	old := s
+	if old.Spec = was; was != nil && ctx.Value(prepareOnlyKey{}) == nil {
+		back = x.beforeStack(ctx, rep, old, env)
+	}
 	if sp.Git != nil {
 		rep.Step("Fetch source")
 	}
@@ -197,11 +210,6 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	if x.Remote() {
 		rep.Logf("running on server %s", sp.Server)
 	}
-	xctx, err := x.withCLI(ctx)
-	if err != nil {
-		return err
-	}
-	env := cliEnvOf(xctx)
 	if err := x.ensureNetwork(ctx, envNetwork(s.EnvID)); err != nil {
 		return err
 	}
@@ -209,7 +217,7 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	if err := writeEnvFile(filepath.Join(dir, ".env"), sp.Env); err != nil {
 		return err
 	}
-	override, services, err := e.composeOverride(ctx, x, s, dir, file, rev, x.extraHosts(ctx, s), env, writes)
+	override, services, shared, err := e.composeOverride(ctx, rep, x, s, dir, file, rev, x.extraHosts(ctx, s), env, writes)
 	if err != nil {
 		return err
 	}
@@ -265,12 +273,36 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 			}
 		}()
 	}
-	up := compose("up", "-d", "--build", "--pull", "missing")
+	var orphans []string
 	if e.Converting(ctx, s.ID) == nil {
-		up = append(up, "--remove-orphans")
+		orphans = []string{"--remove-orphans"}
 	} // else the old database stays until the new file runs
-	err = run(ctx, w, dir, env, "docker", up...)
+	before, err := x.stackState(ctx, s)
+	if err != nil {
+		return err
+	}
+	if len(shared) > 0 {
+		// The containers give up those names before they start.
+		if err = run(ctx, w, dir, env, "docker", compose(append([]string{"create", "--build", "--pull", "missing"}, orphans...)...)...); err == nil {
+			err = x.dropNames(ctx, s, shared)
+		}
+		if err == nil {
+			err = run(ctx, w, dir, env, "docker", compose(append([]string{"up", "-d", "--no-build"}, orphans...)...)...)
+		}
+	} else {
+		err = run(ctx, w, dir, env, "docker", compose(append([]string{"up", "-d", "--build", "--pull", "missing"}, orphans...)...)...)
+	}
 	w.Flush()
+	if err != nil {
+		// A build or a download that failed has touched nothing.
+		if after, serr := x.stackState(context.WithoutCancel(ctx), s); serr != nil || !maps.Equal(before, after) {
+			if back != nil {
+				s.Spec = was
+				return x.stackGoesBack(ctx, rep, s, back, writes, err)
+			}
+			err = x.stackGoesBack(ctx, rep, s, nil, writes, err)
+		}
+	}
 	if !sp.Compose.Host && e.Converting(ctx, s.ID) == nil {
 		if derr := x.dropOldWriters(context.WithoutCancel(ctx), rep, s, services); derr != nil {
 			err = errors.Join(err, derr)
@@ -331,6 +363,10 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 		}
 	}
 	e.pruneFiles(s.ID, rev)
+	if err := e.copyStack(ctx, s, rev, env); err != nil {
+		// The next deploy tries again, before it changes anything.
+		e.log.Warn("write down a deployed stack", "service", s.ID, "err", err)
+	}
 	return nil
 }
 
@@ -411,66 +447,84 @@ func (e *Engine) rememberStack(ctx context.Context, s store.Service) error {
 // containers so Passify can find them. The user's file is never modified.
 // x is the server the stack goes to, and writes are the places the running
 // stack can write to.
-func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service, dir, file string, rev int, hosts, env, writes []string) (path string, names []string, err error) {
+// shared are the services whose plain name another service of the environment
+// has: their containers must give it up before they start (dropNames).
+func (e *Engine) composeOverride(ctx context.Context, rep *ops.Reporter, x *Engine, s store.Service, dir, file string, rev int, hosts, env, writes []string) (path string, names []string, shared map[string]bool, err error) {
 	// Read as the deploy will run it: variables filled in from .env.
 	raw, err := composeConfig(ctx, dir, file, composeProject(s), env)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	var parsed struct {
 		Services map[string]struct {
 			NetworkMode string         `json:"network_mode"`
-			Networks    map[string]any `json:"networks"`
 			Logging     composeLogging `json:"logging"`
+			Links       []string       `json:"links"`
+			External    []string       `json:"external_links"`
 		} `json:"services"`
 	}
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		return "", nil, fmt.Errorf("compose config: %w", err)
+		return "", nil, nil, fmt.Errorf("compose config: %w", err)
 	}
 	checked := filepath.Join(e.composeRoot(s), checkedFile)
 	if err := os.Remove(checked); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if s.Spec == nil || s.Spec.Compose == nil || !s.Spec.Compose.Host {
 		at := e.stackPlace(s, file)
 		at.writes = writes
 		risks, err := composeHostAccess(raw, composeProject(s), at)
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
 		if len(risks) > 0 {
-			return "", nil, fmt.Errorf("the compose file reaches the server itself (%s); allow host access on the service's Compose tab if you trust everyone who can change it", strings.Join(risks, "; "))
+			return "", nil, nil, fmt.Errorf("the compose file reaches the server itself (%s); allow host access on the service's Compose tab if you trust everyone who can change it", strings.Join(risks, "; "))
 		}
 		if x.Remote() {
 			if err := x.checkLinks(ctx, s, raw); err != nil {
-				return "", nil, err
+				return "", nil, nil, err
 			}
 		}
 	}
 	if s.Spec != nil && s.Spec.Compose != nil && !s.Spec.Compose.Host {
 		more, err := writableBinds(raw)
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
 		if len(writes)+len(more) > 0 {
 			b, err := checkedCopy(raw)
 			if err != nil {
-				return "", nil, err
+				return "", nil, nil, err
 			}
 			if err := writeNew(checked, b); err != nil {
-				return "", nil, err
+				return "", nil, nil, err
 			}
 		}
 	}
 	services := map[string]any{}
 	lbls := labels(s, rev)
+	lbls[ownNamesLabel] = "own"
 	files, err := e.writeFiles(s, s.Spec, rev)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	envNet := envNetwork(s.EnvID)
-	targets := edgeTargets(s.Spec)
 	logDriver := x.logDriver(ctx)
+	taken, err := e.takenNames(ctx, s)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	shared = map[string]bool{}
+	var onNet []string
+	for name, svc := range parsed.Services {
+		if svc.NetworkMode == "" {
+			onNet = append(onNet, name)
+			if taken[name] {
+				shared[name] = true
+			}
+		}
+	}
+	links := append(stackLinks(s.ID, onNet), x.nameLinks(ctx, rep, s, sortedKeys(parsed.Services))...)
 	for name, svc := range parsed.Services {
 		o := map[string]any{"labels": lbls}
 		if l := svc.Logging.limit(logDriver); l != nil {
@@ -493,17 +547,22 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 		if svc.NetworkMode == "" {
 			// Other services of the environment reach this stack by name;
 			// the proxy, also on this network, by the routed service's alias.
-			aliases := StackAliases(s.Name, name, len(parsed.Services))
-			if targets[name] {
-				aliases = append(aliases, composeAlias(s.ID, name))
+			aliases := slices.DeleteFunc(StackAliases(s.Name, name, len(parsed.Services)), func(a string) bool { return taken[a] })
+			o["networks"] = map[string]any{envNet: map[string]any{"aliases": append(aliases, composeAlias(s.ID, name))}}
+			// Names the file links to itself stay as they are.
+			var more []string
+			for _, l := range links {
+				_, as, _ := strings.Cut(l, ":")
+				if !slices.ContainsFunc(append(svc.Links, svc.External...), func(own string) bool {
+					target, alias, ok := strings.Cut(own, ":")
+					return alias == as || !ok && target == as
+				}) {
+					more = append(more, l)
+				}
 			}
-			nets := map[string]any{envNet: map[string]any{"aliases": aliases}}
-			if len(svc.Networks) == 0 {
-				// Naming any network drops the implicit default one, which
-				// the stack's own services use to find each other.
-				nets["default"] = map[string]any{}
+			if len(more) > 0 {
+				o["external_links"] = more
 			}
-			o["networks"] = nets
 		}
 		var vols []string
 		for _, f := range files {
@@ -524,7 +583,7 @@ func (e *Engine) composeOverride(ctx context.Context, x *Engine, s store.Service
 	}
 	b, _ := json.MarshalIndent(doc, "", "  ")
 	path = filepath.Join(e.composeRoot(s), "passify.override.json")
-	return path, sortedKeys(parsed.Services), writeNew(path, b)
+	return path, sortedKeys(parsed.Services), shared, writeNew(path, b)
 }
 
 // composeLogging is what a compose file says about a service's logs.
@@ -588,7 +647,9 @@ func (e *Engine) composeRun(ctx context.Context, rep *ops.Reporter, s store.Serv
 		return err
 	}
 	full := []string{"compose", "-p", composeProject(s)}
-	if e.byName(ctx, s) || x != e && x.byName(ctx, s) {
+	if back := e.stackBackFile(s); back != "" {
+		full = append(full, "-f", back, "--project-directory", dir)
+	} else if e.byName(ctx, s) || x != e && x.byName(ctx, s) {
 		dir = e.cfg.DataDir // has no compose file to find
 	} else {
 		full = append(full, e.composeFileArgs(s, dir, file)...)

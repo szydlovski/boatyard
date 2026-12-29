@@ -421,10 +421,11 @@ func (e *Engine) createContainer(ctx context.Context, rep *ops.Reporter, s store
 	hc.ExtraHosts = append(hc.ExtraHosts, e.extraHosts(ctx, s)...)
 	name := slug(s.Project, s.Environment, s.Name) + "-" + suffix()
 	// The proxy reaches a routed app on this network too (see edge.go).
-	nets := map[string]*network.EndpointSettings{envNetwork(s.EnvID): {Aliases: append([]string{s.Name}, sp.Aliases...)}}
+	nets := map[string]*network.EndpointSettings{envNetwork(s.EnvID): {Aliases: append([]string{s.Name, ownName(s.ID)}, sp.Aliases...)}}
 	if ctx.Value(unnamedKey{}) != nil {
 		nets[envNetwork(s.EnvID)] = &network.EndpointSettings{}
 	}
+	nets[envNetwork(s.EnvID)].Links = e.nameLinks(ctx, rep, s, nil)
 	for _, n := range sp.Networks {
 		nets[n] = &network.EndpointSettings{Aliases: append([]string{}, sp.Aliases...)}
 	}
@@ -915,6 +916,13 @@ func (e *Engine) Remove(ctx context.Context, rep *ops.Reporter, s store.Service,
 			return err
 		}
 	}
+	if sp.Kind == spec.KindCompose {
+		var err error
+		if sp, err = e.asDeployed(ctx, s, sp); err != nil {
+			return err
+		}
+		s.Spec = sp
+	}
 	if purge {
 		if err := e.purgeUpgrade(ctx, s); err != nil {
 			return err
@@ -953,6 +961,8 @@ func (e *Engine) removeTried(ctx context.Context, rep *ops.Reporter, s store.Ser
 		return
 	}
 	l := leftover(s, s.Spec, id, purge)
+	// It was never there, so a stack with the name it was given isn't its own.
+	l.Untaken = l.Untaken || namedProject(s.Spec)
 	y, err := e.on(ctx, id)
 	if err == nil {
 		err = y.cleanAll(ctx, l)
@@ -989,7 +999,11 @@ func (e *Engine) remove(ctx context.Context, rep *ops.Reporter, s store.Service,
 		e.removeFolders(ctx, s.ID, purge) // builds and sources are on the main server
 		return nil
 	}
-	if sp.Kind == spec.KindCompose {
+	notTaken := untaken(s, sp)
+	if notTaken {
+		rep.Logf("this stack was never deployed here, so what runs or is stored under the compose project %s stays as it is", sp.Compose.Project)
+	}
+	if sp.Kind == spec.KindCompose && !notTaken {
 		args := []string{"down", "--remove-orphans"}
 		if purge {
 			args = append(args, "--volumes")
@@ -1000,6 +1014,8 @@ func (e *Engine) remove(ctx context.Context, rep *ops.Reporter, s store.Service,
 				return err // its volumes are still there: let the owner retry, or force it
 			}
 		}
+	}
+	if sp.Kind == spec.KindCompose {
 		e.mu.Lock()
 		delete(e.stacks, s.ID)
 		e.mu.Unlock()
@@ -1027,7 +1043,7 @@ func (e *Engine) remove(ctx context.Context, rep *ops.Reporter, s store.Service,
 	}
 	if sp.Kind == spec.KindCompose {
 		s.Spec = sp
-		if purge {
+		if purge && !notTaken {
 			// Also volumes that the compose file doesn't name any more.
 			if err := e.cleanVolumes(ctx, Leftover{Project: composeProject(s), PurgeProject: true}); err != nil {
 				return err

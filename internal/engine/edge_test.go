@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -45,13 +46,13 @@ func TestEdgeLeftToTheProxy(t *testing.T) {
 		{"older compose target leaves and gets its alias", stack, summary("c1", true, front),
 			[]edgeChange{{ID: "c1", LeaveEdge: true, Alias: composeAlias("st", "front")}}},
 		{"compose target with its alias is left alone", stack, withAlias, nil},
-		{"compose target that lost its network gets it back", stack, lost, []edgeChange{{ID: "c1", Alias: composeAlias("st", "front"), Off: true, Of: 1}}},
+		{"compose target that lost its network gets it back", stack, lost, []edgeChange{{ID: "c1", Alias: composeAlias("st", "front"), Off: true, Of: []string{"front"}}}},
 		{"one that shares another container's network has none", stack, shares, nil},
 		{"compose database leaves", stack, summary("c2", true, map[string]string{composeServiceLabel: "db"}), []edgeChange{{ID: "c2", LeaveEdge: true}}},
 	}
 	for _, c := range cases {
 		got := edgeChanges(c.s, []container.Summary{c.c})
-		if len(got) != len(c.want) || (len(got) == 1 && got[0] != c.want[0]) {
+		if len(got) != len(c.want) || (len(got) == 1 && !reflect.DeepEqual(got[0], c.want[0])) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}

@@ -70,9 +70,9 @@ type edgeChange struct {
 	LeaveEdge bool   // on the shared edge network: take it off
 	Alias     string // a compose target: the alias the proxy uses, on its environment network
 	// Off: it lost that network altogether (a change like this was cut
-	// short); Of is how many services its stack has.
+	// short); Of are the services its stack has.
 	Off bool
-	Of  int
+	Of  []string
 }
 
 // edgeChanges compares a service's containers with what they should have:
@@ -95,7 +95,7 @@ func edgeChanges(s store.Service, cs []container.Summary) []edgeChange {
 			if name := c.Labels[composeServiceLabel]; name != "" && targets[name] {
 				ep := c.NetworkSettings.Networks[envNetwork(s.EnvID)]
 				if alias := composeAlias(s.ID, name); ep == nil {
-					ch.Alias, ch.Off, ch.Of = alias, true, len(names)
+					ch.Alias, ch.Off, ch.Of = alias, true, sortedKeys(names)
 				} else if !slices.Contains(ep.Aliases, alias) {
 					ch.Alias = alias
 				}
@@ -203,9 +203,10 @@ func (x *Engine) applyEdgeChange(ctx context.Context, s store.Service, ch edgeCh
 		if err != nil {
 			return left, err
 		}
-		var aliases []string
+		var aliases, links []string
 		if in.Container.NetworkSettings != nil {
 			if ep := in.Container.NetworkSettings.Networks[net]; ep != nil {
+				links = ep.Links
 				for _, a := range ep.Aliases {
 					if !strings.HasPrefix(ch.ID, a) {
 						aliases = append(aliases, a)
@@ -222,11 +223,14 @@ func (x *Engine) applyEdgeChange(ctx context.Context, s store.Service, ch edgeCh
 				left = true
 			} else if c := in.Container.Config; c != nil {
 				name := c.Labels[composeServiceLabel]
-				aliases = append(StackAliases(s.Name, name, ch.Of), name)
+				aliases = append(StackAliases(s.Name, name, len(ch.Of)), name)
+				if c.Labels[ownNamesLabel] != "" {
+					links = stackLinks(s.ID, ch.Of)
+				}
 			}
 		}
 		if _, err := x.docker.NetworkConnect(ctx, net, client.NetworkConnectOptions{Container: ch.ID,
-			EndpointConfig: &network.EndpointSettings{Aliases: append(aliases, ch.Alias)}}); err != nil {
+			EndpointConfig: &network.EndpointSettings{Aliases: append(aliases, ch.Alias), Links: links}}); err != nil {
 			return left, err
 		}
 	}

@@ -41,7 +41,7 @@ func (e *Engine) oneOff(ctx context.Context, rep *ops.Reporter, s store.Service,
 	cfg.Healthcheck = &container.HealthConfig{Test: []string{"NONE"}}
 	hc.ExtraHosts = append(hc.ExtraHosts, e.extraHosts(ctx, s)...)
 	name := slug(s.Project, s.Environment, s.Name) + "-" + slug(what) + "-" + suffix()
-	nets := map[string]*network.EndpointSettings{envNetwork(s.EnvID): {}}
+	nets := map[string]*network.EndpointSettings{envNetwork(s.EnvID): {Links: e.nameLinks(ctx, rep, s, nil)}}
 	for _, n := range sp.Networks {
 		nets[n] = &network.EndpointSettings{} // no aliases: it doesn't serve
 	}
