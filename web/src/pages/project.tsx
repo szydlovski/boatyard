@@ -15,6 +15,7 @@ import { ProjectBackups } from "../serviceBackups";
 import { fileLock, fileWhere, ManagedBadge, StackBar, TemplateDialog } from "../stack";
 import { ProjectObserve } from "../observe";
 import { useProject } from "../queries";
+import { domainsOf, type ServedDomain } from "../serviceDomains";
 import { isGone, SkelPage, SkelRows, Waiting } from "../loading";
 
 export function versionOf(s: Service): string {
@@ -27,22 +28,23 @@ export function versionOf(s: Service): string {
   return tag.replace(/^([0-9a-f]{7})[0-9a-f]*-r\d+$/, "$1") || "—";
 }
 
-export function domainOf(s: Service): { text: string; host?: string; path?: string; https?: boolean } {
-  const ds = s.spec?.domains ?? [];
-  if (s.urls?.length) {
-    const u = new URL(s.urls[0]);
-    const path = u.pathname === "/" ? "" : u.pathname;
-    return { text: u.host + path + (s.urls.length > 1 ? ` +${s.urls.length - 1}` : ""), host: u.host, path, https: u.protocol === "https:" };
-  }
-  if (s.privateUrl) return { text: s.privateUrl.replace(/^https?:\/\//, "") + " (private)" };
-  if (!ds.length) return { text: s.kind === "database" ? "internal" : "—" };
-  const d = ds[0];
-  const hosts = new Set(ds.map((x) => x.host));
-  const path = d.paths?.length ? d.paths[0] : "";
-  return {
-    text: d.host + path + (hosts.size > 1 ? ` +${hosts.size - 1}` : ""),
-    host: d.host, path, https: d.https !== false,
-  };
+const SHOWN = 3;
+
+// Where a service answers, a link each. Long lists open in place.
+function ServiceDomains({ list }: { list: ServedDomain[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
+  return (
+    <div className="svc-domains">
+      {shown.map((d) => (
+        <span key={d.text} title={d.title}>
+          {d.href ? <a href={d.href} target="_blank" rel="noreferrer">{d.text}</a> : <span className="muted">{d.text}</span>}
+          {d.note && <span className="faint"> {d.note}</span>}
+        </span>
+      ))}
+      {shown.length < list.length && <button type="button" className="link-btn" onClick={() => setAll(true)}>{list.length - shown.length} more</button>}
+    </div>
+  );
 }
 
 export function ProjectPage() {
@@ -83,7 +85,7 @@ export function ProjectPage() {
   }
   const envName = env ?? p.environments[0]?.name ?? "production";
   const all = data.data.services.filter((s) => s.environment === envName);
-  const services = all.filter((s) => !q || (s.name + " " + sourceLine(s)).toLowerCase().includes(q.toLowerCase()));
+  const services = all.filter((s) => !q || [s.name, sourceLine(s), ...domainsOf(s).map((d) => d.text)].join(" ").toLowerCase().includes(q.toLowerCase()));
   const running = all.filter((s) => s.status.state === "running").length;
   const pending = all.filter((s) => s.pendingChanges && !s.activeOperationId);
   const envOps = (ops.data ?? []).filter((o) => o.target.split(".")[1] === envName);
@@ -200,15 +202,16 @@ export function ProjectPage() {
             </Empty>
           ) : (
             <div className="card table-wrap">
-              <table className="t">
+              <table className="t services-t">
                 <thead>
-                  <tr><th>Service</th><th>Status</th><th>Version</th><th>Updated</th></tr>
+                  <tr><th>Service</th><th>Domains</th><th>Status</th><th>Version</th><th>Updated</th></tr>
                 </thead>
                 <tbody>
                   {services.map((s) => {
                     const to = `/p/${s.project}/${s.environment}/${s.name}`;
+                    const domains = domainsOf(s);
                     return (
-                      <tr key={s.id} className="row-link" onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) nav(to); }}>
+                      <tr key={s.id} className="row-link" onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) nav(to); }}>
                         <td>
                           <div className="svc-cell">
                             <span className="svc-badge">{kindBadge(s)}</span>
@@ -218,6 +221,7 @@ export function ProjectPage() {
                             </div>
                           </div>
                         </td>
+                        <td>{domains.length > 0 && <ServiceDomains list={domains} />}</td>
                         <td><StatusDot s={s} /></td>
                         <td className="mono" style={{ fontSize: 12, color: "var(--text-2)" }}>{versionOf(s)}</td>
                         <td className="muted" style={{ fontSize: 13 }}>{ago(s.updatedAt)}</td>
@@ -225,7 +229,7 @@ export function ProjectPage() {
                     );
                   })}
                   {services.length === 0 && (
-                    <tr><td colSpan={4} className="muted">No service matches “{q}”.</td></tr>
+                    <tr><td colSpan={5} className="muted">No service matches “{q}”.</td></tr>
                   )}
                 </tbody>
               </table>
