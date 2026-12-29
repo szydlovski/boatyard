@@ -35,6 +35,8 @@ func TestE2EStackFolderBackup(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	at := got["./data"]
+	// The files belong to others, and the test may not run as root.
+	t.Cleanup(func() { docker(t, "run", "--rm", "-v", at+":/v", volumeHelperImage, "chmod", "-R", "0777", "/v") })
 	ctr := composeProject(s) + "-app-1"
 	for end := time.Now().Add(20 * time.Second); exec.Command("docker", "exec", ctr, "test", "-O", "/data/in/a").Run() == nil || exec.Command("docker", "exec", ctr, "test", "-e", "/data/in/a").Run() != nil; time.Sleep(200 * time.Millisecond) {
 		if time.Now().After(end) {
