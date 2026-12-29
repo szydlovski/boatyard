@@ -115,10 +115,10 @@ func newManager(t *testing.T) (*Manager, *fakeCF) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	cf := &fakeCF{token: "cf-token", zones: []Zone{{ID: "z1", Name: "pipeville.dev", Status: "active"}, {ID: "z2", Name: "dev.pipeville.dev", Status: "active"}},
+	cf := &fakeCF{token: "cf-token", zones: []Zone{{ID: "z1", Name: "acme.dev", Status: "active"}, {ID: "z2", Name: "dev.acme.dev", Status: "active"}},
 		records: map[string][]Record{
 			// Production, made by hand or another tool: Passify must not touch it.
-			"z1": {{ID: "prod1", Type: "A", Name: "id.pipeville.dev", Content: "203.0.113.9"}},
+			"z1": {{ID: "prod1", Type: "A", Name: "id.acme.dev", Content: "203.0.113.9"}},
 		}}
 	srv := httptest.NewServer(cf)
 	t.Cleanup(srv.Close)
@@ -143,9 +143,9 @@ func TestConnectAndSync(t *testing.T) {
 	}
 
 	wants := []Want{
-		{Host: "api.dev.pipeville.dev", ServiceID: "svc_api"},
-		{Host: "api.dev.pipeville.dev", ServiceID: "svc_api"}, // second path route
-		{Host: "id.pipeville.dev", ServiceID: "svc_id"},
+		{Host: "api.dev.acme.dev", ServiceID: "svc_api"},
+		{Host: "api.dev.acme.dev", ServiceID: "svc_api"}, // second path route
+		{Host: "id.acme.dev", ServiceID: "svc_id"},
 		{Host: "web.localhost", ServiceID: "svc_web"},
 		{Host: "elsewhere.example.com", ServiceID: "svc_x"},
 	}
@@ -153,7 +153,7 @@ func TestConnectAndSync(t *testing.T) {
 	if _, err := m.Sync(ctx, wants, true); err != nil {
 		t.Fatal(err)
 	}
-	if st := status(m, "api.dev.pipeville.dev"); st.State != "no_address" {
+	if st := status(m, "api.dev.acme.dev"); st.State != "no_address" {
 		t.Fatalf("%+v", st)
 	}
 
@@ -164,22 +164,22 @@ func TestConnectAndSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Most specific zone wins: dev.pipeville.dev, not pipeville.dev.
-	if rs := cf.find("z2", "api.dev.pipeville.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.7" {
+	// Most specific zone wins: dev.acme.dev, not acme.dev.
+	if rs := cf.find("z2", "api.dev.acme.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.7" {
 		t.Fatalf("api record %+v", rs)
 	}
 	if len(changes) != 2 || changes[0].ServiceID != "svc_api" || changes[0].Warning || !changes[1].Warning {
 		t.Fatalf("changes %+v", changes)
 	}
 	for host, state := range map[string]string{
-		"api.dev.pipeville.dev": "created", "id.pipeville.dev": "conflict",
+		"api.dev.acme.dev": "created", "id.acme.dev": "conflict",
 		"web.localhost": "local", "elsewhere.example.com": "no_zone",
 	} {
 		if st := status(m, host); st.State != state {
 			t.Fatalf("%s: %+v", host, st)
 		}
 	}
-	if rs := cf.find("z1", "id.pipeville.dev", "A"); rs[0].Content != "203.0.113.9" {
+	if rs := cf.find("z1", "id.acme.dev", "A"); rs[0].Content != "203.0.113.9" {
 		t.Fatal("production record was changed")
 	}
 
@@ -188,41 +188,41 @@ func TestConnectAndSync(t *testing.T) {
 		t.Fatalf("unchanged sync did work: %+v", ch)
 	}
 	m.Sync(ctx, wants, true)
-	if st := status(m, "api.dev.pipeville.dev"); st.State != "ok" {
+	if st := status(m, "api.dev.acme.dev"); st.State != "ok" {
 		t.Fatalf("%+v", st)
 	}
 
 	// New address: our record follows.
 	m.SetAddress(ctx, Address{IPv4: "198.51.100.8"})
 	m.Sync(ctx, wants, false)
-	if rs := cf.find("z2", "api.dev.pipeville.dev", "A"); rs[0].Content != "198.51.100.8" {
+	if rs := cf.find("z2", "api.dev.acme.dev", "A"); rs[0].Content != "198.51.100.8" {
 		t.Fatalf("not updated: %+v", rs)
 	}
 
 	// Taking over replaces the foreign record and tags it.
-	if err := m.TakeOver(ctx, "id.pipeville.dev"); err != nil {
+	if err := m.TakeOver(ctx, "id.acme.dev"); err != nil {
 		t.Fatal(err)
 	}
 	m.Sync(ctx, wants, false)
-	if rs := cf.find("z1", "id.pipeville.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.8" || !strings.Contains(rs[0].Comment, "passify:") {
+	if rs := cf.find("z1", "id.acme.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.8" || !strings.Contains(rs[0].Comment, "passify:") {
 		t.Fatalf("take over: %+v", rs)
 	}
 
 	// A domain removed from every service: its record goes, others stay.
 	ch, _ := m.Sync(ctx, wants[2:], false)
-	if rs := cf.find("z2", "api.dev.pipeville.dev", "A"); len(rs) != 0 {
+	if rs := cf.find("z2", "api.dev.acme.dev", "A"); len(rs) != 0 {
 		t.Fatalf("stale record kept: %+v", rs)
 	}
-	if len(ch) != 1 || !strings.Contains(ch[0].Message, "removed A api.dev.pipeville.dev") {
+	if len(ch) != 1 || !strings.Contains(ch[0].Message, "removed A api.dev.acme.dev") {
 		t.Fatalf("changes %+v", ch)
 	}
 
 	// Records from another Passify (another tag) are never removed.
 	cf.mu.Lock()
-	cf.records["z2"] = append(cf.records["z2"], Record{ID: "other", Type: "A", Name: "old.dev.pipeville.dev", Content: "192.0.2.1", Comment: "passify:someoneelse svc_1"})
+	cf.records["z2"] = append(cf.records["z2"], Record{ID: "other", Type: "A", Name: "old.dev.acme.dev", Content: "192.0.2.1", Comment: "passify:someoneelse svc_1"})
 	cf.mu.Unlock()
 	m.Sync(ctx, wants[2:], true)
-	if len(cf.find("z2", "old.dev.pipeville.dev", "A")) != 1 {
+	if len(cf.find("z2", "old.dev.acme.dev", "A")) != 1 {
 		t.Fatal("deleted another installation's record")
 	}
 }
@@ -245,25 +245,25 @@ func TestWildcardAndTXT(t *testing.T) {
 	if err := m.SetAddress(ctx, Address{IPv4: "198.51.100.7"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.pipeville.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
+	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.acme.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
 		t.Fatal(err)
 	}
-	if rs := cf.find("z1", "*.apps.pipeville.dev", "A"); len(rs) != 1 || rs[0].Proxied || rs[0].Content != "198.51.100.7" {
+	if rs := cf.find("z1", "*.apps.acme.dev", "A"); len(rs) != 1 || rs[0].Proxied || rs[0].Content != "198.51.100.7" {
 		t.Fatalf("wildcard record: %+v", rs)
 	}
-	done, err := m.SetTXT(ctx, "_acme-challenge.apps.pipeville.dev", "tok")
+	done, err := m.SetTXT(ctx, "_acme-challenge.apps.acme.dev", "tok")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A sync meanwhile must leave the challenge alone.
-	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.pipeville.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
+	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.acme.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
 		t.Fatal(err)
 	}
-	if len(cf.find("z1", "_acme-challenge.apps.pipeville.dev", "TXT")) != 1 {
+	if len(cf.find("z1", "_acme-challenge.apps.acme.dev", "TXT")) != 1 {
 		t.Fatal("challenge record missing")
 	}
 	done(ctx)
-	if len(cf.find("z1", "_acme-challenge.apps.pipeville.dev", "TXT")) != 0 {
+	if len(cf.find("z1", "_acme-challenge.apps.acme.dev", "TXT")) != 0 {
 		t.Fatal("challenge record not removed")
 	}
 }
@@ -283,21 +283,21 @@ func TestWildcardThroughTunnel(t *testing.T) {
 		t.Fatal(err)
 	}
 	wants := []Want{
-		{Host: "*.pipeville.dev", ServiceID: "platform", Wildcard: true,
-			Generated: []string{"web-production-shop.pipeville.dev", "id.pipeville.dev", "site.pipeville.dev"}},
-		{Host: "site.pipeville.dev", ServiceID: "s1", Proxied: true},
+		{Host: "*.acme.dev", ServiceID: "platform", Wildcard: true,
+			Generated: []string{"web-production-shop.acme.dev", "id.acme.dev", "site.acme.dev"}},
+		{Host: "site.acme.dev", ServiceID: "s1", Proxied: true},
 	}
 	if _, err := m.Sync(ctx, wants, true); err != nil {
 		t.Fatal(err)
 	}
-	if rs := cf.find("z1", "*.pipeville.dev", "CNAME"); len(rs) != 1 || !rs[0].Proxied || rs[0].Content != "tun1.cfargotunnel.com" {
+	if rs := cf.find("z1", "*.acme.dev", "CNAME"); len(rs) != 1 || !rs[0].Proxied || rs[0].Content != "tun1.cfargotunnel.com" {
 		t.Fatalf("wildcard record: %+v", rs)
 	}
-	if rs := cf.find("z1", "site.pipeville.dev", "CNAME"); len(rs) != 1 || rs[0].Content != "tun1.cfargotunnel.com" {
+	if rs := cf.find("z1", "site.acme.dev", "CNAME"); len(rs) != 1 || rs[0].Content != "tun1.cfargotunnel.com" {
 		t.Fatalf("custom host under the platform domain: %+v", rs)
 	}
-	st := status(m, "*.pipeville.dev")
-	if !st.Tunnel || st.State != "created" || len(st.Shadowed) != 1 || st.Shadowed[0] != "id.pipeville.dev" {
+	st := status(m, "*.acme.dev")
+	if !st.Tunnel || st.State != "created" || len(st.Shadowed) != 1 || st.Shadowed[0] != "id.acme.dev" {
 		t.Fatalf("wildcard status: %+v", st)
 	}
 	if strings.Contains(st.Message, "Advanced Certificate") {
@@ -305,13 +305,13 @@ func TestWildcardThroughTunnel(t *testing.T) {
 	}
 
 	// One level deeper: Cloudflare's free certificate doesn't cover it.
-	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.pipeville.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
+	if _, err := m.Sync(ctx, []Want{{Host: "*.apps.acme.dev", ServiceID: "platform", Wildcard: true}}, true); err != nil {
 		t.Fatal(err)
 	}
-	if st := status(m, "*.apps.pipeville.dev"); !strings.Contains(st.Message, "Advanced Certificate") {
+	if st := status(m, "*.apps.acme.dev"); !strings.Contains(st.Message, "Advanced Certificate") {
 		t.Fatalf("deep wildcard: %+v", st)
 	}
-	if len(cf.find("z1", "*.pipeville.dev", "CNAME")) != 0 || len(cf.find("z1", "site.pipeville.dev", "CNAME")) != 0 {
+	if len(cf.find("z1", "*.acme.dev", "CNAME")) != 0 || len(cf.find("z1", "site.acme.dev", "CNAME")) != 0 {
 		t.Fatal("records nothing wants any more stay")
 	}
 }
@@ -322,7 +322,7 @@ func TestWildcardThroughTunnel(t *testing.T) {
 func TestTunnelOtherAccount(t *testing.T) {
 	m, cf := newManager(t)
 	ctx := context.Background()
-	cf.zones = []Zone{{ID: "z1", Name: "pipeville.dev", Status: "active", AccountID: "acc1"},
+	cf.zones = []Zone{{ID: "z1", Name: "acme.dev", Status: "active", AccountID: "acc1"},
 		{ID: "z3", Name: "opus.example", Status: "active", AccountID: "acc2"}}
 	// Made by an earlier Passify that didn't check accounts.
 	c, err := m.AddConnection(ctx, "cloudflare", "cf", "cf-token")
@@ -334,11 +334,11 @@ func TestTunnelOtherAccount(t *testing.T) {
 	if err := m.putJSON(ctx, keyTunnel, Tunnel{ConnectionID: c.ID, AccountID: "acc1", ID: "tun1"}); err != nil {
 		t.Fatal(err)
 	}
-	wants := []Want{{Host: "site.pipeville.dev", ServiceID: "s1", Proxied: true}, {Host: "cms.opus.example", ServiceID: "s2", Proxied: true}}
+	wants := []Want{{Host: "site.acme.dev", ServiceID: "s1", Proxied: true}, {Host: "cms.opus.example", ServiceID: "s2", Proxied: true}}
 	if _, err := m.Sync(ctx, wants, true); err != nil {
 		t.Fatal(err)
 	}
-	if rs := cf.find("z1", "site.pipeville.dev", "CNAME"); len(rs) != 1 {
+	if rs := cf.find("z1", "site.acme.dev", "CNAME"); len(rs) != 1 {
 		t.Fatalf("same account: %+v", rs)
 	}
 	if rs := cf.find("z3", "cms.opus.example", "CNAME"); len(rs) != 0 {
@@ -348,13 +348,13 @@ func TestTunnelOtherAccount(t *testing.T) {
 	if st.State != "other_account" || !strings.Contains(st.Message, "1033") || st.Tunnel {
 		t.Fatalf("other account status: %+v", st)
 	}
-	if m.ThroughTunnel(ctx, "cms.opus.example") || !m.ThroughTunnel(ctx, "site.pipeville.dev") {
+	if m.ThroughTunnel(ctx, "cms.opus.example") || !m.ThroughTunnel(ctx, "site.acme.dev") {
 		t.Fatal("ThroughTunnel ignores the account")
 	}
 	if w := m.HostWarning(ctx, "cms.opus.example"); !strings.Contains(w, "error 1033") {
 		t.Fatalf("warning: %q", w)
 	}
-	if w := m.HostWarning(ctx, "api.pipeville.dev"); w != "" {
+	if w := m.HostWarning(ctx, "api.acme.dev"); w != "" {
 		t.Fatalf("same-account warning: %q", w)
 	}
 	if w := m.HostWarning(ctx, "nowhere.example.org"); !strings.Contains(w, "no connected DNS zone") {
@@ -385,7 +385,7 @@ func TestPrivateDomain(t *testing.T) {
 	if err := m.SetAddress(ctx, Address{IPv4: "203.0.113.7", IPv6: "2001:db8::7"}); err != nil {
 		t.Fatal(err)
 	}
-	const host = "wiki.pipeville.dev"
+	const host = "wiki.acme.dev"
 	sync := func(w Want) HostStatus {
 		t.Helper()
 		if _, err := m.Sync(ctx, []Want{w}, true); err != nil {
