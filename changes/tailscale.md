@@ -6,7 +6,7 @@
 - **Backups straight to a NAS at home**: use its Tailscale name in a storage location. No public address, open port or machine in between.
 - **The panel from your own devices only**, at the server's private name.
 - **Private services**: a site, app, bucket, stack or database gets an address only your devices open (Domains → Tailscale). "Make it private only" takes its public addresses away.
-- **Apps can use a device there**, such as files on the NAS, but only the devices and ports you name.
+- **Apps can use a device there**, such as files on the NAS, through Passify only the devices and ports you name.
 - **Access rules written for you**: a hacked server then reaches the NAS on the ports it needs and nothing else.
 
 ## Changed

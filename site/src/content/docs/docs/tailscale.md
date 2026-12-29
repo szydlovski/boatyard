@@ -43,7 +43,9 @@ Addresses open over `https://` when **HTTPS certificates** are on under **DNS** 
 
 ## Let an app use a device
 
-Under **Devices it may connect to**, name the device and the port, such as `nas` and `9000`. The app then connects to `nas:9000`. All other devices and ports stay closed to it, and so does everything for services without such a list.
+Under **Devices it may connect to**, name the device and the port, such as `nas` and `9000`. The app then connects to `nas:9000`. Passify opens no other device or port for it, and nothing for services without such a list.
+
+That holds for the way through Passify. If the server itself, or the computer or router it sits behind, is on Tailscale too, apps may reach your devices that way as well, as they could before. A rented server on its own doesn't have such a way.
 
 This works on every server of yours, and only over TCP: no UDP, and no SMB or NFS mounts.
 

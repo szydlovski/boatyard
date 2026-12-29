@@ -83,7 +83,7 @@ export function TailscaleCard({ s, e, locked }: { s: Service; e: Edit; locked: b
           <>
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
               <div style={{ fontSize: 14 }}>Devices it may connect to</div>
-              <div className="muted" style={{ fontSize: 12 }}>{s.name} uses the device's name, such as <span className="mono">http://{net.devices[0]?.name ?? "nas"}:9000</span>. Everything not listed here stays closed to it.</div>
+              <div className="muted" style={{ fontSize: 12 }}>{s.name} uses the device's name, such as <span className="mono">http://{net.devices[0]?.name ?? "nas"}:9000</span>. Passify opens nothing else there for it.</div>
             </div>
             {reach.map((r, i) => {
               const at = r.lastIndexOf(":"), host = at < 0 ? r : r.slice(0, at), port = at < 0 ? "" : r.slice(at + 1);
