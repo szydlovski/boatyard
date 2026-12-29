@@ -136,6 +136,9 @@ func (s *Sender) init(ctx context.Context) {
 	if b, err := s.Settings.Setting(ctx, keyStats); err == nil {
 		_ = json.Unmarshal(b, &s.told)
 	}
+	if s.told == nil { // saved as null: nothing was told yet
+		s.told = map[string]int64{}
+	}
 	s.loaded = true
 }
 

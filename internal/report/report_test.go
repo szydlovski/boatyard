@@ -142,6 +142,26 @@ func newWorld(t *testing.T) *world {
 	return w
 }
 
+// A restart before Bridge took any average, as on a new server, must not
+// leave the sender without a place to note them.
+func TestRestartRightAfterJoining(t *testing.T) {
+	w := newWorld(t)
+	w.s.Stats = func(context.Context, map[string]int64, time.Time) ([]Stat, error) { return nil, nil }
+	if err := w.s.Join(t.Context(), Code{URL: "https://bridge.test", Secret: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	n := &Sender{Settings: w.set, Alerts: w.s.Alerts, Log: w.s.Log, Version: "x", Build: w.s.Build,
+		Stats: func(context.Context, map[string]int64, time.Time) ([]Stat, error) {
+			return []Stat{{Server: Main, T: 300}}, nil
+		}}
+	n.Attach()
+	n.init(t.Context())
+	n.send(t.Context())
+	if n.told[Main] != 300 {
+		t.Errorf("told %v", n.told)
+	}
+}
+
 func (w *world) join(alerts bool) {
 	w.t.Helper()
 	if err := w.s.Join(w.t.Context(), Code{URL: "https://bridge.test", Secret: "x"}); err != nil {
