@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS oauth_grants (
   who TEXT NOT NULL, token_fp TEXT NOT NULL,
   access_hash TEXT NOT NULL UNIQUE, access_expires TEXT NOT NULL,
   refresh_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL, last_used TEXT NOT NULL);
+  created_at TEXT NOT NULL, last_used TEXT NOT NULL, method TEXT NOT NULL DEFAULT '');
 `
 
 // OAuthClient is an app that registered itself (dynamic client registration).
@@ -48,6 +48,10 @@ type OAuthGrant struct {
 	Audience string `json:"audience"`
 	// Role is what the app may do: "admin" or "viewer" (read-only).
 	Role string `json:"role"`
+	// Method is how the person who approved it signed in ("token", "oidc",
+	// or the read-only token's method): it lets provider-approved grants be
+	// dropped when that person's provider access ends.
+	Method string `json:"-"`
 	// AccessExpires is when the current access token stops working.
 	AccessExpires time.Time `json:"-"`
 }
@@ -103,9 +107,9 @@ func (s *Store) CreateOAuthGrant(ctx context.Context, g OAuthGrant, accessHash, 
 	if g.Role == "" {
 		g.Role = RoleAdmin
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO oauth_grants(id,client_id,who,token_fp,access_hash,access_expires,refresh_hash,expires_at,created_at,last_used,audience,role)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, g.ID, g.ClientID, g.Who, g.TokenFP, accessHash, ts(g.AccessExpires), refreshHash,
-		ts(g.ExpiresAt), ts(g.CreatedAt), ts(g.LastUsed), g.Audience, g.Role)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO oauth_grants(id,client_id,who,token_fp,access_hash,access_expires,refresh_hash,expires_at,created_at,last_used,audience,role,method)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, g.ID, g.ClientID, g.Who, g.TokenFP, accessHash, ts(g.AccessExpires), refreshHash,
+		ts(g.ExpiresAt), ts(g.CreatedAt), ts(g.LastUsed), g.Audience, g.Role, g.Method)
 	return g, err
 }
 
@@ -197,4 +201,16 @@ func (s *Store) DeleteOAuthGrantByToken(ctx context.Context, hash string) error 
 func (s *Store) DeleteOAuthGrantsByWho(ctx context.Context, who string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM oauth_grants WHERE who=?`, who)
 	return err
+}
+
+// DeleteOAuthGrantsByMethod disconnects every app approved by a sign-in of
+// this method (e.g. "oidc" when the identity provider is removed, its group
+// rules change, or an admin signs out everywhere), and returns how many.
+func (s *Store) DeleteOAuthGrantsByMethod(ctx context.Context, method string) (int, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM oauth_grants WHERE method=?`, method)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
 }
