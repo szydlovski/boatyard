@@ -231,11 +231,28 @@ func viewerRedactJSON(b []byte) []byte {
 	if err := json.Unmarshal(b, &v); err != nil {
 		return b
 	}
+	hidden := viewerHide("", mcp.Redact(v))
+	// Keep a stack export's pretty "text" copy in step with the fully
+	// hidden "file" copy beside it (mcp.Redact rebuilds it once; redo it
+	// here so a viewer's text also reflects the viewer-only hiding above).
+	if m, ok := hidden.(map[string]any); ok {
+		if _, ok := m["text"].(string); ok {
+			if fm, ok := m["file"]; ok {
+				var fb bytes.Buffer
+				fe := json.NewEncoder(&fb)
+				fe.SetEscapeHTML(false)
+				fe.SetIndent("", "  ")
+				if fe.Encode(fm) == nil {
+					m["text"] = string(bytes.TrimRight(fb.Bytes(), "\n"))
+				}
+			}
+		}
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false) // keeps "<hidden>" readable
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(viewerHide("", mcp.Redact(v))); err != nil {
+	if err := enc.Encode(hidden); err != nil {
 		return b
 	}
 	return buf.Bytes()

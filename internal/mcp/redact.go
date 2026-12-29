@@ -65,6 +65,19 @@ func redact(parent string, v any) any {
 				out[k] = redact(k, val)
 			}
 		}
+		// A stack export carries the document twice: structured under
+		// "file" and as pretty text under "text". Redacting the structured
+		// copy above leaves the text copy with the raw secrets (a string is
+		// never walked), so rebuild the text from the redacted file.
+		if parent == "" {
+			if _, ok := out["text"].(string); ok {
+				if fm, ok := out["file"]; ok {
+					if b, err := marshal(fm); err == nil {
+						out["text"] = string(b)
+					}
+				}
+			}
+		}
 		return out
 	case []any:
 		out := make([]any, len(t))
