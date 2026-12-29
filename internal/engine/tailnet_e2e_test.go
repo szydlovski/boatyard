@@ -48,8 +48,17 @@ func TestE2ETailscale(t *testing.T) {
 	}
 	useCaddy(t, e)
 	e.log = slog.New(slog.NewTextHandler(t.Output(), nil))
-	e.cfg.HTTPPort, e.cfg.HTTPSPort, e.cfg.AdminDir = 80, 443, t.TempDir()
-	e.caddy = proxy.New(proxy.Config{HTTPPort: 80, HTTPSPort: 443, AdminSocket: proxy.AdminSocketPath(e.cfg.AdminDir)})
+	// Some of GitHub's machines have a proxy of their own on 127.0.0.2:443,
+	// which keeps Docker from publishing the port.
+	https := 443
+	if ln, err := net.Listen("tcp4", ":443"); err == nil {
+		ln.Close()
+	} else {
+		https = 8443
+		t.Logf("443 is taken here (%v): the proxy and the NAS use %d instead", err, https)
+	}
+	e.cfg.HTTPPort, e.cfg.HTTPSPort, e.cfg.AdminDir = 80, https, t.TempDir()
+	e.caddy = proxy.New(proxy.Config{HTTPPort: 80, HTTPSPort: https, AdminSocket: proxy.AdminSocketPath(e.cfg.AdminDir)})
 
 	netns.SetEnabled(false)
 	envknob.Setenv("TS_DEBUG_ACME_DIRECTORY_URL", "http://127.0.0.1:1/") // no certificates
@@ -69,7 +78,7 @@ func TestE2ETailscale(t *testing.T) {
 		return s
 	}
 	nas, laptop := device("nas"), device("laptop")
-	for _, port := range []int{9000, 443} {
+	for _, port := range []int{9000, https} {
 		ln, err := nas.Listen("tcp", fmt.Sprintf(":%d", port))
 		if err != nil {
 			t.Fatal(err)
@@ -144,11 +153,11 @@ func TestE2ETailscale(t *testing.T) {
 	// The pre-deploy command runs in a container of its own, before the app.
 	reader := deploy("reader", &spec.Service{Kind: spec.KindApp, Image: "nginx:alpine",
 		PreDeploy: "test \"$(wget -qO- http://nas:9000)\" = 'nas on 9000'",
-		Tailscale: &spec.Tailscale{Reach: []string{"nas:9000", "nas:443"}}})
+		Tailscale: &spec.Tailscale{Reach: []string{"nas:9000", fmt.Sprintf("nas:%d", https)}}})
 	stack := deploy("stack", &spec.Service{Kind: spec.KindCompose, Compose: &spec.Compose{Inline: "services:\n  web:\n    image: nginx:alpine\n"},
 		Tailscale: &spec.Tailscale{Reach: []string{"nas:9000"}}})
 	other := deploy("other", &spec.Service{Kind: spec.KindApp, Image: "nginx:alpine"})
-	for _, x := range []struct{ url, want string }{{"http://nas:9000", "nas on 9000"}, {"http://nas.tail-test.ts.net:9000", "nas on 9000"}, {"http://nas:443", "nas on 443"}} {
+	for _, x := range []struct{ url, want string }{{"http://nas:9000", "nas on 9000"}, {"http://nas.tail-test.ts.net:9000", "nas on 9000"}, {fmt.Sprintf("http://nas:%d", https), fmt.Sprintf("nas on %d", https)}} {
 		if got := ask(e.Live(reader.ID), x.url); got != x.want {
 			t.Errorf("reader asks %s: %q", x.url, got)
 		}
@@ -170,8 +179,8 @@ func TestE2ETailscale(t *testing.T) {
 	}
 	// The stack may use 9000 only, the other app nothing, and nobody the
 	// ports no service named.
-	if got := ask(web, "http://"+addr+":443"); strings.Contains(got, "nas") {
-		t.Errorf("the stack got through on 443: %q", got)
+	if got := ask(web, fmt.Sprintf("http://%s:%d", addr, https)); strings.Contains(got, "nas") {
+		t.Errorf("the stack got through on %d: %q", https, got)
 	}
 	if got := ask(e.Live(other.ID), "http://"+addr+":9000"); strings.Contains(got, "nas") {
 		t.Errorf("another app got through: %q", got)
