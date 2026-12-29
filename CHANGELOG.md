@@ -4,6 +4,37 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.6.0 (2026-12-29)
+
+Your own domains on Tailscale: point any domain at a service that only your devices open, with HTTPS and without signing another device in. This version also closes several security gaps, so please update. There is nothing to do by hand, unless a `passify.json` of yours builds from another repository.
+
+### New
+
+- **Any domain, only for your devices.** Add it on a service's Domains page, under Tailscale. Passify makes the DNS record and the HTTPS certificate through your Cloudflare connection.
+- **Open on Tailscale only** moves a public domain there. **Make it private only** does that for all of a service's domains.
+- **A domain for another device**, such as the pages of a NAS: Settings → Tailscale → **Domain for a device**.
+- **In a terminal**: `passify domains add <service> <domain> --tailscale` and `passify tailscale domain add <domain> <device:port>`. Assistants can do both.
+
+### Security
+
+- **An app gets only the Tailscale devices you gave it**, checked more strictly.
+- **Signing out everywhere, or removing a sign-in provider, also disconnects the apps** that were connected through it. Open terminals and live pages end too.
+- **A repository's `passify.json` has less reach**, as described below.
+- Secrets are hidden in more places when viewers and assistants export an environment.
+
+### Works differently
+
+- **A `passify.json` builds only from its own repository**, and pulls private ghcr.io images only from the same owner. For anything else, take the service out of the file and set it up in the panel. For another owner's images, a ghcr.io login under Registries works too.
+- **Make it private only** used to remove a service's domains. Now it keeps them, on Tailscale only.
+- The private address that signs in as its own device is now called **A device of its own**. Existing ones keep working. Use it for a database, or when Tailscale's rules must tell services apart.
+- **Going back to a version before 2.6** stops domains on Tailscale until you update again.
+
+### Good to know
+
+- All these domains share the server's one Tailscale address, so whoever may reach the server there can open all of them.
+- The names and the address can be looked up by anyone, but only your devices can open them.
+- A bucket's public files now also open at its private address.
+
 ## 2.5.0 (2026-12-29)
 
 Passify can join your Tailscale network, the private network between your own devices. Backups go straight to a NAS at home, and the panel or a service can have an address only your devices open. It is off until you turn it on, and there is nothing to do after the update.
