@@ -1,0 +1,150 @@
+# Every test, for ci.yml (each push and pull request) and for release.yml
+# (when the released commit hasn't passed them yet). All at once, on machines
+# of their own, so the whole takes as long as its longest part.
+#
+# A green run of this counts as proof for a release (scripts/ci-passed.sh),
+# so what a release must pass belongs here.
+name: tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint, proxy, certificates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # A cache of its own: Go's caches never change once saved, and
+          # each kind of job compiles different things.
+          cache-dependency-path: |
+            go.sum
+            Makefile
+
+      - name: Tools
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Lint (gofmt, go vet, staticcheck)
+        run: |
+          test -z "$(gofmt -l cmd internal scripts)" || (gofmt -l cmd internal scripts; exit 1)
+          go vet ./...
+          "$(go env GOPATH)/bin/staticcheck" ./...
+
+      # Passify runs as root on a server, and giving it the addresses apps
+      # reach Tailscale devices at needs that. Skipping counts as failing.
+      - name: Tailscale against Docker, as root
+        run: |
+          go test -c -o "$RUNNER_TEMP/engine.test" ./internal/engine/
+          cd internal/engine
+          sudo env PASSIFY_E2E_DOCKER=1 "$RUNNER_TEMP/engine.test" -test.v -test.timeout 10m -test.run '^TestE2ETailscale$' | tee "$RUNNER_TEMP/tailscale.log"
+          grep -q '^--- PASS: TestE2ETailscale' "$RUNNER_TEMP/tailscale.log"
+
+      - name: Proxy config against a real Caddy
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
+          CADDY_BIN="$RUNNER_TEMP/bin/caddy" go test -count=1 -run 'Caddy' -v ./internal/proxy/ ./internal/api/
+
+      - name: Wildcard certificates against Pebble (test ACME server)
+        run: |
+          rm -rf "$RUNNER_TEMP/pebble"
+          git clone -q --depth 1 https://github.com/letsencrypt/pebble "$RUNNER_TEMP/pebble"
+          (cd "$RUNNER_TEMP/pebble" && go build -o pebble ./cmd/pebble)
+          PEBBLE="$RUNNER_TEMP/pebble/pebble" PEBBLE_DIR="$RUNNER_TEMP/pebble" go test -count=1 -run TestObtainWithPebble -v ./internal/wildcard/
+
+      - name: Vulnerabilities (govulncheck)
+        run: '"$(go env GOPATH)/bin/govulncheck" ./...'
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/tests.yml
+
+      # -race needs a C compiler (cgo); without one on the runner the
+      # tests still run, with a warning.
+      - name: Test (race detector)
+        run: |
+          if [ "$(go env CGO_ENABLED)" = 1 ]; then
+            go test -race ./...
+          else
+            echo "::warning::No C compiler on this runner: tests run without the race detector"
+            go test ./...
+          fi
+
+  # Restores, updates, the proxy, isolation, the CLI and MCP against a real
+  # Docker, in five shares (scripts/e2e-docker/tests.sh). Twice, since the
+  # two find different things: on the runner's own Docker, which has the older
+  # image store, as an ordinary user; and as root in the newest Docker, where
+  # every test must run and none may skip.
+  e2e:
+    name: End-to-end (${{ matrix.docker }}, ${{ matrix.share }}/5)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        docker: [runner, newest]
+        share: [1, 2, 3, 4, 5]
+    env:
+      SHARD: ${{ matrix.share }}/5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            ${{ matrix.docker == 'newest' && 'scripts/e2e-docker/Dockerfile' || '' }}
+
+      - if: matrix.docker == 'runner'
+        run: scripts/e2e-docker/tests.sh
+
+      - if: matrix.docker == 'newest'
+        env:
+          GO_CACHES: host
+        run: scripts/e2e-docker/run.sh
+
+  panel:
+    name: Panel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Typecheck and unit tests
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm test
+      - name: Build both panels
+        working-directory: web
+        run: |
+          pnpm run build
+          pnpm run build:bridge

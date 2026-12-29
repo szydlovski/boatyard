@@ -100,14 +100,22 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 		cfg.Env = append(cfg.Env, k+"="+v)
 	}
 	name := "passify-drill-" + suffix()
+	// MongoDB's image runs a temporary server first, and now and then the
+	// real one finds the port still taken and ends. A database's own
+	// container starts again by itself then, so this one does too.
+	var restart container.RestartPolicy
+	if scratch.Engine == spec.EngineMongo {
+		restart = container.RestartPolicy{Name: container.RestartPolicyOnFailure, MaximumRetryCount: 3}
+	}
 	res, err := e.create(ctx, client.ContainerCreateOptions{
 		Name:   name,
 		Config: cfg,
 		HostConfig: &container.HostConfig{
 			NetworkMode: "none",
 			// A volume of its own is anonymous: removed with the container.
-			AutoRemove: false,
-			LogConfig:  logConfig(),
+			AutoRemove:    false,
+			LogConfig:     logConfig(),
+			RestartPolicy: restart,
 		},
 	})
 	if err != nil {

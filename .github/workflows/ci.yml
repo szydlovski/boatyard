@@ -1,13 +1,14 @@
-# Checks every push to dev and main and every pull request: formatting,
-# go vet, staticcheck, tests with the race detector, the Docker end-to-end
-# tests, known vulnerabilities in dependencies, and the panel's types.
-# Releases still go through release.yml on v* tags.
+# Runs every test (tests.yml) on every push to dev and main and every pull
+# request, unless the very same commit has passed them already, as when dev
+# is merged into main for a release. Started by hand, it always runs them.
+# Releases go through release.yml on v* tags.
 name: ci
 
 on:
   push:
     branches: [dev, main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,86 +18,24 @@ permissions:
   contents: read
 
 jobs:
-  go:
+  passed:
+    name: Tested already?
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.passed.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
+      - id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-passed.sh
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: Tools
-        run: |
-          go install honnef.co/go/tools/cmd/staticcheck@latest
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Lint (gofmt, go vet, staticcheck)
-        run: |
-          test -z "$(gofmt -l cmd internal scripts)" || (gofmt -l cmd internal scripts; exit 1)
-          go vet ./...
-          "$(go env GOPATH)/bin/staticcheck" ./...
-
-      # -race needs a C compiler (cgo); without one on the runner the
-      # tests still run, with a warning.
-      - name: Test (race detector)
-        run: |
-          if [ "$(go env CGO_ENABLED)" = 1 ]; then
-            go test -race ./...
-          else
-            echo "::warning::No C compiler on this runner: tests run without the race detector"
-            go test ./...
-          fi
-
-      # Passify runs as root on a server, and giving it the addresses apps
-      # reach Tailscale devices at needs that. Skipping counts as failing.
-      - name: Tailscale against Docker, as root
-        run: |
-          go test -c -o "$RUNNER_TEMP/engine.test" ./internal/engine/
-          cd internal/engine
-          sudo env PASSIFY_E2E_DOCKER=1 "$RUNNER_TEMP/engine.test" -test.v -test.timeout 10m -test.run '^TestE2ETailscale$' | tee "$RUNNER_TEMP/tailscale.log"
-          grep -q '^--- PASS: TestE2ETailscale' "$RUNNER_TEMP/tailscale.log"
-
-      # As the runner's user, not root, unlike in releases (release.yml),
-      # where every test must run and none may skip.
-      - name: End-to-end against Docker
-        run: PASSIFY_E2E_DOCKER=1 go test -timeout 40m -p 1 -count=1 -run '^(TestDrill|TestE2E)' -v ./internal/engine/ ./internal/e2e/
-
-      - name: Proxy config against a real Caddy
-        run: |
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
-          CADDY_BIN="$RUNNER_TEMP/bin/caddy" go test -count=1 -run 'Caddy' -v ./internal/proxy/ ./internal/api/
-
-      - name: Wildcard certificates against Pebble (test ACME server)
-        run: |
-          rm -rf "$RUNNER_TEMP/pebble"
-          git clone -q --depth 1 https://github.com/letsencrypt/pebble "$RUNNER_TEMP/pebble"
-          (cd "$RUNNER_TEMP/pebble" && go build -o pebble ./cmd/pebble)
-          PEBBLE="$RUNNER_TEMP/pebble/pebble" PEBBLE_DIR="$RUNNER_TEMP/pebble" go test -count=1 -run TestObtainWithPebble -v ./internal/wildcard/
-
-      - name: Vulnerabilities (govulncheck)
-        run: '"$(go env GOPATH)/bin/govulncheck" ./...'
-
-  panel:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Typecheck and unit tests
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm run typecheck
-          pnpm test
-      - name: Build both panels
-        working-directory: web
-        run: |
-          pnpm run build
-          pnpm run build:bridge
+  tests:
+    needs: passed
+    # Only that answer skips them, not a check that failed or didn't run.
+    if: ${{ !cancelled() && needs.passed.outputs.tested != 'true' }}
+    uses: ./.github/workflows/tests.yml

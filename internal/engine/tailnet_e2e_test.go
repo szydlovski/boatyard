@@ -36,7 +36,7 @@ import (
 func TestE2ETailscale(t *testing.T) {
 	e := dockerEngine(t)
 	if os.Geteuid() != 0 {
-		t.Skip("only root can give this server the addresses apps reach devices at; ci.yml runs this test as root on its own")
+		t.Skip("only root can give this server the addresses apps reach devices at; tests.yml runs this test as root on its own")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

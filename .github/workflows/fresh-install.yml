@@ -33,9 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Make room
-        run: scripts/ci-room.sh
-
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

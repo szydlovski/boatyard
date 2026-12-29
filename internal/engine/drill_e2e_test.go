@@ -65,7 +65,10 @@ func seed(t *testing.T, d *spec.DB, ready, client, script, dump string) []byte {
 	t.Helper()
 	image(t, d.Image())
 	name := "passify-drill-seed-" + suffix()
-	args := []string{"run", "-d", "--name", name, "--network", "none"}
+	// Started again when it fails, as Passify's own databases are: now and
+	// then MongoDB finds its port still taken by the image's temporary
+	// server.
+	args := []string{"run", "-d", "--name", name, "--network", "none", "--restart", "on-failure:3"}
 	env := map[string]string{}
 	switch d.Engine {
 	case spec.EngineMySQL, spec.EngineMariaDB:
@@ -89,9 +92,10 @@ func seed(t *testing.T, d *spec.DB, ready, client, script, dump string) []byte {
 		if exec.CommandContext(ctx, "docker", "exec", name, "sh", "-c", ready).Run() == nil {
 			break
 		}
-		if ctx.Err() != nil {
+		state, _ := exec.Command("docker", "inspect", "-f", "{{.State.Status}}", name).Output()
+		if ctx.Err() != nil || strings.TrimSpace(string(state)) == "exited" {
 			out, _ := exec.Command("docker", "logs", "--tail", "30", name).CombinedOutput()
-			t.Fatalf("seed database never got ready:\n%s", out)
+			t.Fatalf("seed database never got ready (%s):\n%s", strings.TrimSpace(string(state)), out)
 		}
 		time.Sleep(time.Second)
 	}

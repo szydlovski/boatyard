@@ -64,10 +64,11 @@ func TestE2ECutOff(t *testing.T) {
 			t.Errorf("still cut off: %v", got)
 		}
 	}
-	// other is a newer container of the service.
+	// other is a newer container of the service (with an init, as sleep
+	// ignores being asked to stop and would take the whole 30 s grace).
 	other := func(rev int) {
 		t.Helper()
-		docker(t, "run", "-d", "--name", "cutoff-new-"+strconv.Itoa(rev), "--label", LabelService+"="+s.ID, "--label", LabelProject+"=cutoff",
+		docker(t, "run", "-d", "--init", "--name", "cutoff-new-"+strconv.Itoa(rev), "--label", LabelService+"="+s.ID, "--label", LabelProject+"=cutoff",
 			"--label", LabelRevision+"="+strconv.Itoa(rev), "--entrypoint", "sleep", "postgres:16-alpine", "1000")
 	}
 

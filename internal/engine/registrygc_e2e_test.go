@@ -55,7 +55,7 @@ func TestE2ERegistryCleanup(t *testing.T) {
 	if _, err := st.CreateServer(ctx, "node2", "hash-node2"); err != nil {
 		t.Fatal(err)
 	}
-	sp := &spec.Service{Kind: spec.KindApp, Server: "node2", Image: "unused", Command: []string{"sleep", "600"}, Init: true}
+	sp := &spec.Service{Kind: spec.KindApp, Server: "node2", Image: "unused", Command: []string{"sleep", "600"}, Init: true, Health: &spec.Health{StableFor: 1}}
 	sp.Upgrade()
 	s, err := st.CreateService(ctx, envs[0].ID, "web", "test", sp)
 	if err != nil {

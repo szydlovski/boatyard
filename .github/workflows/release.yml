@@ -4,6 +4,10 @@
 # which running Passify servers check for and install (Server → Passify),
 # and the passify CLI for Linux, macOS and Windows.
 #
+# Nothing is published unless the commit passed every test (tests.yml). When
+# ci.yml has seen it pass already they don't run again; otherwise they run
+# here, next to the build.
+#
 # Run by hand (Actions → release → Run workflow), it is a rehearsal: every
 # step for the version given, but nothing is published.
 name: release
@@ -18,95 +22,173 @@ on:
         required: true
 
 permissions:
-  contents: write
-  actions: write # start the pages workflow after publishing
+  contents: read
+
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
-  release:
+  passed:
+    name: Tested already?
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.passed.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
+      - id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-passed.sh
 
-      - name: Make room
-        run: scripts/ci-room.sh
+  tests:
+    needs: passed
+    if: needs.passed.outputs.tested != 'true'
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    name: Build (${{ matrix.os }}, ${{ matrix.arch }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { os: linux, arch: amd64 }
+          - { os: linux, arch: arm64 }
+          - { os: others, arch: both }
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: false # a release is built from nothing
 
-      # The release's text is its section in CHANGELOG.md, which Passify also
-      # shows before and after an update. Without one, nothing is built.
+      # Without its section in CHANGELOG.md there is no release: find out now.
       - name: Release notes
-        run: go run ./scripts/release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
+        if: matrix.arch == 'amd64'
+        run: go run ./scripts/release-notes "$TAG"
 
-      - uses: pnpm/action-setup@v4
+      - if: matrix.os == 'linux'
+        uses: pnpm/action-setup@v4
         with:
           version: 10
-      - uses: actions/setup-node@v4
+      - if: matrix.os == 'linux'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Test
-        run: go test ./...
-
-      # Release gate: real Postgres, MariaDB and MongoDB dumps and a volume
-      # archive must restore in throwaway containers, exactly as a server's
-      # restore drill does, Caddy's admin API must be out of apps' reach
-      # and databases off the shared network, or nothing is published.
-      # They get a Docker of their own, and here a skipped test fails the
-      # release.
-      - name: Restore drill and isolation (end-to-end)
-        run: |
-          scripts/e2e-docker/run.sh
-          docker volume rm passify-e2e-docker passify-e2e-go >/dev/null
-
       - name: Build the panel
+        if: matrix.os == 'linux'
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
           pnpm run build
 
       - name: Build binaries
+        env:
+          OS: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+          CGO_ENABLED: 0
         run: |
           VERSION="${TAG#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           # One version for the server, the MCP server and the CLI.
           X="-X main.version=$VERSION -X passify/internal/mcp.Version=$VERSION"
           mkdir -p dist
-          for ARCH in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -tags embedpanel \
-              -ldflags "-s -w $X" -o dist/passifyd-linux-$ARCH ./cmd/passifyd
-            CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath \
-              -ldflags "-s -w $X" -o dist/passify-mcp-linux-$ARCH ./cmd/passify-mcp
-          done
-          for OS in linux darwin windows; do
-            for ARCH in amd64 arm64; do
-              EXT=""; [ "$OS" = windows ] && EXT=".exe"
-              CGO_ENABLED=0 GOOS=$OS GOARCH=$ARCH go build -trimpath \
-                -ldflags "-s -w $X" -o dist/passify-$OS-$ARCH$EXT ./cmd/passify
+          if [ "$OS" = linux ]; then
+            export GOOS=linux GOARCH="$ARCH"
+            go build -trimpath -tags embedpanel -ldflags "-s -w $X" -o "dist/passifyd-linux-$ARCH" ./cmd/passifyd
+            go build -trimpath -ldflags "-s -w $X" -o "dist/passify-mcp-linux-$ARCH" ./cmd/passify-mcp
+            go build -trimpath -ldflags "-s -w $X" -o "dist/passify-linux-$ARCH" ./cmd/passify
+          else
+            for OS in darwin windows; do
+              for ARCH in amd64 arm64; do
+                EXT=""; [ "$OS" = windows ] && EXT=".exe"
+                GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags "-s -w $X" -o "dist/passify-$OS-$ARCH$EXT" ./cmd/passify
+              done
             done
-          done
-          cp scripts/install.sh dist/install.sh
-          for f in dist/*; do (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256"); done
-          ./dist/passifyd-linux-amd64 --version
+          fi
+          if [ "$OS-$ARCH" = linux-amd64 ]; then ./dist/passifyd-linux-amd64 --version; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  # Release gate: on clean Ubuntu machines (Incus), the latest release
+  # installs with this install.sh, deploys, updates to this build and keeps
+  # running, and a second server joins over WireGuard.
+  fresh:
+    name: Fresh machines (install, deploy, update, second server)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-linux-amd64
+          path: dist
 
       - name: Set up Incus
-        run: sudo bash scripts/e2e-fresh/setup-host.sh "$USER"
+        run: |
+          chmod +x dist/*
+          sudo bash scripts/e2e-fresh/setup-host.sh "$USER"
 
-      # Release gate: on clean Ubuntu machines (Incus), the latest
-      # release installs with this install.sh, deploys, updates to this
-      # build and keeps running, and a second server joins over WireGuard.
-      - name: Fresh machines (install, deploy, update, second server)
+      - name: Install, deploy, update, second server
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # sg: this shell is from before the user could use Incus.
         run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/passifyd-linux-amd64 dist/passify-linux-amd64"
+
+  # In a rehearsal it does everything but publish.
+  publish:
+    name: Publish
+    needs: [passed, tests, build, fresh]
+    # tests is skipped when the commit has passed them already, and a skipped
+    # job would skip this one too without !cancelled().
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.fresh.result == 'success' &&
+      (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.passed.outputs.tested == 'true')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write # start the pages workflow after publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The release's text is its section in CHANGELOG.md, which Passify also
+      # shows before and after an update.
+      - name: Release notes
+        run: go run ./scripts/release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          cp scripts/install.sh dist/install.sh
+          (cd dist && for f in *; do sha256sum "$f" > "$f.sha256"; done)
+          ls -l dist
+          # passifyd and passify-mcp for two Linuxes, six CLIs, the installer.
+          test "$(find dist -type f ! -name '*.sha256' | wc -l)" = 11
 
       - name: Publish
         if: github.event_name == 'push'
