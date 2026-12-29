@@ -178,6 +178,14 @@ func (s *Store) OAuthGrants(ctx context.Context, now time.Time) ([]OAuthGrant, e
 	return out, rows.Err()
 }
 
+// OAuthGrantLive reports whether a grant still exists and has not run out:
+// a long-lived stream checks it to notice a disconnect.
+func (s *Store) OAuthGrantLive(ctx context.Context, id string, now time.Time) bool {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM oauth_grants WHERE id=? AND expires_at>?`, id, ts(now)).Scan(&n)
+	return err == nil && n == 1
+}
+
 // DeleteOAuthGrant disconnects an app: both its tokens stop working.
 func (s *Store) DeleteOAuthGrant(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM oauth_grants WHERE id=?`, id)

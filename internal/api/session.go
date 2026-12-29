@@ -120,6 +120,8 @@ func (s *Server) signer(r *http.Request) (string, bool) {
 		}
 	case id.Kind == "token":
 		return "token." + s.tokenFP(), true
+	case id.Kind == "app" && id.GrantID != "":
+		return "app." + id.GrantID, true
 	}
 	return "", false
 }
@@ -140,6 +142,8 @@ func (s *Server) stillSigned(ctx context.Context, signer string) bool {
 		return t != nil && t.Hash == ref
 	case "token":
 		return ref == s.tokenFP()
+	case "app":
+		return s.st != nil && s.st.OAuthGrantLive(ctx, ref, time.Now())
 	}
 	return false
 }
