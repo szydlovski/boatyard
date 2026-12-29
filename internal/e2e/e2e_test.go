@@ -31,6 +31,7 @@ import (
 	"passify/internal/proxy"
 	"passify/internal/secret"
 	"passify/internal/store"
+	"passify/internal/tailnet"
 )
 
 const (
@@ -210,6 +211,13 @@ func start(t *testing.T) *daemon {
 		}
 		st.Close()
 	})
+	tn, err := tailnet.New(st, dir, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tn.Close)
+	eng.SetTailnet(tn)
+	t.Cleanup(eng.CloseTailnet)
 	bctx, bcancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer bcancel()
 	if err := eng.Boot(bctx); err != nil {
@@ -225,7 +233,9 @@ func start(t *testing.T) *daemon {
 	nowhere := httptest.NewServer(http.NotFoundHandler()) // GitHub, without the internet
 	t.Cleanup(nowhere.Close)
 	gh.SetAPIBase(nowhere.URL)
-	srv := api.New(st, eng, runner, hub, gh, log, token, "").With(api.Options{Version: "e2e", DNS: dnsm, Backups: backups, Alerts: alert.New(st, log), MCP: mcp.HTTPHandler})
+	srv := api.New(st, eng, runner, hub, gh, log, token, "").With(api.Options{Version: "e2e", DNS: dnsm, Backups: backups, Alerts: alert.New(st, log), MCP: mcp.HTTPHandler, Tailnet: tn})
+	tn.SetPanel(srv.Handler())
+	tn.Start()
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return &daemon{t: t, url: ts.URL, dir: dir, eng: eng, srv: srv}

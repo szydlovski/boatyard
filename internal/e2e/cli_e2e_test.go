@@ -108,6 +108,7 @@ var cliElsewhere = map[string]string{
 }
 
 func TestClientsCLI(t *testing.T) {
+	net := standInTailscale(t) // before Passify starts
 	d := start(t)
 	bin := buildCLI(t)
 	c := newCLI(t, bin, d.url, token)
@@ -243,6 +244,7 @@ func TestClientsCLI(t *testing.T) {
 	c.ok(words("drill run"), "passed")
 
 	testBridgeCLI(t, c, d)
+	testTailscaleCLI(c, net)
 
 	if purge := c.ok(words("op services.delete id=e2e.production.web purge=1 --yes")); purge == "" {
 		t.Error("delete says nothing")
