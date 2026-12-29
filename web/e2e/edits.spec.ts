@@ -245,7 +245,7 @@ test("restoring over another service's database names that database", async ({ s
   await expect(dialog(page).getByRole("button", { name: "Replace db", exact: true })).toBeVisible();
   await dialog(page).getByLabel("Into").selectOption("svc_2");
   await expect(dialog(page).getByRole("button", { name: "Replace dbb", exact: true })).toBeVisible();
-  await expect(dialog(page)).toContainText("Every table in dbb is dropped");
+  await expect(dialog(page)).toContainText("dbb goes back to");
 });
 
 test("an action that fails says so", async ({ signedIn: page, allowed }) => {

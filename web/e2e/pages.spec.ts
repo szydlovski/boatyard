@@ -52,10 +52,16 @@ test("a long word in a failure doesn't widen the phone's overview", async ({ ano
   await signIn(context);
   const phone = await context.newPage();
   const word = "ghcr.io/someone/" + "a-name-without-an-end-".repeat(5) + ":1";
+  let failed: object;
   await phone.route(/\/api\/v1\/operations(\?|$)/, async (route) => {
     const answer = await route.fetch();
     const [op] = await answer.json();
-    await route.fulfill({ response: answer, json: [{ ...op, kind: `deploy ${word}`, state: "failed", error: `${word}: not found` }] });
+    failed = { ...op, kind: `deploy ${word}`, state: "failed", error: `${word}: not found` };
+    await route.fulfill({ response: answer, json: [failed] });
+  });
+  await phone.route(/\/api\/v1\/attention$/, async (route) => {
+    while (!failed) await new Promise((done) => setTimeout(done, 50));
+    await route.fulfill({ json: [{ kind: "failed", level: "warn", what: "long.production.web", message: "failed", operation: failed }] });
   });
   await phone.goto("/");
   await expect(phone.getByText(`${word}: not found`)).toBeVisible();
