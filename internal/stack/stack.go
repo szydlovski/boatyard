@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -24,6 +25,21 @@ import (
 
 // FileName is where Boatyard looks for the stack file in a repository.
 const FileName = "boatyard.json"
+
+// OldFileName is what the file was called before; it goes on working.
+const OldFileName = "passify.json"
+
+// OtherName returns the path of the same stack file under the old name, or
+// under the new one when p has the old; "" when p is neither.
+func OtherName(p string) string {
+	switch path.Base(p) {
+	case FileName:
+		return path.Join(path.Dir(p), OldFileName)
+	case OldFileName:
+		return path.Join(path.Dir(p), FileName)
+	}
+	return ""
+}
 
 // SchemaURL is written into exported files so editors can complete them.
 const SchemaURL = "https://raw.githubusercontent.com/szydlovski/boatyard/main/docs/boatyard.schema.json"

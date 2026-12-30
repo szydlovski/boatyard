@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ import (
 func fakeReleases(t *testing.T, list *bool) *httptest.Server {
 	rel := func(v, notes string, extra map[string]any) map[string]any {
 		r := map[string]any{"tag_name": "v" + v, "name": "Boatyard " + v, "html_url": "https://github.com/o/boatyard/releases/v" + v, "body": notes,
-			"assets": []map[string]any{{"id": 1, "name": assetName(), "size": 6}}}
+			"assets": []map[string]any{{"id": 1, "name": assetName(runtime.GOARCH), "size": 6}}}
 		for k, x := range extra {
 			r[k] = x
 		}

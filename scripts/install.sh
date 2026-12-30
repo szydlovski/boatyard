@@ -18,6 +18,9 @@
 #   boatyard.service               runs it, restarts it when it exits
 #   boatyard-rollback.service      puts boatyard-server.prev back if a new version
 #                                 keeps failing to start
+# A server that was set up while Boatyard was called Passify keeps its paths and
+# service names (/opt/passify, /etc/passify/passify.env, passify.service, …),
+# and PASSIFY_* settings go on working.
 # Docker Engine is installed from Docker's apt repository when missing.
 #
 # Another server for an existing Boatyard (Servers → Add server prints this):
@@ -26,6 +29,12 @@
 # boatyard-agent.service, which reports to it and joins its WireGuard mesh,
 # so services can run here. Agents update themselves to follow it.
 set -euo pipefail
+
+# Settings under their old name count too.
+for v in VERSION REPO LISTEN HTTP_PORT HTTPS_PORT GITHUB_TOKEN; do
+  new="BOATYARD_$v" old="PASSIFY_$v"
+  if [ -z "${!new:-}" ] && [ -n "${!old:-}" ]; then printf -v "$new" %s "${!old}"; fi
+done
 
 AGENT=""
 OLDER=""
@@ -43,7 +52,7 @@ while [ $# -gt 0 ]; do
     --version) VERSION="${2:?--version needs a version, like 1.0.0}"; VERSION="${VERSION#v}"; shift 2 ;;
     --repo) REPO="${2:?--repo needs owner/name}"; shift 2 ;;
     --older) OLDER=1; shift ;;
-    -h|--help) sed -n '2,31p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" 2>/dev/null || true; exit 0 ;;
     -*) echo "Unknown option $1" >&2; exit 2 ;;
     *) SRC="$1"; shift ;;
   esac
@@ -52,8 +61,11 @@ done
 # internet can reach; a VM on a private network may pass
 #   sudo BOATYARD_LISTEN=0.0.0.0:7171 ./install.sh
 LISTEN_DEFAULT="${BOATYARD_LISTEN:-127.0.0.1:7171}"
-DIR=/opt/boatyard
-ENV_FILE=/etc/boatyard/boatyard.env
+# SVC is the service, its folder and its settings; BIN the program.
+SVC=boatyard BIN=boatyard-server
+if [ -e /opt/passify/passifyd ] && [ ! -e /opt/boatyard/boatyard-server ]; then SVC=passify BIN=passifyd; fi
+DIR=/opt/$SVC
+ENV_FILE=/etc/$SVC/$SVC.env
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (sudo)." >&2; exit 1; }
 
@@ -84,11 +96,11 @@ MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo
 FREE_GB=$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')
 [ "${FREE_GB:-0}" -lt 10 ] && echo "⚠ ${FREE_GB} GB free on /: images and backups need room. 20 GB or more is comfortable." >&2
 if [ -z "$AGENT" ] && command -v ss >/dev/null 2>&1; then
-  BUSY="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v -e docker-proxy -e boatyard || true)"
+  BUSY="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v -e docker-proxy -e boatyard -e passify || true)"
   if [ -n "$BUSY" ]; then
     echo "⚠ Something else listens on port 80 or 443; Boatyard's proxy needs them:" >&2
     echo "$BUSY" | sed 's/^/    /' >&2
-    echo "  Stop it (or set BOATYARD_HTTP_PORT/BOATYARD_HTTPS_PORT in $ENV_FILE) and restart boatyard." >&2
+    echo "  Stop it (or set BOATYARD_HTTP_PORT/BOATYARD_HTTPS_PORT in $ENV_FILE) and restart $SVC." >&2
   fi
 fi
 # Ports for a new install: BOATYARD_HTTP_PORT=8080 BOATYARD_HTTPS_PORT=8443
@@ -127,8 +139,8 @@ if ! command -v ip >/dev/null 2>&1; then
   apt-get install -y -qq iproute2
 fi
 
-echo "▸ Installing boatyard-server to $DIR"
-install -d -m 0755 "$DIR" /etc/boatyard
+echo "▸ Installing $BIN to $DIR"
+install -d -m 0755 "$DIR" /etc/$SVC
 # fetch NAME DEST downloads a release asset. A private repository needs
 # BOATYARD_GITHUB_TOKEN (a token that can read it); then the API is used.
 fetch() {
@@ -136,6 +148,7 @@ fetch() {
     if [ "$VERSION" = latest ]; then BASE="https://github.com/$REPO/releases/latest/download"
     else BASE="https://github.com/$REPO/releases/download/v$VERSION"; fi
     curl -fsSL "$BASE/$1" -o "$2" || {
+      [ "$VERSION" = latest ] || echo "A version from before the name Boatyard installs with its own install.sh." >&2
       echo "Couldn't download $1 from github.com/$REPO. If the repository is private," >&2
       echo "set BOATYARD_GITHUB_TOKEN to a token that can read it: … | sudo BOATYARD_GITHUB_TOKEN=… bash" >&2
       exit 1
@@ -163,9 +176,11 @@ case "$SRC" in
       echo "▸ Downloading boatyard-server ($ARCH) from $AGENT_SERVER"
       curl -fsSL -H "Authorization: Bearer $AGENT_TOKEN" "$AGENT_SERVER/api/v1/agent/binary?arch=$ARCH" -o "$TMP"
     else
-      echo "▸ Downloading boatyard-server-linux-$ARCH ($VERSION) from github.com/$REPO"
-      fetch "boatyard-server-linux-$ARCH" "$TMP"
-      fetch "boatyard-server-linux-$ARCH.sha256" "$TMP.sha256"
+      # Every release carries the same program under both names.
+      ASSET="$BIN-linux-$ARCH"
+      echo "▸ Downloading $ASSET ($VERSION) from github.com/$REPO"
+      fetch "$ASSET" "$TMP"
+      fetch "$ASSET.sha256" "$TMP.sha256"
       WANT="$(awk '{print $1}' "$TMP.sha256")"
       GOT="$(sha256sum "$TMP" | awk '{print $1}')"
       [ "$WANT" = "$GOT" ] || { echo "Checksum mismatch: got $GOT, the release says $WANT." >&2; exit 1; }
@@ -175,8 +190,8 @@ case "$SRC" in
 esac
 chmod 0755 "$TMP"
 NEW_VERSION="$("$TMP" --version)" || { echo "That file doesn't run as boatyard-server." >&2; exit 1; }
-if [ -f "$DIR/boatyard-server" ]; then
-  OLD_VERSION="$("$DIR/boatyard-server" --version 2>/dev/null || echo unknown)"
+if [ -f "$DIR/$BIN" ]; then
+  OLD_VERSION="$("$DIR/$BIN" --version 2>/dev/null || echo unknown)"
   # Both are x.y.z, and the new one sorts first: a step back.
   OLD_N="${OLD_VERSION%%-*}" NEW_N="${NEW_VERSION%%-*}"
   if [ -z "$AGENT$OLDER" ] && [ "$OLD_N" != "$NEW_N" ] && [[ "$OLD_N$NEW_N" =~ ^[0-9]+\.[0-9]+\.[0-9.]+$ ]] &&
@@ -186,32 +201,32 @@ if [ -f "$DIR/boatyard-server" ]; then
     echo "to everyone. To install it anyway, add --older." >&2
     exit 1
   fi
-  # Run again while an update is still failing to start: boatyard-server.prev is the
+  # Run again while an update is still failing to start: $BIN.prev is the
   # last version that worked, so it stays the one to go back to.
-  UNPROVEN="$(head -n 1 "$DIR/boatyard-server.pending" 2>/dev/null || true)"
-  if [ -n "$UNPROVEN" ] && [ -f "$DIR/boatyard-server.prev" ] && { [ "$UNPROVEN" = "$OLD_VERSION" ] || [ "$OLD_VERSION" = unknown ]; }; then
+  UNPROVEN="$(head -n 1 "$DIR/$BIN.pending" 2>/dev/null || true)"
+  if [ -n "$UNPROVEN" ] && [ -f "$DIR/$BIN.prev" ] && { [ "$UNPROVEN" = "$OLD_VERSION" ] || [ "$OLD_VERSION" = unknown ]; }; then
     echo "▸ Boatyard $OLD_VERSION hasn't started yet"
-    OLD_VERSION="$("$DIR/boatyard-server.prev" --version 2>/dev/null || echo unknown)"
+    OLD_VERSION="$("$DIR/$BIN.prev" --version 2>/dev/null || echo unknown)"
   else
-    cp -p "$DIR/boatyard-server" "$DIR/boatyard-server.prev"
+    cp -p "$DIR/$BIN" "$DIR/$BIN.prev"
   fi
-  echo "▸ Upgrading boatyard-server $OLD_VERSION → $NEW_VERSION (the old one stays as boatyard-server.prev)"
-  # Unproven until it starts: boatyard-rollback.service then restores the old one.
-  [ -n "$AGENT" ] || echo "$NEW_VERSION" > "$DIR/boatyard-server.pending"
+  echo "▸ Upgrading boatyard-server $OLD_VERSION → $NEW_VERSION (the old one stays as $BIN.prev)"
+  # Unproven until it starts: $SVC-rollback.service then restores the old one.
+  [ -n "$AGENT" ] || echo "$NEW_VERSION" > "$DIR/$BIN.pending"
 fi
-mv "$TMP" "$DIR/boatyard-server"
+mv "$TMP" "$DIR/$BIN"
 
 if [ -n "$AGENT" ]; then
-  AGENT_ENV=/etc/boatyard/agent.env
+  AGENT_ENV=/etc/$SVC/agent.env
   install -d -m 0700 "$DIR/agent"
   cat > "$AGENT_ENV" <<CONF
-# Boatyard agent. Restart after changing: systemctl restart boatyard-agent
+# Boatyard agent. Restart after changing: systemctl restart $SVC-agent
 BOATYARD_SERVER=$AGENT_SERVER
 BOATYARD_AGENT_TOKEN=$AGENT_TOKEN
 BOATYARD_AGENT_DATA=$DIR/agent
 CONF
   chmod 0600 "$AGENT_ENV"
-  cat > /etc/systemd/system/boatyard-agent.service <<UNIT
+  cat > /etc/systemd/system/$SVC-agent.service <<UNIT
 [Unit]
 Description=Boatyard agent
 After=network-online.target docker.service
@@ -220,7 +235,7 @@ Requires=docker.service
 
 [Service]
 EnvironmentFile=$AGENT_ENV
-ExecStart=$DIR/boatyard-server agent
+ExecStart=$DIR/$BIN agent
 Restart=always
 RestartSec=5
 # Containers belong to Docker: stopping the agent leaves them running.
@@ -230,23 +245,23 @@ KillMode=process
 WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
-  systemctl enable boatyard-agent.service >/dev/null
-  systemctl restart boatyard-agent.service
+  systemctl enable $SVC-agent.service >/dev/null
+  systemctl restart $SVC-agent.service
   sleep 3
-  systemctl --no-pager --lines=5 status boatyard-agent.service | head -8 || true
+  systemctl --no-pager --lines=5 status $SVC-agent.service | head -8 || true
   echo
-  echo "Boatyard agent $("$DIR/boatyard-server" --version) is running and reports to $AGENT_SERVER."
+  echo "Boatyard agent $("$DIR/$BIN" --version) is running and reports to $AGENT_SERVER."
   echo "  The servers talk WireGuard over UDP 51820 (change it under the server's"
   echo "  Mesh card in the panel). Open it in the firewall here, or on the main"
   echo "  server: one side being reachable is enough."
-  echo "  Logs:      journalctl -u boatyard-agent -f"
+  echo "  Logs:      journalctl -u $SVC-agent -f"
   exit 0
 fi
 
 install -d -m 0755 "$DIR/data"
 if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<CONF
-# Boatyard settings. Restart after changing: systemctl restart boatyard
+# Boatyard settings. Restart after changing: systemctl restart $SVC
 BOATYARD_DATA=$DIR/data
 # The panel and API listen on loopback only, so nothing on the internet
 # reaches them over plain HTTP. Open them through an SSH tunnel
@@ -262,28 +277,28 @@ BOATYARD_HTTPS_PORT=$HTTPS_PORT
 #BOATYARD_ACME_EMAIL=
 CONF
   chmod 0600 "$ENV_FILE"
-elif grep -q '^BOATYARD_LISTEN=0\.0\.0\.0' "$ENV_FILE"; then
+elif grep -qE '^(BOATYARD|PASSIFY)_LISTEN=0\.0\.0\.0' "$ENV_FILE"; then
   echo "⚠ $ENV_FILE has BOATYARD_LISTEN=0.0.0.0: the panel is open over plain HTTP." >&2
   echo "  On an internet-facing server set BOATYARD_LISTEN=127.0.0.1:7171 and use" >&2
   echo "  an SSH tunnel or the panel's HTTPS domain." >&2
 fi
 
-cat > /etc/systemd/system/boatyard.service <<UNIT
+cat > /etc/systemd/system/$SVC.service <<UNIT
 [Unit]
 Description=Boatyard
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
-# Ten starts in a minute (a crash loop): boatyard-rollback.service restores the
+# Ten starts in a minute (a crash loop): $SVC-rollback.service restores the
 # previous binary if the one running is a fresh update, then starts it.
 StartLimitIntervalSec=60
 StartLimitBurst=10
-OnFailure=boatyard-rollback.service
+OnFailure=$SVC-rollback.service
 
 [Service]
 EnvironmentFile=$ENV_FILE
 WorkingDirectory=$DIR
-ExecStart=$DIR/boatyard-server
+ExecStart=$DIR/$BIN
 Restart=always
 RestartSec=2
 # Containers belong to Docker, not to this unit: stopping Boatyard leaves
@@ -294,41 +309,41 @@ KillMode=process
 WantedBy=multi-user.target
 UNIT
 
-cat > /etc/systemd/system/boatyard-rollback.service <<UNIT
+cat > /etc/systemd/system/$SVC-rollback.service <<UNIT
 [Unit]
 Description=Restore the previous Boatyard after a failed update
 
 [Service]
 Type=oneshot
 # Only an update that never booted is undone: boatyard-server writes
-# boatyard-server.pending when it installs one and removes it once the new
+# $BIN.pending when it installs one and removes it once the new
 # version is up. Any other failure just gets another start.
-ExecStart=/bin/sh -c 'if [ -f $DIR/boatyard-server.pending ] && [ -f $DIR/boatyard-server.prev ]; then mv -f $DIR/boatyard-server $DIR/boatyard-server.failed && mv -f $DIR/boatyard-server.prev $DIR/boatyard-server; fi; rm -f $DIR/boatyard-server.pending; sleep 2; systemctl reset-failed boatyard.service; systemctl start boatyard.service'
+ExecStart=/bin/sh -c 'if [ -f $DIR/$BIN.pending ] && [ -f $DIR/$BIN.prev ]; then mv -f $DIR/$BIN $DIR/$BIN.failed && mv -f $DIR/$BIN.prev $DIR/$BIN; fi; rm -f $DIR/$BIN.pending; sleep 2; systemctl reset-failed $SVC.service; systemctl start $SVC.service'
 UNIT
 
 systemctl daemon-reload
-systemctl enable boatyard.service >/dev/null
-systemctl restart boatyard.service
+systemctl enable $SVC.service >/dev/null
+systemctl restart $SVC.service
 
 echo "▸ Waiting for Boatyard"
 for _ in $(seq 1 60); do
-  [ -s "$DIR/data/api-token" ] && [ ! -e "$DIR/boatyard-server.pending" ] && break
+  [ -s "$DIR/data/api-token" ] && [ ! -e "$DIR/$BIN.pending" ] && break
   sleep 1
 done
-if [ "$("$DIR/boatyard-server" --version)" != "$NEW_VERSION" ]; then
-  echo "Boatyard $NEW_VERSION didn't start; $OLD_VERSION is back. See journalctl -u boatyard." >&2
+if [ "$("$DIR/$BIN" --version)" != "$NEW_VERSION" ]; then
+  echo "Boatyard $NEW_VERSION didn't start; $OLD_VERSION is back. See journalctl -u $SVC." >&2
   exit 1
-elif [ -e "$DIR/boatyard-server.pending" ]; then
-  echo "⚠ Boatyard $NEW_VERSION hasn't started yet. If it doesn't, $OLD_VERSION comes back by itself. See journalctl -u boatyard." >&2
+elif [ -e "$DIR/$BIN.pending" ]; then
+  echo "⚠ Boatyard $NEW_VERSION hasn't started yet. If it doesn't, $OLD_VERSION comes back by itself. See journalctl -u $SVC." >&2
 fi
-systemctl --no-pager --lines=0 status boatyard.service | head -3 || true
+systemctl --no-pager --lines=0 status $SVC.service | head -3 || true
 # The address the default route leaves from; hostname -I can list
 # Docker's bridge (172.17.0.1) first.
 IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}' || true)"
 [ -n "$IP" ] || IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-LISTEN="$(sed -n 's/^BOATYARD_LISTEN=//p' "$ENV_FILE" | tail -1)"
+LISTEN="$(sed -nE 's/^(BOATYARD|PASSIFY)_LISTEN=//p' "$ENV_FILE" | tail -1)"
 echo
-echo "Boatyard $("$DIR/boatyard-server" --version) is running."
+echo "Boatyard $("$DIR/$BIN" --version) is running."
 case "$LISTEN" in
   127.*|localhost:*|\[::1\]:*|"")
     echo "  Panel:     only on this server (${LISTEN:-127.0.0.1:7171}). From your computer:"
@@ -342,4 +357,4 @@ case "$LISTEN" in
 esac
 echo "  Sign in:   sudo cat $DIR/data/api-token"
 echo "  Settings:  $ENV_FILE"
-echo "  Logs:      journalctl -u boatyard -f"
+echo "  Logs:      journalctl -u $SVC -f"

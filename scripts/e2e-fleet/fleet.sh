@@ -228,6 +228,7 @@ case "$cmd" in
     exists "$NODE" && node_ip="$(ip_of "$NODE")"
     cat <<ENV
 export BOATYARD_SERVER=http://$main_ip:7171 BOATYARD_TOKEN=$(token)
+export PASSIFY_SERVER=http://$main_ip:7171 PASSIFY_TOKEN=$(token) # for the CLI of older releases
 export MAIN=$MAIN NODE=$NODE MAIN_IP=$main_ip NODE_IP=$node_ip
 export NO_PROXY="$main_ip,$node_ip,\${NO_PROXY:-}" no_proxy="$main_ip,$node_ip,\${no_proxy:-}"
 ENV

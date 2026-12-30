@@ -73,7 +73,11 @@ func (s *Server) releaseRepo(ctx context.Context) string {
 	return defaultReleaseRepo
 }
 
-func assetName() string { return "boatyard-server-linux-" + runtime.GOARCH }
+// assetName is the server binary in a release. Releases from before the new
+// name call it passifyd-linux-<arch>, and newer ones carry a copy under that
+// name, which is what those versions update from.
+func assetName(arch string) string    { return "boatyard-server-linux-" + arch }
+func oldAssetName(arch string) string { return "passifyd-linux-" + arch }
 
 // checkRelease asks GitHub at most every 10 minutes unless fresh.
 func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
@@ -94,12 +98,12 @@ func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
 		info.Latest, info.Name, info.URL, info.Published = strings.TrimPrefix(r.Tag, "v"), r.Name, r.URL, r.PublishedAt
 		info.Notes = cleanNotes(r.Notes)
 		for _, a := range r.Assets {
-			if a.Name == assetName() {
+			if a.Name == assetName(runtime.GOARCH) || info.Asset == "" && a.Name == oldAssetName(runtime.GOARCH) {
 				info.Asset = a.Name
 			}
 		}
 		if info.Asset == "" {
-			info.Error = fmt.Sprintf("release %s has no %s", r.Tag, assetName())
+			info.Error = fmt.Sprintf("release %s has no %s", r.Tag, assetName(runtime.GOARCH))
 		} else {
 			info.Available = changelog.Offer(info.Latest, s.version)
 		}
@@ -205,7 +209,7 @@ func (s *Server) releaseSource(ctx context.Context, which string) (io.ReadCloser
 
 // releaseSourceFor is releaseSource for another architecture (agents).
 func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.ReadCloser, string, string, error) {
-	asset := "boatyard-server-linux-" + arch
+	asset := assetName(arch)
 	repo := s.releaseRepo(ctx)
 	var rel github.Release
 	var err error
@@ -217,6 +221,9 @@ func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.R
 	if err != nil {
 		return nil, "", "", err
 	}
+	if !slices.ContainsFunc(rel.Assets, func(a github.Asset) bool { return a.Name == asset }) {
+		asset = oldAssetName(arch)
+	}
 	var bin, sum *github.Asset
 	for i, a := range rel.Assets {
 		switch a.Name {
@@ -227,7 +234,7 @@ func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.R
 		}
 	}
 	if bin == nil || sum == nil {
-		return nil, "", "", fmt.Errorf("release %s needs %s and %s.sha256", rel.Tag, asset, asset)
+		return nil, "", "", fmt.Errorf("release %s needs %s and its .sha256", rel.Tag, assetName(arch))
 	}
 	sr, err := s.gh.DownloadAsset(ctx, repo, sum.ID)
 	if err != nil {

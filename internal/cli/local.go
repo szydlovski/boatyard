@@ -24,13 +24,28 @@ import (
 	"time"
 
 	"boatyard/internal/mcp"
+	"boatyard/internal/oldname"
+	"boatyard/internal/stack"
 )
 
 // The local loop: a folder is linked to a project and environment (and
 // optionally a service), boatyard up deploys the folder as it is, and
 // boatyard run / env pull give local commands the service's variables.
 
-const linkFile = ".boatyard/link.json"
+const (
+	linkFile    = ".boatyard/link.json"
+	oldLinkFile = ".passify/link.json"
+)
+
+// stackFile names dir's stack file, "" when it has none.
+func stackFile(dir string) string {
+	for _, f := range []string{stack.FileName, stack.OldFileName} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			return f
+		}
+	}
+	return ""
+}
 
 // Link is what boatyard link saves in a folder.
 type Link struct {
@@ -42,7 +57,7 @@ type Link struct {
 
 func findLink(dir string) (*Link, string) {
 	for d := dir; ; d = filepath.Dir(d) {
-		b, err := os.ReadFile(filepath.Join(d, filepath.FromSlash(linkFile)))
+		b, err := os.ReadFile(oldname.Path(filepath.Join(d, filepath.FromSlash(linkFile)), filepath.Join(d, filepath.FromSlash(oldLinkFile))))
 		if err == nil {
 			var l Link
 			if json.Unmarshal(b, &l) == nil && l.Project != "" {
@@ -70,7 +85,7 @@ var projectName = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // defaultProject is the stack file's name, else the folder's.
 func defaultProject(dir string) string {
-	if b, err := os.ReadFile(filepath.Join(dir, "boatyard.json")); err == nil {
+	if b, err := os.ReadFile(filepath.Join(dir, stackFile(dir))); err == nil {
 		var f struct {
 			Name string `json:"name"`
 		}
@@ -211,7 +226,8 @@ func (a *app) cmdUp(ctx context.Context, c *mcp.Client, args []string) error {
 		}
 	}
 	var file json.RawMessage
-	if _, err := os.Stat(filepath.Join(root, "boatyard.json")); errors.Is(err, os.ErrNotExist) {
+	name := stackFile(root)
+	if name == "" {
 		gen := guessStack(root, l.Project)
 		file = gen
 		fmt.Fprintln(a.err, "No boatyard.json here; deploying it as one service:")
@@ -237,6 +253,8 @@ func (a *app) cmdUp(ctx context.Context, c *mcp.Client, args []string) error {
 	body := map[string]any{"upload": up.ID}
 	if file != nil {
 		body["file"] = file
+	} else {
+		body["path"] = name // a server from before the new name looks for passify.json only
 	}
 	if *dry {
 		var plan json.RawMessage
@@ -422,7 +440,7 @@ func exposedPort(file string) int {
 
 // alwaysSkip never leaves the machine: VCS data, dependencies Railpack and
 // Dockerfiles install again, and local secrets.
-var alwaysSkip = []string{".git/", ".boatyard/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
+var alwaysSkip = []string{".git/", ".boatyard/", ".passify/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
 
 type ignore struct {
 	pats []string
@@ -430,7 +448,7 @@ type ignore struct {
 
 func loadIgnore(root string) *ignore {
 	ig := &ignore{pats: append([]string{}, alwaysSkip...)}
-	for _, f := range []string{".gitignore", ".dockerignore", ".boatyardignore"} {
+	for _, f := range []string{".gitignore", ".dockerignore", ".boatyardignore", ".passifyignore"} {
 		fh, err := os.Open(filepath.Join(root, f))
 		if err != nil {
 			continue

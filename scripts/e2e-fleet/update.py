@@ -34,7 +34,7 @@ ap.add_argument("--old-dir", help="folder with that release's boatyard-server an
 args = ap.parse_args()
 
 work = pathlib.Path(tempfile.mkdtemp())
-env = dict(os.environ, FLEET=os.environ.get("FLEET", f"boatyard-update-{os.getpid()}"), BOATYARD_CONFIG=str(work / "cli.json"))
+env = dict(os.environ, FLEET=os.environ.get("FLEET", f"boatyard-update-{os.getpid()}"), BOATYARD_CONFIG=str(work / "cli.json"), PASSIFY_CONFIG=str(work / "old-cli.json"))
 failed = []
 
 
@@ -207,8 +207,8 @@ def release(version):
     d = work / "old"
     d.mkdir()
     assets = json.loads(sh("gh", "api", f"repos/{REPO}/releases/tags/v{version}"))["assets"]
-    for name in ("boatyard-server", "boatyard"):
-        a = next(x for x in assets if x["name"] == f"{name}-linux-amd64")
+    for name, before in (("boatyard-server", "passifyd"), ("boatyard", "passify")):  # before the new name
+        a = next(x for n in (name, before) for x in assets if x["name"] == f"{n}-linux-amd64")
         with open(d / name, "wb") as f:
             subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{REPO}/releases/assets/{a['id']}"], stdout=f, check=True)
         (d / name).chmod(0o755)
@@ -335,7 +335,7 @@ try:
     step(f"Starting {args.old} on two servers, to update to {new_version}")
     fleet("up", old / "boatyard-server", *IMAGES)
     for k, v in re.findall(r"(\w+)=(\S+)", fleet("env").replace('"', "")):
-        if k in ("BOATYARD_SERVER", "BOATYARD_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
+        if k in ("BOATYARD_SERVER", "BOATYARD_TOKEN", "PASSIFY_SERVER", "PASSIFY_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
             env[k] = v
     step("Filling it")
     fill(old / "boatyard")
@@ -376,7 +376,9 @@ try:
     now = containers()
     moved = [n for n, c in ran.items() if now.get(n) != c]
     check(f"no service container restarted ({len(ran)})", not moved, ", ".join(moved))
-    diffs = list(differences(before, snapshot()))
+    # Texts that name the product may follow its name; history keeps the old one.
+    named = lambda v: json.loads(json.dumps(v).replace("Passify", "Boatyard").replace("passify", "boatyard"))
+    diffs = list(differences(named(before), named(snapshot())))
     check(f"the API still shows everything it did ({len(before)} answers)", not diffs, f"{len(diffs)} differences")
     for d in diffs[:40]:
         print("      " + d)

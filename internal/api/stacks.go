@@ -77,11 +77,27 @@ func (p *stackPlan) ok() bool {
 	return true
 }
 
-// readStack fetches the stack file from where src points.
-func (s *Server) readStack(ctx context.Context, src stackSource) ([]byte, string, error) {
+// readStack fetches the stack file from where src points. A file that is only
+// there under its old name (or its new one, once renamed) is read from there,
+// and src says so.
+func (s *Server) readStack(ctx context.Context, src *stackSource) ([]byte, string, error) {
 	if src.Path == "" {
 		src.Path = stack.FileName
 	}
+	b, sha, err := s.readStackAt(ctx, *src)
+	var ae *apiError
+	if other := stack.OtherName(src.Path); other != "" && errors.As(err, &ae) && ae.Code == "no_stack_file" {
+		at := *src
+		at.Path = other
+		if b2, sha2, err2 := s.readStackAt(ctx, at); err2 == nil {
+			*src = at
+			return b2, sha2, nil
+		}
+	}
+	return b, sha, err
+}
+
+func (s *Server) readStackAt(ctx context.Context, src stackSource) ([]byte, string, error) {
 	if id, ok := engine.UploadID(src.Repo); ok {
 		b, err := s.eng.UploadFile(id, strings.TrimPrefix(src.Path, "/"))
 		if err != nil {
@@ -506,7 +522,7 @@ func (s *Server) stackFor(r *http.Request, req stackRequest) (store.Project, sto
 		if src.Repo == "" {
 			return p, env, nil, errf(409, "no_stack", "link the environment to a repository first (PUT …/stack), or send the file", "%s doesn't follow a stack file", env.Name)
 		}
-		b, sha, err := s.readStack(ctx, src)
+		b, sha, err := s.readStack(ctx, &src)
 		if err != nil {
 			return p, env, nil, err
 		}
@@ -713,11 +729,11 @@ func (s *Server) syncStacksOnPush(ctx context.Context, repo, branch string, chan
 				continue
 			}
 			path := firstNonEmpty(st.Path, stack.FileName)
-			if !slices.Contains(changed, path) {
+			if !slices.Contains(changed, path) && !slices.Contains(changed, stack.OtherName(path)) {
 				continue
 			}
 			src := stackSource{Repo: st.Repo, Branch: st.Branch, Path: path}
-			raw, sha, err := s.readStack(ctx, src)
+			raw, sha, err := s.readStack(ctx, &src)
 			if err != nil {
 				s.stackFailed(ctx, env, err)
 				ok = false
@@ -765,8 +781,11 @@ func (s *Server) previewStack(ctx context.Context, base store.Environment, pr *g
 		return nil, nil
 	}
 	path := firstNonEmpty(st.Path, stack.FileName)
-	if !slices.Contains(files, path) {
-		return nil, nil
+	if other := stack.OtherName(path); !slices.Contains(files, path) {
+		if other == "" || !slices.Contains(files, other) {
+			return nil, nil
+		}
+		path = other
 	}
 	repo := stack.NormRepo(pr.Base.Repo.FullName)
 	raw, _, err := s.gh.FileAt(ctx, repo, pr.Head.SHA, path)

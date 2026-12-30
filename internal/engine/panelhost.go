@@ -45,7 +45,7 @@ func (e *Engine) PanelReachable() error {
 	}
 	if isLoopback(e.cfg.Listen) {
 		return errors.New("boatyard-server listens on " + e.cfg.Listen + " only and has no proxy listener on the Docker bridge; " +
-			"check that Docker's default bridge network exists, or set BOATYARD_PROXY_LISTEN=<bridge-ip>:7171, then restart boatyard")
+			"check that Docker's default bridge network exists, or set BOATYARD_PROXY_LISTEN=<bridge-ip>:7171, then restart its service (boatyard, or passify on older installs)")
 	}
 	return nil
 }

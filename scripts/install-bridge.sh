@@ -20,10 +20,12 @@
 #   the service boatyard-bridge      run by a user of the same name
 set -eu
 
-BIN=/usr/local/bin/boatyard-bridge
-CONF=/etc/boatyard-bridge.env
-DATA=/var/lib/boatyard-bridge
 NAME=boatyard-bridge
+# One that was set up under the old name keeps its paths, user and service.
+if [ -e /usr/local/bin/passify-bridge ] && [ ! -e /usr/local/bin/boatyard-bridge ]; then NAME=passify-bridge; fi
+BIN=/usr/local/bin/$NAME
+CONF=/etc/$NAME.env
+DATA=/var/lib/$NAME
 REPO="${BRIDGE_REPO:-szydlovski/boatyard}"
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -56,7 +58,7 @@ else
     VERSION="$(grep -o '"tag_name": *"bridge-v[0-9.]*"' "$TMP/releases" | sed 's/.*bridge-v//; s/"//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
     [ -n "$VERSION" ] || die "No release of Boatyard Bridge found in $REPO."
   fi
-  FILE="boatyard-bridge-linux-$ARCH"
+  FILE="$NAME-linux-$ARCH" # every release carries it under both names
   URL="https://github.com/$REPO/releases/download/bridge-v$VERSION/$FILE"
   echo "▸ Downloading Boatyard Bridge $VERSION ($ARCH)"
   fetch "$URL" > "$TMP/bin" || die "Couldn't download $URL"
@@ -96,8 +98,8 @@ if [ ! -f "$CONF" ]; then
     setting BRIDGE_URL "${BRIDGE_URL:-}" https://bridge.example.com
     echo
     echo "# To serve https itself. The user $NAME must be able to read both files."
-    setting BRIDGE_TLS_CERT "${BRIDGE_TLS_CERT:-}" /etc/boatyard-bridge/cert.pem
-    setting BRIDGE_TLS_KEY "${BRIDGE_TLS_KEY:-}" /etc/boatyard-bridge/key.pem
+    setting BRIDGE_TLS_CERT "${BRIDGE_TLS_CERT:-}" /etc/$NAME/cert.pem
+    setting BRIDGE_TLS_KEY "${BRIDGE_TLS_KEY:-}" /etc/$NAME/key.pem
     echo
     echo "# Proxies whose word on a visitor's address counts, with commas."
     setting BRIDGE_TRUSTED_PROXIES "${BRIDGE_TRUSTED_PROXIES:-}" 127.0.0.1

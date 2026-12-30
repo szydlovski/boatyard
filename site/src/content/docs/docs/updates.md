@@ -59,3 +59,18 @@ boatyard update 1.6.4 --older     # from a terminal
 ```
 
 Don't save a service, a backup or a storage setting on the older version: that drops the settings it doesn't know for good.
+
+## From Passify to Boatyard
+
+Boatyard was called Passify. A server that runs Passify updates to Boatyard like to any other version: nothing moves, and nothing has to be set up again. These old names go on working:
+
+| Old name | New name |
+| --- | --- |
+| `passify.json`, `.passifyignore` | `boatyard.json`, `.boatyardignore`. Rename them in your repository when you like: an environment that follows the file finds it under either name |
+| `PASSIFY_TOKEN`, `PASSIFY_SERVER` and every other `PASSIFY_…` variable | `BOATYARD_…`; when both are set, the new one counts |
+| The CLI's saved sign-ins and a folder's `.passify/link.json` | read until the new CLI saves its own |
+| `passify-linux-amd64` and the other downloads of a release | `boatyard-…`; each release carries both |
+
+On a server that was set up as Passify, the installer keeps the old paths, also when it runs again: the program is `/opt/passify/passifyd`, its settings are in `/etc/passify/passify.env`, and the service is `passify`. Read those where these docs say `/opt/boatyard/boatyard-server`, `/etc/boatyard/boatyard.env` and `boatyard`.
+
+Some names stay the same on every server, new ones included, because running services depend on them: containers such as `passify-caddy`, the `passify` network, `passify_…` volumes, `dev.passify.…` labels and the `X-Passify-…` headers.

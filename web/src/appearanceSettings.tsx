@@ -270,6 +270,6 @@ function LetterPreview({ letter, color, size }: { letter: string; color: string;
 
 function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length || name === "Boatyard") return "P";
+  if (!words.length || name === "Boatyard") return "B";
   return (words.length > 1 ? words[0][0] + words[1][0] : words[0][0]).toUpperCase();
 }

@@ -17,11 +17,11 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, rest, ok := strings.Cut(string(raw), "\nNEW_VERSION=")
-	swap, _, ok2 := strings.Cut(rest, "\nmv \"$TMP\" \"$DIR/boatyard-server\"\n")
+	swap, _, ok2 := strings.Cut(rest, "\nmv \"$TMP\" \"$DIR/$BIN\"\n")
 	if !ok || !ok2 {
 		t.Fatal("install.sh no longer has the lines this test runs")
 	}
-	swap = "set -euo pipefail\nAGENT= OLDER=\nNEW_VERSION=" + swap + "\nmv \"$TMP\" \"$DIR/boatyard-server\"\n"
+	swap = "set -euo pipefail\nAGENT= OLDER= BIN=boatyard-server\nNEW_VERSION=" + swap + "\nmv \"$TMP\" \"$DIR/$BIN\"\n"
 
 	binary := func(version string) string { return "#!/bin/sh\necho " + version + "\n" }
 	broken := "#!/bin/sh\nexit 1\n"

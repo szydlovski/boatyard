@@ -68,6 +68,9 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -tags embedbridge \
               -ldflags "-s -w -X main.version=$VERSION" -o dist/boatyard-bridge-linux-$ARCH ./cmd/boatyard-bridge
           done
+          # The same under the old name, from which a Bridge from before the
+          # name Boatyard updates.
+          for f in dist/boatyard-bridge-linux-*; do cp "$f" "dist/passify-${f#dist/boatyard-}"; done
           for f in dist/*; do (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256"); done
           test "$(./dist/boatyard-bridge-linux-amd64 version)" = "$VERSION"
           CGO_ENABLED=0 go build -tags embedbridge -ldflags "-X main.version=99.0.0" -o build/boatyard-bridge-later ./cmd/boatyard-bridge

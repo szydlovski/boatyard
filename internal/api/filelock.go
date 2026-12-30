@@ -133,6 +133,9 @@ func (s *Server) repoStackFile(ctx context.Context, g *spec.Git) bool {
 		return false
 	}
 	_, _, err := s.gh.FileAt(ctx, repo, g.Branch, stack.FileName)
+	if errors.Is(err, github.ErrNoFile) {
+		_, _, err = s.gh.FileAt(ctx, repo, g.Branch, stack.OldFileName)
+	}
 	if err != nil && !errors.Is(err, github.ErrNoFile) {
 		return false
 	}

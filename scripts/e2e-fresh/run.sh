@@ -84,7 +84,7 @@ cleanup() {
       echo "── $m: network ──"
       vm "$m" sh -c 'ip -br addr; ip route; getent ahosts api.github.com; curl -sS -o /dev/null -w "%{remote_ip} %{http_code}\n" --max-time 10 https://api.github.com/zen' 2>&1 || true
       echo "── $m: journal ──"
-      vm "$m" journalctl -u boatyard -u boatyard-agent --no-pager -n 80 2>/dev/null || true
+      vm "$m" journalctl -u boatyard -u passify -u boatyard-agent --no-pager -n 80 2>/dev/null || true
       echo "── $m: containers ──"
       vm "$m" docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' 2>/dev/null || true
     done
@@ -184,16 +184,23 @@ else
   # This checkout's install.sh is what releases/latest/download/install.sh
   # serves once this build is released; it installs the previous release.
   step "Installing Boatyard $FROM with install.sh (the README one-liner)"
-  "$INCUS" file push "$ROOT/scripts/install.sh" "$MAIN/root/install.sh" -q
+  cp "$ROOT/scripts/install.sh" "$WORK/install.sh"
+  # A release from before the name Boatyard brings its own.
+  gh_api "releases/tags/v$FROM" | grep -q '"boatyard-server-linux-amd64"' ||
+    curl -fsSL "https://github.com/$REPO/releases/download/v$FROM/install.sh" -o "$WORK/install.sh"
+  "$INCUS" file push "$WORK/install.sh" "$MAIN/root/install.sh" -q
   vm "$MAIN" env BOATYARD_LISTEN=0.0.0.0:7171 BOATYARD_GITHUB_TOKEN="${GITHUB_TOKEN:-}" BOATYARD_REPO="$REPO" \
+    PASSIFY_LISTEN=0.0.0.0:7171 PASSIFY_GITHUB_TOKEN="${GITHUB_TOKEN:-}" PASSIFY_REPO="$REPO" \
     bash /root/install.sh --version "$FROM"
 fi
 } 2>&1 | tee "$WORK/install.log"
 grep -qF "Panel:     http://$MAIN_IP:7171" "$WORK/install.log" || fail "install.sh didn't print the panel's address (http://$MAIN_IP:7171)"
-vm "$MAIN" systemctl is-active --quiet boatyard || fail "boatyard.service isn't running"
+SVC=boatyard DAEMON=boatyard-server
+if vm "$MAIN" test -e /opt/passify/passifyd; then SVC=passify DAEMON=passifyd; fi
+vm "$MAIN" systemctl is-active --quiet "$SVC" || fail "$SVC.service isn't running"
 vm "$MAIN" docker info >/dev/null || fail "Docker doesn't run on $MAIN"
 export BOATYARD_SERVER="http://$MAIN_IP:7171"
-BOATYARD_TOKEN="$(vm "$MAIN" cat /opt/boatyard/data/api-token)"
+BOATYARD_TOKEN="$(vm "$MAIN" cat "/opt/$SVC/data/api-token")"
 export BOATYARD_TOKEN
 retry 60 p status || fail "the API doesn't answer at $BOATYARD_SERVER"
 RUNNING="$(p --json api GET /system | json "j['version']")"
@@ -255,9 +262,9 @@ if [ "$FROM" != none ]; then
   p update --file "$BIN"
   RUNNING="$(p --json api GET /system | json "j['version']")"
   [ "$RUNNING" = "$CANDIDATE" ] || fail "after the update main runs $RUNNING"
-  vm "$MAIN" test ! -e /opt/boatyard/boatyard-server.pending || fail "boatyard-server.pending is still there after a good start"
-  vm "$MAIN" test -x /opt/boatyard/boatyard-server.prev || fail "the previous binary wasn't kept"
-  ok "running $CANDIDATE, $FROM kept as boatyard-server.prev"
+  vm "$MAIN" test ! -e "/opt/$SVC/$DAEMON".pending || fail "$DAEMON.pending is still there after a good start"
+  vm "$MAIN" test -x "/opt/$SVC/$DAEMON".prev || fail "the previous binary wasn't kept"
+  ok "running $CANDIDATE, $FROM kept as $DAEMON.prev"
   answers web.fresh.test fresh-web-ok || fail "the app stopped answering after the update"
   answers site.fresh.test fresh-site-ok || fail "the static site stopped answering after the update"
   [ "$(psql "$MAIN" "select v from e2e")" = kept-across-update ] || fail "the database row is gone after the update"

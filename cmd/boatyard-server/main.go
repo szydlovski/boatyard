@@ -30,6 +30,7 @@ import (
 	"boatyard/internal/github"
 	"boatyard/internal/mcp"
 	"boatyard/internal/metrics"
+	"boatyard/internal/oldname"
 	"boatyard/internal/ops"
 	"boatyard/internal/proxy"
 	"boatyard/internal/secret"
@@ -47,6 +48,7 @@ import (
 var version = "dev"
 
 func main() {
+	oldname.Env()
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		fmt.Println(version)
 		return

@@ -52,7 +52,7 @@ jobs:
         run: pnpm build
         env:
           SITE_URL: https://szydlovski.github.io
-          BASE_PATH: /boatyard
+          BASE_PATH: /${{ github.event.repository.name }}
 
       - uses: actions/upload-pages-artifact@v3
         with:

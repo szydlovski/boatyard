@@ -54,7 +54,7 @@ type Form = {
 
 const formOf = (l: StorageLocation | null): Form => ({
   name: l?.name ?? "", type: l?.type ?? "s3",
-  endpoint: l?.endpoint ?? "", region: l?.region || "auto", bucket: l?.bucket ?? "", prefix: l ? l.prefix : "passify/", accessKeyId: l?.accessKeyId ?? "", secretAccessKey: "",
+  endpoint: l?.endpoint ?? "", region: l?.region || "auto", bucket: l?.bucket ?? "", prefix: l ? l.prefix : "boatyard/", accessKeyId: l?.accessKeyId ?? "", secretAccessKey: "",
   path: l?.folder?.path ?? "", sameDisk: !!l?.folder?.sameDisk,
   host: l?.sftp?.host ?? "", port: String(l?.sftp?.port ?? 22), user: l?.sftp?.user ?? "", auth: l?.sftp?.hasKey ? "key" : "password", password: "", privateKey: "",
   remotePath: l?.sftp?.path ?? "", hostKey: l?.sftp?.hostKey ?? "", fingerprint: l?.sftp?.fingerprint ?? "",
@@ -164,7 +164,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
           <input className="input mono" value={f.endpoint} onChange={set("endpoint")} placeholder="https://<account>.r2.cloudflarestorage.com" /></label>
         <div className="row">
           <label className="field" style={{ flex: 1 }}><span>Bucket</span><input className="input mono" value={f.bucket} onChange={set("bucket")} /></label>
-          <label className="field" style={{ flex: 1 }}><span>Folder</span><input className="input mono" value={f.prefix} onChange={set("prefix")} placeholder="passify/" /></label>
+          <label className="field" style={{ flex: 1 }}><span>Folder</span><input className="input mono" value={f.prefix} onChange={set("prefix")} placeholder="boatyard/" /></label>
           <label className="field" style={{ width: 110 }}><span>Region</span><input className="input mono" value={f.region} onChange={set("region")} placeholder="auto" /></label>
         </div>
         <label className="field"><span>Access key ID</span><input className="input mono" value={f.accessKeyId} onChange={set("accessKeyId")} /></label>

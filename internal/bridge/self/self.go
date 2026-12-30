@@ -7,7 +7,7 @@
 // that, the next start puts the database back as it was and runs the version
 // before it.
 //
-// <data>/update/ holds state.json, <version>/passify-bridge and, during a
+// <data>/update/ holds state.json, <version>/boatyard-bridge and, during a
 // first start, before/ with the database from before it.
 package self
 
@@ -72,7 +72,13 @@ type Self struct {
 
 func (s *Self) dir() string { return filepath.Join(s.data, "update") }
 func (s *Self) bin(version string) string {
-	return filepath.Join(s.dir(), version, "passify-bridge") // so named, it shows as that in ps
+	// Named after the program, which shows in ps. An installed binary from
+	// before the name Boatyard looks for the old one.
+	name := "boatyard-bridge"
+	if filepath.Base(s.installed) != name {
+		name = "passify-bridge"
+	}
+	return filepath.Join(s.dir(), version, name)
 }
 func (s *Self) before() string { return filepath.Join(s.dir(), "before") }
 

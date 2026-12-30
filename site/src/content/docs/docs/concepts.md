@@ -41,4 +41,4 @@ Health is checked with the image's own `HEALTHCHECK` when it has one (databases 
 
 ## Networks and the proxy
 
-All services sit on Boatyard's `boatyard` edge network, where the Caddy proxy reaches them, and on one network per environment. The proxy's whole configuration is regenerated and loaded atomically on every change. Stopped services answer `503`; unknown hosts `404`.
+All services sit on Boatyard's `passify` edge network, where the Caddy proxy reaches them, and on one network per environment. The proxy's whole configuration is regenerated and loaded atomically on every change. Stopped services answer `503`; unknown hosts `404`.

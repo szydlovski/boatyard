@@ -1,6 +1,6 @@
-# What's new in Passify
+# What's new in Boatyard
 
-One section per version, newest first. Passify shows these notes before and
+One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 

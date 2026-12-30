@@ -45,6 +45,11 @@ func loadConfig() (*Config, error) {
 		return nil, err
 	}
 	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("BOATYARD_CONFIG") == "" {
+		// Signed in with a version from before the new name; the next save
+		// writes the new file.
+		b, err = os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(p)), "passify", "config.json"))
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return c, nil
 	}

@@ -1,4 +1,4 @@
-# What's new in Passify Bridge
+# What's new in Boatyard Bridge
 
 One section per version, newest first. A release (tag `bridge-v…`) can't be
 published without its section.

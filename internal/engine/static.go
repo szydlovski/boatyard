@@ -391,7 +391,7 @@ func plainFiles(dir string) bool {
 // dropStackFiles removes Boatyard's own files from a site published from
 // the top of its source: they describe the deploy, they aren't the site.
 func dropStackFiles(root string) {
-	for _, f := range []string{"boatyard.json", ".boatyardignore"} {
+	for _, f := range []string{"boatyard.json", ".boatyardignore", "passify.json", ".passifyignore"} {
 		_ = os.Remove(filepath.Join(root, f))
 	}
 }
