@@ -24,7 +24,7 @@
 #                  "none" installs the build under test with this
 #                  checkout's install.sh and skips the update step)
 #   GITHUB_TOKEN   reads the (private) repository's releases
-#   BOATYARD_REPO   owner/name (default szydlovski/boatyard)
+#   BOATYARD_REPO   owner/name (default: the one whose workflow runs this, or szydlovski/boatyard)
 #   E2E_IMAGE      Incus image (default images:ubuntu/24.04)
 #   E2E_NAME       machine name prefix (default pfe-<random>)
 #   E2E_PREP       a script run as root in each machine before installing
@@ -45,7 +45,7 @@ BIN="$(realpath "$BIN")"
 CLI="$(realpath "$CLI")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-REPO="${BOATYARD_REPO:-szydlovski/boatyard}"
+REPO="${BOATYARD_REPO:-${GITHUB_REPOSITORY:-szydlovski/boatyard}}"
 IMAGE="${E2E_IMAGE:-images:ubuntu/24.04}"
 NAME="${E2E_NAME:-pfe-$(printf "%04x%04x" $RANDOM $RANDOM)}"
 MAIN="$NAME-main"

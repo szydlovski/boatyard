@@ -21,7 +21,7 @@ servers running.
 import argparse, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-REPO = os.environ.get("BOATYARD_REPO", "szydlovski/boatyard")
+REPO = os.environ.get("BOATYARD_REPO") or os.environ.get("GITHUB_REPOSITORY") or "szydlovski/boatyard"
 IMAGES = ["nginx:alpine", "postgres:17-alpine", "redis:7-alpine", "dxflrs/garage:v2.6.0", "alpine:3"]
 PROJECT = "kept"
 STARTED = time.time()
