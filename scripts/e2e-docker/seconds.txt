@@ -13,6 +13,7 @@ TestDrillVolume 1
 TestDrillVolumeElsewhere 18
 TestE2EBackupsToSeveralPlaces 23
 TestE2EBuildCacheLimit 5
+TestE2EBuildCacheOfImages 12
 TestE2ECaddyAdminIsPrivate 5
 TestE2ECancelWhileStopping 17
 TestE2ECleanUpKnowsNothing 16

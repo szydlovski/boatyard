@@ -135,7 +135,7 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 		}
 		rows = append(rows, row{v.Bytes, "volume", v.Name, cmp.Or(what, "no container has it")})
 	}
-	states := map[string]string{"kept": "needed by a service, a rollback or Boatyard", "removable": "goes with the next cleanup", "other": "unused, not Boatyard's"}
+	states := map[string]string{"kept": "needed by a service, a rollback or Boatyard", "removable": "goes with the next cleanup", "other": "unused, but it stays: not Boatyard's, or in no registry"}
 	for _, im := range u.Images.Items {
 		what := strings.Join(im.UsedBy, ", ")
 		rows = append(rows, row{im.Bytes, "image", cmp.Or(strings.Join(im.Names, ", "), "(no name)"), cmp.Or(what, states[im.State], im.State)})
@@ -161,7 +161,7 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if u.Removable > 0 {
-		fmt.Fprintf(a.out, "\nA cleanup would free up to %s: boatyard disk clean\n", diskSize(u.Removable))
+		fmt.Fprintf(a.out, "\nA cleanup would free about %s: boatyard disk clean\n", diskSize(u.Removable))
 	}
 	return nil
 }

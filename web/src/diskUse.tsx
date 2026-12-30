@@ -10,7 +10,7 @@ type Row = { key: string; name: string; what?: ReactNode; bytes: number };
 const SHOWN = 10;
 
 const IMAGE_STATE: Record<DiskImage["state"], string> = {
-  used: "in use", kept: "not running, but needed by a service, a rollback or Boatyard", removable: "goes with the next cleanup", other: "unused, but Boatyard didn't bring it: it stays",
+  used: "in use", kept: "not running, but needed by a service, a rollback or Boatyard", removable: "goes with the next cleanup", other: "unused, but it stays: Boatyard didn't bring it, or no registry has it",
 };
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -50,7 +50,7 @@ export function DiskCard({ id }: { id: string }) {
           <div className="card-title">What fills the disk</div>
           <div className="muted" style={{ fontSize: 13 }}>
             {u.total > 0 && <>{bytes(u.used)} of {bytes(u.total)} used ({pct.toFixed(0)}%). </>}
-            {u.removable >= 1 << 20 ? <>A cleanup would free up to {bytes(u.removable)}. </> : <>Nothing to clean up. </>}
+            {u.removable >= 1 << 20 ? <>A cleanup would free about {bytes(u.removable)}. </> : <>Nothing to clean up. </>}
             Measured {ago(u.measuredAt)}.
           </div>
         </div>

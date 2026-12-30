@@ -12,6 +12,7 @@ import (
 	"github.com/distribution/reference"
 	dockerimage "github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/client"
+	"golang.org/x/sync/errgroup"
 
 	"boatyard/internal/mesh"
 	"boatyard/internal/spec"
@@ -183,7 +184,7 @@ const (
 	ImageUsed      = "used"      // a container has it
 	ImageKept      = "kept"      // a service or Boatyard needs it, or it is there for a rollback
 	ImageRemovable = "removable" // the next cleanup removes it
-	ImageOther     = "other"     // unused, and not Boatyard's
+	ImageOther     = "other"     // unused, and not Boatyard's or in no registry
 )
 
 type judgedImage struct {
@@ -359,7 +360,30 @@ func (e *Engine) judgeImages(ctx context.Context, list []dockerimage.Summary, ke
 			dangling[im.ID] = true
 		}
 	}
-	return judge(list, usedBy, dangling, h, keep), nil
+	judged := judge(list, usedBy, dangling, h, keep)
+	e.spareLocal(ctx, judged)
+	return judged, nil
+}
+
+// spareLocal spares the images that are to be removed but that no registry
+// has: they could not be had again.
+func (e *Engine) spareLocal(ctx context.Context, judged []judgedImage) {
+	var g errgroup.Group
+	g.SetLimit(8)
+	for i := range judged {
+		im := &judged[i]
+		if im.built || len(im.remove) == 0 {
+			continue
+		}
+		g.Go(func() error {
+			im.remove = slices.DeleteFunc(im.remove, func(name string) bool { return !e.downloadable(ctx, im.Summary, name) })
+			if im.state == ImageRemovable && len(im.remove) < len(im.names) {
+				im.state = ImageOther
+			}
+			return nil
+		})
+	}
+	_ = g.Wait()
 }
 
 func judge(list []dockerimage.Summary, usedBy map[string][]string, dangling map[string]bool, h *imageHistory, keep int) []judgedImage {
