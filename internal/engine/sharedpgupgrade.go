@@ -79,6 +79,26 @@ func (e *Engine) SharedPGNewer(ctx context.Context) string {
 	return spec.SharedPostgresVersion
 }
 
+// SharedPGAway estimates how long an upgrade keeps the shared databases away.
+// It goes by a small server with a slow disk, where 9 databases of 307 MB took
+// 2 min 35 s: too long is a better surprise than too short.
+func SharedPGAway(databases int, size int64) time.Duration {
+	const start, each, perSecond = 15 * time.Second, 2 * time.Second, 2_400_000
+	return start + time.Duration(databases)*each + time.Duration(size/perSecond)*time.Second
+}
+
+// aboutMinutes is an estimate in words, rounded up.
+func aboutMinutes(d time.Duration) string {
+	switch m := int((d + time.Minute - 1) / time.Minute); {
+	case m <= 1:
+		return "up to a minute"
+	case m < 90:
+		return fmt.Sprintf("about %d minutes", m)
+	default:
+		return fmt.Sprintf("about %d hours", (m+59)/60)
+	}
+}
+
 // SharedPGCopies are the old copies of the shared server's data.
 func (e *Engine) SharedPGCopies(ctx context.Context) []Kept { return e.KeptCopies(ctx, SharedPGMeshID) }
 
@@ -186,8 +206,9 @@ func (e *Engine) UpgradeSharedPG(ctx context.Context, rep *ops.Reporter) (err er
 		}
 	}
 	defer unlock()
+	st := e.SharedPostgres(ctx)
 	rep.Step("Stop")
-	rep.Logf("all shared databases are away from now until the new version starts")
+	rep.Logf("all shared databases are away from now until the new version starts, %s by the size of the data; apps that use them report errors until then", aboutMinutes(SharedPGAway(st.Databases, st.SizeBytes)))
 	began := time.Now()
 	if err := e.stop(ctx, rep, SharedPGName, sharedPGGrace); err != nil {
 		return err

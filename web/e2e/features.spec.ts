@@ -73,6 +73,7 @@ test("the shared Postgres server is upgraded, and taken back", async ({ signedIn
 
   await page.goto("/settings/servers");
   await page.getByRole("button", { name: "Upgrade to 18…" }).click();
+  await expect(dialog(page)).toContainText("away for up to a minute");
   await dialog(page).getByRole("button", { name: "Upgrade", exact: true }).click();
   await expect(dialog(page)).toBeHidden();
   const version = () => { try { return ask("select split_part(current_setting('server_version'), '.', 1) || ' ' || string_agg(body, ',') from notes"); } catch { return ""; } };

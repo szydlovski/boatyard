@@ -69,6 +69,7 @@ export type SharedPostgres = {
   running: boolean; version: string; databases: number; sizeBytes: number;
   restartHour?: number; // set when its container is to be replaced: the hour, server time
   upgradeTo?: string; // the newer version it can be upgraded to
+  upgradeSeconds?: number; // about how long its databases would be away for that
   kept: Kept[]; activeOperationId?: string;
   services: { id: string; service: string; database: string; connections: number; deployed: boolean }[];
 };
