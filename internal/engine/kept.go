@@ -29,6 +29,8 @@ type Kept struct {
 	Kind      string `json:"kind"`    // upgrade or move
 	// Label says what it is: "Postgres 16", "the main server".
 	Label string `json:"label"`
+	// Version is the shared Postgres server's on this copy.
+	Version string `json:"version,omitempty"`
 	// Server is where it is (id; "" the main server).
 	Server  string   `json:"server,omitempty"`
 	Volumes []string `json:"volumes"` // Docker volumes
@@ -114,6 +116,18 @@ func (e *Engine) dropKept(ctx context.Context, k Kept) error {
 		}
 		if s, err := e.st.Service(ctx, k.ServiceID); err == nil && s.DeployedRevision > 0 && e.Placement(k.ServiceID) == k.Server {
 			return errors.New("the service runs on that server again")
+		}
+	}
+	if k.ServiceID == SharedPGMeshID {
+		now, err := e.sharedPGData(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(k.Volumes, now) {
+			return errors.New("the shared Postgres server runs on that copy")
+		}
+		if _, ok := e.sharedPGUpgrade(ctx); ok {
+			return errors.New("the shared Postgres server is being upgraded; try again afterwards")
 		}
 	}
 	if !k.External && !(k.Server != "" && e.serverGone(ctx, k.Server)) {

@@ -68,6 +68,8 @@ export interface Kept { id: string; kind: "upgrade" | "move"; label: string; ser
 export type SharedPostgres = {
   running: boolean; version: string; databases: number; sizeBytes: number;
   restartHour?: number; // set when its container is to be replaced: the hour, server time
+  upgradeTo?: string; // the newer version it can be upgraded to
+  kept: Kept[]; activeOperationId?: string;
   services: { id: string; service: string; database: string; connections: number; deployed: boolean }[];
 };
 
@@ -95,6 +97,9 @@ export const dataApi = {
   restoreKept: (id: string, kept: string) => call<Operation>("POST", `/services/${id}/kept/${kept}/restore`),
   pruneImages: () => call<PruneReport>("POST", "/system/prune"),
   sharedPostgres: () => call<SharedPostgres>("GET", "/system/shared-postgres"),
+  upgradeSharedPostgres: () => call<Operation>("POST", "/system/shared-postgres/upgrade"),
+  restoreSharedPostgres: (kept: string) => call<Operation>("POST", `/system/shared-postgres/kept/${kept}/restore`),
+  deleteSharedPostgresCopy: (kept: string) => call<void>("DELETE", `/system/shared-postgres/kept/${kept}`),
   sharedStorage: () => call<SharedStorage>("GET", "/system/shared-storage"),
   deleteKeptBucket: (name: string) => call<void>("DELETE", `/system/shared-storage/${encodeURIComponent(name)}`, undefined, false, 15 * 60_000),
   // Measuring walks every file, which takes minutes on a big volume.

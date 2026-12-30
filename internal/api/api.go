@@ -906,6 +906,19 @@ func (s *Server) getSharedPostgres(w http.ResponseWriter, r *http.Request) error
 	if hour, due := s.sharedPGDue(r.Context()); due {
 		out["restartHour"] = hour
 	}
+	if st.Running {
+		if v := s.eng.SharedPGNewer(r.Context()); v != "" {
+			out["upgradeTo"] = v
+		}
+	}
+	kept := s.eng.SharedPGCopies(r.Context())
+	if kept == nil {
+		kept = []engine.Kept{}
+	}
+	out["kept"] = kept
+	if op := s.runner.Busy(sharedPGLock); op != "" {
+		out["activeOperationId"] = op
+	}
 	writeJSON(w, 200, out)
 	return nil
 }

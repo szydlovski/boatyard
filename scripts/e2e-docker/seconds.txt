@@ -49,7 +49,11 @@ TestE2ERestoreAndUndo 46
 TestE2ERoutedAppsAreIsolated 22
 TestE2ESharedBucket 29
 TestE2ESharedPostgres 8
+TestE2ESharedPostgresKeepsItsVersion 13
+TestE2ESharedPostgresNewerICU 20
 TestE2ESharedPostgresReplaced 39
+TestE2ESharedPostgresUpgrade 80
+TestE2ESharedPostgresUpgradeKilled 65
 TestE2EStackCutOff 16
 TestE2EStackCutOffWhileStopping 20
 TestE2EStackKeepsItsNetwork 2

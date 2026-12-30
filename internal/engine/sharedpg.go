@@ -36,7 +36,10 @@ const (
 	SharedPGName = "boatyard-postgres"
 	// SharedPGNetwork is its own network; environments are joined on top.
 	SharedPGNetwork = "boatyard-postgres"
-	sharedPGVolume  = "boatyard_postgres_data"
+	// sharedPGVolume is its first data volume. An upgrade moves it to
+	// another one, whose name is in the setting sharedPGVolumeKey.
+	sharedPGVolume    = "boatyard_postgres_data"
+	sharedPGVolumeKey = "sharedPostgres.volume"
 	// sharedPGInit is for the first start on an empty volume and changes
 	// nothing later. The small image's own locales sort by character code,
 	// which puts Ł and Ż after z; ICU's root locale sorts every language
@@ -91,7 +94,11 @@ func (e *Engine) sharedPGVersion(ctx context.Context) (version string, exists bo
 		}
 		return "", false, err
 	}
-	_, err = e.docker.VolumeInspect(ctx, sharedPGVolume, client.VolumeInspectOptions{})
+	vol, err := e.sharedPGData(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	_, err = e.docker.VolumeInspect(ctx, vol, client.VolumeInspectOptions{})
 	switch {
 	case err == nil:
 		return cmpOr(version, sharedPGLegacy), true, nil
@@ -101,6 +108,34 @@ func (e *Engine) sharedPGVersion(ctx context.Context) (version string, exists bo
 		return version, true, nil
 	}
 	return "", false, err
+}
+
+// sharedPGData is the volume the server's data is in.
+func (e *Engine) sharedPGData(ctx context.Context) (string, error) {
+	b, err := e.st.Setting(ctx, sharedPGVolumeKey)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	return cmpOr(string(b), sharedPGVolume), nil
+}
+
+// sharedPGConfig is the container of a shared server of a version, on the
+// data in a volume.
+func (e *Engine) sharedPGConfig(version, volume, pw string) (*container.Config, *container.HostConfig) {
+	grace := sharedPGGrace
+	return &container.Config{
+		Image: "postgres:" + version,
+		// Over the network every login needs its password (SCRAM).
+		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres", "POSTGRES_INITDB_ARGS=" + sharedPGInit},
+		Cmd:         []string{"postgres", "-c", "max_connections=" + strconv.Itoa(sharedPGMaxConnections)},
+		Labels:      map[string]string{LabelManaged: "true", LabelKind: "shared-postgres"},
+		StopTimeout: &grace,
+		Healthcheck: e.sharedPGHealth(),
+	}, &container.HostConfig{
+		Mounts:        []mountT{namedVolume(volume, spec.PostgresDataDir(version))},
+		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
+		LogConfig:     logConfig(),
+	}
 }
 
 // pgMajor is the major version a container of the official image runs, ""
@@ -154,6 +189,9 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 			if mended != nil {
 				rep.Logf("warning: %v", mended)
 			}
+			if err := e.sharedPGSorting(ctx, rep); err != nil {
+				rep.Logf("warning: %v", err)
+			}
 			return nil // an outdated one is replaced at a quiet hour
 		}
 		if mended != nil {
@@ -200,21 +238,11 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	if err := e.ensureNetwork(ctx, SharedPGNetwork); err != nil {
 		return err
 	}
-	grace := sharedPGGrace
-	cfg := &container.Config{
-		Image: image,
-		// Over the network every login needs its password (SCRAM).
-		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres", "POSTGRES_INITDB_ARGS=" + sharedPGInit},
-		Cmd:         []string{"postgres", "-c", "max_connections=" + strconv.Itoa(sharedPGMaxConnections)},
-		Labels:      map[string]string{LabelManaged: "true", LabelKind: "shared-postgres"},
-		StopTimeout: &grace,
-		Healthcheck: e.sharedPGHealth(),
+	vol, err := e.sharedPGData(ctx)
+	if err != nil {
+		return err
 	}
-	hc := &container.HostConfig{
-		Mounts:        []mountT{namedVolume(sharedPGVolume, spec.PostgresDataDir(version))},
-		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
-		LogConfig:     logConfig(),
-	}
+	cfg, hc := e.sharedPGConfig(version, vol, pw)
 	rep.Logf("creating the shared Postgres server (%s)", image)
 	res, err := e.docker.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Name: SharedPGName, Config: cfg, HostConfig: hc,
@@ -232,10 +260,44 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	}
 	// Logins reach only their own database: nobody else may connect to
 	// the built-in ones.
-	if _, err := e.sharedSQL(ctx, `REVOKE CONNECT, TEMPORARY ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;`, nil); err != nil {
+	if _, err := e.sharedSQL(ctx, sharedPGClose, nil); err != nil {
+		return err
+	}
+	// Existing data in a newer image: no app is on its network yet.
+	if err := e.sharedPGSorting(ctx, rep); err != nil {
 		return err
 	}
 	rep.Logf("shared Postgres server ready")
+	return nil
+}
+
+// sharedPGClose keeps logins out of the databases every server has.
+const sharedPGClose = `REVOKE CONNECT, TEMPORARY ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;`
+
+// sharedPGSorting puts databases right that were sorted by another version
+// of ICU, the library that knows the order of letters. It comes with the
+// image, so a new container on existing data may bring a newer one. Until its
+// indexes are built again, a database may not find some rows, and Postgres
+// refuses to make new databases.
+func (e *Engine) sharedPGSorting(ctx context.Context, rep *ops.Reporter) error {
+	// Marked, since Postgres prints warnings about the same thing in between.
+	out, err := e.sharedSQL(ctx, `SELECT 'db:' || datname FROM pg_database WHERE datallowconn AND datcollversion <> pg_database_collation_actual_version(oid) ORDER BY datname;`, nil)
+	if err != nil {
+		return fmt.Errorf("check how its databases are sorted: %w", err)
+	}
+	for _, l := range strings.Split(out, "\n") {
+		db, ok := strings.CutPrefix(strings.TrimSpace(l), "db:")
+		if !ok {
+			continue
+		}
+		if _, err := e.sharedSQL(ctx, `\connect :"d"
+REINDEX DATABASE :"d";
+ALTER DATABASE :"d" REFRESH COLLATION VERSION;
+`, map[string]string{"d": db}); err != nil {
+			return fmt.Errorf("rebuild the indexes of %s for the image's order of letters: %w", db, err)
+		}
+		rep.Logf("rebuilt the indexes of %s: the new image sorts some letters differently", db)
+	}
 	return nil
 }
 
@@ -288,6 +350,19 @@ SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'d') \gexec
 SELECT format('GRANT ALL ON DATABASE %I TO %I', :'d', :'u') \gexec
 `
 
+func (e *Engine) sharedPGEnsure(ctx context.Context, d *spec.DB) error {
+	_, err := e.sharedSQL(ctx, sharedEnsure, map[string]string{"u": d.User, "pw": d.Password, "d": d.Database, "n": strconv.Itoa(sharedConnections(d))})
+	return err
+}
+
+func sharedConnections(d *spec.DB) int {
+	n := d.Connections
+	if n <= 0 {
+		n = spec.SharedConnections
+	}
+	return min(n, spec.MaxSharedConnections) // a spec saved before the limit
+}
+
 // deployShared gives a shared database service its database and login on
 // the shared server and joins the server to the service's environment.
 func (e *Engine) deployShared(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, rev int) error {
@@ -301,15 +376,10 @@ func (e *Engine) deployShared(ctx context.Context, rep *ops.Reporter, s store.Se
 		return err
 	}
 	rep.Step("Create database")
-	n := d.Connections
-	if n <= 0 {
-		n = spec.SharedConnections
-	}
-	n = min(n, spec.MaxSharedConnections) // a spec saved before the limit
-	if _, err := e.sharedSQL(ctx, sharedEnsure, map[string]string{"u": d.User, "pw": d.Password, "d": d.Database, "n": strconv.Itoa(n)}); err != nil {
+	if err := e.sharedPGEnsure(ctx, d); err != nil {
 		return err
 	}
-	rep.Logf("database %s (login %s, up to %d connections) ready", d.Database, d.User, n)
+	rep.Logf("database %s (login %s, up to %d connections) ready", d.Database, d.User, sharedConnections(d))
 	rep.Step("Connect environment")
 	if err := e.joinSharedPG(ctx, s.EnvID); err != nil {
 		return err

@@ -57,6 +57,36 @@ test("a database is upgraded, and taken back", async ({ signedIn: page, api }) =
   await expect.poll(version, { timeout: 80_000 }).toBe("17 from 17");
 });
 
+test("the shared Postgres server is upgraded, and taken back", async ({ signedIn: page, api }) => {
+  // As an older Boatyard made it.
+  onServer("docker", "network", "create", "boatyard-postgres");
+  onServer("docker", "run", "-d", "--name", "boatyard-postgres", "--network", "boatyard-postgres", "--restart", "unless-stopped",
+    "-v", "boatyard_postgres_data:/var/lib/postgresql/data", "-e", "POSTGRES_PASSWORD=of-the-server",
+    "--health-cmd", "pg_isready -h 127.0.0.1 -U postgres", "--health-interval", "1s", "--health-retries", "60",
+    "postgres:17-alpine", "postgres", "-c", "max_connections=400");
+  await expect.poll(() => onServer("docker", "inspect", "-f", "{{.State.Health.Status}}", "boatyard-postgres"), { timeout: 30_000 }).toBe("healthy");
+  await api.project("sharing");
+  const made = await api.service("sharing", "db", { kind: "database", database: { engine: "postgres", shared: true } });
+  const { spec } = await api.call<{ spec: { database: { database: string } } }>("GET", `/services/${made.id}`);
+  const ask = (q: string) => onServer("docker", "exec", "boatyard-postgres", "psql", "-qtAX", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", spec.database.database, "-c", q);
+  ask("create table notes (body text); insert into notes values ('from 17')");
+
+  await page.goto("/settings/servers");
+  await page.getByRole("button", { name: "Upgrade to 18…" }).click();
+  await dialog(page).getByRole("button", { name: "Upgrade", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  const version = () => { try { return ask("select split_part(current_setting('server_version'), '.', 1) || ' ' || string_agg(body, ',') from notes"); } catch { return ""; } };
+  await expect.poll(version, { timeout: 80_000 }).toBe("18 from 17");
+  await expect(page.getByText("Old data: Postgres 17")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upgrade to 18…" })).toBeHidden();
+
+  await expect(page.getByRole("button", { name: "Go back" })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Go back" }).click();
+  await dialog(page).getByRole("button", { name: "Go back" }).click();
+  await expect.poll(version, { timeout: 80_000 }).toBe("17 from 17");
+  await expect(page.getByText("Old data: Postgres 18")).toBeVisible();
+});
+
 test("a database moves out of a compose stack with its data", async ({ signedIn: page, api }) => {
   await api.project("leaving");
   await api.service("leaving", "shop", { kind: "compose", compose: { inline: [
