@@ -15,6 +15,9 @@ import (
 	"boatyard/internal/store"
 )
 
+// sharedPGImage is the image of a new shared server.
+func sharedPGImage() string { return "postgres:" + spec.SharedPostgresVersion }
+
 // TestE2ESharedPostgres: two shared databases in two environments get
 // their own database and login on one server, reach it by the shared host
 // name with ${{db.url}}, can't reach each other's data, and come back from
@@ -163,7 +166,16 @@ func TestE2ESharedPostgres(t *testing.T) {
 	if exec.Command("docker", "network", "inspect", envNetwork(staging.ID)).Run() == nil {
 		t.Fatal("the shared server kept staging's network alive")
 	}
-	if got := e.SharedPostgres(ctx); !got.Running || got.Databases != 2 {
+
+	// A lost container comes back on the same data and version.
+	if out, err := exec.CommandContext(ctx, "docker", "rm", "-f", "-v", SharedPGName).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	op(a, func(ctx context.Context, rep *ops.Reporter) error { return e.Deploy(ctx, rep, a, aSpec, 1) })
+	if out, err := psql(prod.ID, url, "SELECT count(*) || ' on ' || split_part(version(), ' ', 2) FROM notes"); err != nil || !strings.HasPrefix(out, "1 on 18.") {
+		t.Fatalf("with a new container: %s %v", out, err)
+	}
+	if got := e.SharedPostgres(ctx); !got.Running || got.Databases != 2 || got.Version != spec.SharedPostgresVersion {
 		t.Fatalf("shared status %+v", got)
 	}
 }

@@ -30,12 +30,14 @@ A Postgres database can be **shared**: instead of a server of its own, it gets a
 Shared databases are light: ten small apps don't need ten Postgres servers. The trade-offs:
 
 - They share the server's CPU, memory and disk, so a busy one slows the others. `connections` caps how many connections each login may open (default 20, at most 100 of the server's 400).
-- One version for all of them (Postgres 17), and restarts or upgrades of the server touch them all.
+- One version for all of them, and restarts or upgrades of the server touch them all.
 - Every login can see the names of the other databases and logins on the server (Postgres shows those to everyone; hiding them breaks `pg_dump`), never their data. Use a dedicated database when even the names are private.
 - No extra databases, ports, limits, volumes or other servers: those belong to a dedicated database.
 - Shared or dedicated is fixed once created. To move, create the other kind and restore a backup into it.
 
 Boatyard names a shared database and its login (the service name plus a short id, so names never clash) and generates the password. Apps reach it at `shared-postgres.internal:5432`; `${{db.url}}` gives the whole URL, as for any database. Backups dump it with `pg_dump`, without owners, so a dump restores into a shared or a dedicated database alike. Stopping a shared database closes its login and ends its connections; deleting it keeps the data (login closed) unless you choose to delete the data too.
+
+A new shared server runs Postgres 18. One made by Boatyard 2.7 or older stays on Postgres 17: a new major version can't read its data. **Settings → Server** shows the version.
 
 An update of Boatyard sometimes needs a new container for the shared server. Boatyard then replaces it once, in the hour set for [automatic updates](/docs/updates/) (also when those are off), while nothing else runs. All shared databases are away for a few seconds; data, passwords and addresses stay. If the new container doesn't start, the old one runs again. **Settings → Servers & updates** says when a restart is due.
 

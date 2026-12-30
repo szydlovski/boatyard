@@ -43,7 +43,7 @@ func TestSharedDatabaseSpec(t *testing.T) {
 	if d.Version != spec.SharedPostgresVersion || d.Connections != spec.SharedConnections || d.Password == "" || len(prod.Spec.Volumes) != 0 {
 		t.Fatalf("defaults: %+v volumes %v", d, prod.Spec.Volumes)
 	}
-	view := s.view(prod, nil)
+	view := s.view(ctx, prod, nil)
 	if !strings.Contains(view.Connection, "@"+spec.SharedPostgresHost+":5432/"+d.Database) {
 		t.Fatalf("connection %q", view.Connection)
 	}

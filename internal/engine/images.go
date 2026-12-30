@@ -266,7 +266,7 @@ func (e *Engine) imageHistory(ctx context.Context, svcs []store.Service, keep in
 		}
 		var ran []string
 		add := func(ref string) {
-			if ref == "" || builtHere(ref) || strings.HasPrefix(ref, SitePrefix) || ref == SharedImage || ref == sharedBucketImage {
+			if ref == "" || builtHere(ref) || strings.HasPrefix(ref, SitePrefix) || IsSharedDeploy(ref) {
 				return
 			}
 			if ref = imageRef(ref); ref != "" {
