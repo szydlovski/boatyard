@@ -4,6 +4,32 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.9.0 (2026-12-30)
+
+Postgres 18 for shared databases, and builds that print a lot no longer fail at the very end. There is nothing to do by hand after the update.
+
+### New
+
+- **Upgrade the shared Postgres server from 17 to 18**, with everything on it: Settings → Servers & updates → **Upgrade to 18…**. Assistants can do it too, after asking you. Nothing is upgraded until you say so.
+- **All shared databases are away while it runs:** about 10 seconds for a little data, longer for a lot. Boatyard copies everything and compares both copies before it switches. If anything fails, the old version starts again.
+- **The old data stays for 7 days.** You can go back to it in the same place, without what was written to any shared database since.
+
+### Changed
+
+- **A new shared Postgres server runs Postgres 18.** One that is there already stays on 17 until you upgrade it.
+- **Text on a new shared server sorts the way people do.** Before, letters such as Ł, É and Ö came after z. Databases that are there already keep their order, also after an upgrade.
+- **The old names go on working in this version too:** `passify.json`, `PASSIFY_` variables and the `passify` command. A later version won't know them, so rename them when you can.
+
+### Fixed
+
+- **A build that prints thousands of lines** no longer fails with "WaitDelay expired before I/O complete" after it has finished. Its log is saved much faster, and so the deploy ends sooner.
+- **Restoring a backup in place** failed on Postgres databases that sort text with ICU, and changed nothing. It works now.
+- Shared databases show the Postgres version they really run on, and restore tests use that version.
+
+### Before you go back to an older version
+
+Once the shared Postgres server is on 18, stay on 2.9.0 or newer. An older version doesn't know where the upgraded data is if it ever has to make the server's container anew.
+
 ## 2.8.0 (2026-12-30)
 
 Your server itself moves to the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. There is nothing to do by hand, and no data is copied or changed: volumes and folders only get their new names.
