@@ -157,7 +157,7 @@ func TestE2ECloseWhileSharedServerIsDown(t *testing.T) {
 	t.Cleanup(func() {
 		_ = exec.Command("docker", "rm", "-f", SharedStorageName, SharedPGName).Run()
 		_ = exec.Command("docker", "volume", "rm", "-f", sharedStorageVolume, sharedPGVolume).Run()
-		_ = exec.Command("docker", "network", "rm", envNetwork(b.env.ID), sharedStorageNetwork).Run()
+		_ = exec.Command("docker", "network", "rm", envNetwork(b.env.ID), sharedStorageNetwork, SharedPGNetwork).Run()
 	})
 	ctx := t.Context()
 	down := func(how, name string, sp *spec.Service, server string) store.Service {
