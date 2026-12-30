@@ -496,9 +496,6 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 	if err != nil {
 		return nil, err
 	}
-	if err := m.adopt(ctx, cs); err != nil {
-		return nil, err
-	}
 	addr, err := m.Address(ctx)
 	if err != nil {
 		return nil, err

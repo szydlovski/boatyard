@@ -72,7 +72,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // Normalize trims a and checks it, filling in defaults.
 func (a Appearance) Normalize() (Appearance, error) {
 	a.Name = strings.TrimSpace(a.Name)
-	if a.Name == "" || a.Name == "Passify" { // the default before the new name
+	if a.Name == "" {
 		a.Name = DefaultName
 	}
 	if utf8.RuneCountInString(a.Name) > 40 {

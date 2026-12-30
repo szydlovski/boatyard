@@ -153,7 +153,7 @@ func (c *Client) Detect(ctx context.Context, repo, branch string) (Detection, er
 		return string(b)
 	}
 
-	d.Stack = has["boatyard.json"] || has["passify.json"] // its old name
+	d.Stack = has["boatyard.json"]
 	if has["package.json"] {
 		var pkg struct {
 			Dependencies    map[string]string `json:"dependencies"`

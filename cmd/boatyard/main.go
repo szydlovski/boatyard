@@ -6,10 +6,8 @@ import (
 	"os"
 
 	"boatyard/internal/cli"
-	"boatyard/internal/oldname"
 )
 
 func main() {
-	oldname.Env()
 	os.Exit(cli.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

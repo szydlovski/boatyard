@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"boatyard/internal/mcp"
-	"boatyard/internal/oldname"
 	"boatyard/internal/stack"
 )
 
@@ -32,17 +31,12 @@ import (
 // optionally a service), boatyard up deploys the folder as it is, and
 // boatyard run / env pull give local commands the service's variables.
 
-const (
-	linkFile    = ".boatyard/link.json"
-	oldLinkFile = ".passify/link.json"
-)
+const linkFile = ".boatyard/link.json"
 
 // stackFile names dir's stack file, "" when it has none.
 func stackFile(dir string) string {
-	for _, f := range []string{stack.FileName, stack.OldFileName} {
-		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
-			return f
-		}
+	if _, err := os.Stat(filepath.Join(dir, stack.FileName)); err == nil {
+		return stack.FileName
 	}
 	return ""
 }
@@ -57,7 +51,7 @@ type Link struct {
 
 func findLink(dir string) (*Link, string) {
 	for d := dir; ; d = filepath.Dir(d) {
-		b, err := os.ReadFile(oldname.Path(filepath.Join(d, filepath.FromSlash(linkFile)), filepath.Join(d, filepath.FromSlash(oldLinkFile))))
+		b, err := os.ReadFile(filepath.Join(d, filepath.FromSlash(linkFile)))
 		if err == nil {
 			var l Link
 			if json.Unmarshal(b, &l) == nil && l.Project != "" {
@@ -254,7 +248,7 @@ func (a *app) cmdUp(ctx context.Context, c *mcp.Client, args []string) error {
 	if file != nil {
 		body["file"] = file
 	} else {
-		body["path"] = name // a server from before the new name looks for passify.json only
+		body["path"] = name
 	}
 	if *dry {
 		var plan json.RawMessage
@@ -440,7 +434,7 @@ func exposedPort(file string) int {
 
 // alwaysSkip never leaves the machine: VCS data, dependencies Railpack and
 // Dockerfiles install again, and local secrets.
-var alwaysSkip = []string{".git/", ".boatyard/", ".passify/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
+var alwaysSkip = []string{".git/", ".boatyard/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
 
 type ignore struct {
 	pats []string
@@ -448,7 +442,7 @@ type ignore struct {
 
 func loadIgnore(root string) *ignore {
 	ig := &ignore{pats: append([]string{}, alwaysSkip...)}
-	for _, f := range []string{".gitignore", ".dockerignore", ".boatyardignore", ".passifyignore"} {
+	for _, f := range []string{".gitignore", ".dockerignore", ".boatyardignore"} {
 		fh, err := os.Open(filepath.Join(root, f))
 		if err != nil {
 			continue

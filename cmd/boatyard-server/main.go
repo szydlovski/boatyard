@@ -30,7 +30,6 @@ import (
 	"boatyard/internal/github"
 	"boatyard/internal/mcp"
 	"boatyard/internal/metrics"
-	"boatyard/internal/oldname"
 	"boatyard/internal/ops"
 	"boatyard/internal/proxy"
 	"boatyard/internal/secret"
@@ -48,7 +47,6 @@ import (
 var version = "dev"
 
 func main() {
-	oldname.Env()
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		fmt.Println(version)
 		return
@@ -84,12 +82,6 @@ func main() {
 		return
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	if over, err := oldname.Move(log); err != nil {
-		log.Error("boatyard-server stopped", "err", err)
-		os.Exit(1)
-	} else if over {
-		return
-	}
 	if err := run(log); err != nil {
 		log.Error("boatyard-server stopped", "err", err)
 		os.Exit(1)
@@ -159,9 +151,6 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return err
-	}
-	if err := oldname.Unmoved(dataDir); err != nil {
 		return err
 	}
 	_, inDocker := os.Stat("/.dockerenv")

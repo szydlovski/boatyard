@@ -27,7 +27,7 @@ func stackAPI(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
 	box, _ := secret.Open(filepath.Join(dir, "master.key"))
-	st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}

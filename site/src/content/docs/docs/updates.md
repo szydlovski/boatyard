@@ -57,16 +57,3 @@ boatyard update 2.8.0 --older     # from a terminal
 ```
 
 Don't save a service, a backup or a storage setting on the older version: that drops the settings it doesn't know for good.
-
-## From Passify to Boatyard
-
-Boatyard was called Passify. The update to 2.8.0 moves a server to the new name, once and by itself: folders, containers, volumes, settings and the service. Sites and apps are away for about 10 to 30 seconds meanwhile, no data is copied, and if anything fails the server goes back to the version it had. Sign in to the panel again afterwards.
-
-In 2.8.0 these names in your own repositories go on working. Later versions don't know them:
-
-| Old name | New name |
-| --- | --- |
-| `passify.json`, `.passifyignore` | `boatyard.json`, `.boatyardignore`: an environment that follows the file finds it under either name |
-| `PASSIFY_TOKEN`, `PASSIFY_SERVER` and every other `PASSIFY_…` variable | `BOATYARD_…`; when both are set, the new one counts |
-| The CLI's saved sign-ins and a folder's `.passify/link.json` | read until the new CLI saves its own |
-| `passify-linux-amd64` and the other downloads of the CLI | `boatyard-…`; the release carries both |

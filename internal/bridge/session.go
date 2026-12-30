@@ -23,7 +23,7 @@ import (
 // provider. The token always keeps working.
 
 const (
-	sessionCookie = "passify_bridge_session"
+	sessionCookie = "boatyard_bridge_session"
 	sessionTTL    = 30 * 24 * time.Hour
 	// oidcSessionTTL: the provider's groups decide what one may do, so it
 	// is asked again after this.

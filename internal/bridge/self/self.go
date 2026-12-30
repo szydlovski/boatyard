@@ -72,13 +72,7 @@ type Self struct {
 
 func (s *Self) dir() string { return filepath.Join(s.data, "update") }
 func (s *Self) bin(version string) string {
-	// Named after the program, which shows in ps. An installed binary from
-	// before the name Boatyard looks for the old one.
-	name := "boatyard-bridge"
-	if filepath.Base(s.installed) != name {
-		name = "passify-bridge"
-	}
-	return filepath.Join(s.dir(), version, name)
+	return filepath.Join(s.dir(), version, "boatyard-bridge") // the name shows in ps
 }
 func (s *Self) before() string { return filepath.Join(s.dir(), "before") }
 

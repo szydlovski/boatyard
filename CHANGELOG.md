@@ -6,47 +6,27 @@ of work that aren't released yet are in `changes/`.
 
 ## 2.8.0 (2026-12-30)
 
-Your server itself moves to the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. There is nothing to do by hand, and no data is copied or changed: volumes and folders only get their new names.
-
-If any part of it fails, or the power does, the server goes back to version 2.7.0 and to how it was by itself.
+Your server's own folders, containers, volumes and service get the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. No data is copied or changed. If any part of it fails, or the power does, the server goes back to version 2.7.0 by itself.
 
 ### After the update
 
 - **Sign in to the panel again.** Deploy tokens, API tokens and connected assistants go on working.
-- Your own scripts on the server need the new names, if they use any of these:
-
-| Before | Now |
-| --- | --- |
-| `/opt/passify`, `/etc/passify/passify.env` | `/opt/boatyard`, `/etc/boatyard/boatyard.env` |
-| `passify.service` | `boatyard.service` |
-| containers `passify-caddy`, `passify-postgres`, `passify-storage` | `boatyard-caddy`, `boatyard-postgres`, `boatyard-storage` |
-| container labels `dev.passify.…` | `dev.boatyard.…` |
+- Your own scripts on the server need the new names: the folder `/opt/boatyard`, the settings in `/etc/boatyard/boatyard.env`, `boatyard.service`, the containers `boatyard-caddy`, `boatyard-postgres` and `boatyard-storage`, and container labels that start with `dev.boatyard.`.
 
 ### Changed
 
-- **Backups from before the move** restore as always.
 - **Your DNS records and Cloudflare Tunnel** follow by themselves: their notes and the tunnel's target get the new name.
-- A server with more servers joined to it, or with its data in a folder of your choosing, can't move. It says so and stays on 2.7.0.
-- `passify.json`, `PASSIFY_` variables and the `passify` command go on working in this version. **The next one no longer knows them,** so rename them in your repositories now.
+- Versions before this one can't be installed over it any more.
 
 ## 2.7.0 (2026-12-30)
 
-Passify is now called **Boatyard**. Only the name changes: your apps, data, backups, domains and sign-ins stay as they are, and there is nothing to do by hand for the update.
+This version brings the name **Boatyard**. Only the name changes: your apps, data, backups, domains and sign-ins stay as they are.
 
 ### Changed
 
-- **The new name is everywhere you look:** the panel, the `boatyard` command, the docs, the website and notifications. An instance you named yourself keeps its name.
-- **The stack file is `boatyard.json`.** `passify.json` goes on working. If you rename it in your repository, an environment that follows it finds it.
-- **Settings and CI variables start with `BOATYARD_`.** The `PASSIFY_` ones go on working.
-- **Servers set up as Passify keep their folders and service:** `/opt/passify` and `passify.service`. New servers use `/opt/boatyard` and `boatyard.service`.
-- The repository and website moved to [github.com/szydlovski/boatyard](https://github.com/szydlovski/boatyard) and [szydlovski.github.io/boatyard](https://szydlovski.github.io/boatyard/). Your server finds its updates there by itself.
-
-### When you like
-
-- Install the new `boatyard` command. The `passify` command you have goes on working.
-- Rename your GitHub App on GitHub, and the connector in your AI assistant.
-
-Some names inside a server stay the old ones for good, such as the `passify-caddy` container, because running services depend on them. The docs list them under Updates.
+- **The name is everywhere you look:** the panel, the `boatyard` command, the docs, the website and notifications. An instance you named yourself keeps its name.
+- **The stack file is `boatyard.json`,** and settings and CI variables start with `BOATYARD_`.
+- The repository and website are at [github.com/szydlovski/boatyard](https://github.com/szydlovski/boatyard) and [szydlovski.github.io/boatyard](https://szydlovski.github.io/boatyard/).
 
 ## 2.6.2 (2026-12-30)
 
@@ -55,10 +35,10 @@ Five rare ways to lose data or get stuck, closed: around backups, compose stacks
 ### Fixed
 
 - **A backup and a restore of the same service wait for each other.** Before, a backup made during a restore could hold half of the data and still count as good. Other services' backups go on meanwhile.
-- **Two storage locations with the same bucket and folder** deleted each other's copies. Passify refuses the second one. If you already have two, a copy stays until the rules of both are done with it.
-- **Two compose stacks whose project, environment and name join into the same text,** such as `shop` / `eu-production` and `shop-eu` / `production`, shared their containers and data. Passify refuses the second one. If you already have such a pair, deleting one keeps the volumes.
+- **Two storage locations with the same bucket and folder** deleted each other's copies. Boatyard refuses the second one. If you already have two, a copy stays until the rules of both are done with it.
+- **Two compose stacks whose project, environment and name join into the same text,** such as `shop` / `eu-production` and `shop-eu` / `production`, shared their containers and data. Boatyard refuses the second one. If you already have such a pair, deleting one keeps the volumes.
 - **Start, Restart and Deploy of a compose stack** first remove unfinished containers that a failed deploy of an older version left. Before, two databases could run on the same data.
-- **Tailscale with an OAuth client:** when Tailscale didn't answer while a device signed in, deploys and a restart of Passify could hang. Passify now gives up after a minute and tries again.
+- **Tailscale with an OAuth client:** when Tailscale didn't answer while a device signed in, deploys and a restart of Boatyard could hang. Boatyard now gives up after a minute and tries again.
 
 ## 2.6.1 (2026-12-30)
 
@@ -72,7 +52,7 @@ Safer stacks, backups and restores. This version fixes problems that could mix u
 ### New
 
 - **A stack deploy that fails, or that you cancel, puts the previous version back.** Before, the whole stack could stay down, its database included.
-- **Backups see more:** databases that an app made itself on a Passify database, and `postgres` when it holds tables.
+- **Backups see more:** databases that an app made itself on a Boatyard database, and `postgres` when it holds tables.
 - **Folders a stack writes to beside its file**, such as `./data`, can be backed up and restored like volumes.
 
 ### Fixed
@@ -85,7 +65,7 @@ Safer stacks, backups and restores. This version fixes problems that could mix u
 - When a Postgres restore can't save what it replaces, it says so, and that data isn't deleted later.
 - MySQL and MariaDB in a stack without root's password: a backup that can't be loaded is refused before anything is emptied.
 - A new MySQL or MariaDB service called `mysql` can be restored from its backups.
-- Restarting right after connecting to Passify Bridge could make Passify stop over and over.
+- Restarting right after connecting to Boatyard Bridge could make Boatyard stop over and over.
 - Pages no longer wait for Cloudflare when it doesn't answer.
 
 ### Works differently
@@ -94,25 +74,25 @@ Safer stacks, backups and restores. This version fixes problems that could mix u
 
 ## 2.6.0 (2026-12-29)
 
-Your own domains on Tailscale: point any domain at a service that only your devices open, with HTTPS and without signing another device in. This version also closes several security gaps, so please update. There is nothing to do by hand, unless a `passify.json` of yours builds from another repository.
+Your own domains on Tailscale: point any domain at a service that only your devices open, with HTTPS and without signing another device in. This version also closes several security gaps, so please update. There is nothing to do by hand, unless a `boatyard.json` of yours builds from another repository.
 
 ### New
 
-- **Any domain, only for your devices.** Add it on a service's Domains page, under Tailscale. Passify makes the DNS record and the HTTPS certificate through your Cloudflare connection.
+- **Any domain, only for your devices.** Add it on a service's Domains page, under Tailscale. Boatyard makes the DNS record and the HTTPS certificate through your Cloudflare connection.
 - **Open on Tailscale only** moves a public domain there. **Make it private only** does that for all of a service's domains.
 - **A domain for another device**, such as the pages of a NAS: Settings → Tailscale → **Domain for a device**.
-- **In a terminal**: `passify domains add <service> <domain> --tailscale` and `passify tailscale domain add <domain> <device:port>`. Assistants can do both.
+- **In a terminal**: `boatyard domains add <service> <domain> --tailscale` and `boatyard tailscale domain add <domain> <device:port>`. Assistants can do both.
 
 ### Security
 
 - **An app gets only the Tailscale devices you gave it**, checked more strictly.
 - **Signing out everywhere, or removing a sign-in provider, also disconnects the apps** that were connected through it. Open terminals and live pages end too.
-- **A repository's `passify.json` has less reach**, as described below.
+- **A repository's `boatyard.json` has less reach**, as described below.
 - Secrets are hidden in more places when viewers and assistants export an environment.
 
 ### Works differently
 
-- **A `passify.json` builds only from its own repository**, and pulls private ghcr.io images only from the same owner. For anything else, take the service out of the file and set it up in the panel. For another owner's images, a ghcr.io login under Registries works too.
+- **A `boatyard.json` builds only from its own repository**, and pulls private ghcr.io images only from the same owner. For anything else, take the service out of the file and set it up in the panel. For another owner's images, a ghcr.io login under Registries works too.
 - **Make it private only** used to remove a service's domains. Now it keeps them, on Tailscale only.
 - The private address that signs in as its own device is now called **A device of its own**. Existing ones keep working. Use it for a database, or when Tailscale's rules must tell services apart.
 - **Going back to a version before 2.6** stops domains on Tailscale until you update again.
@@ -125,27 +105,27 @@ Your own domains on Tailscale: point any domain at a service that only your devi
 
 ## 2.5.0 (2026-12-29)
 
-Passify can join your Tailscale network, the private network between your own devices. Backups go straight to a NAS at home, and the panel or a service can have an address only your devices open. It is off until you turn it on, and there is nothing to do after the update.
+Boatyard can join your Tailscale network, the private network between your own devices. Backups go straight to a NAS at home, and the panel or a service can have an address only your devices open. It is off until you turn it on, and there is nothing to do after the update.
 
 ### New
 
-- **Join your Tailscale network** under Settings → Tailscale, or with `passify tailscale`. Sign in with a link. There is nothing to install on the server.
+- **Join your Tailscale network** under Settings → Tailscale, or with `boatyard tailscale`. Sign in with a link. There is nothing to install on the server.
 - **Backups straight to a NAS at home.** Use its Tailscale name in a storage location. It needs no public address, no open port and no machine in between.
 - **The panel at a private address**, which only your own devices open.
 - **Private services.** A site, app, bucket, stack or database gets its own private address, on its Domains tab under Tailscale. **Make it private only** takes its public addresses away.
-- **Apps can use a device on your network**, such as files on the NAS. Through Passify they reach only the devices and ports you name.
+- **Apps can use a device on your network**, such as files on the NAS. Through Boatyard they reach only the devices and ports you name.
 - **Access rules written for you.** Paste them into Tailscale, and even a hacked server reaches only what you chose.
 - **All domains on the project page.** The list of services shows every address each one answers on, with a link. Redirects say where they lead, and a domain that isn't live yet says **not deployed**. The search box finds services by domain too.
 
 ### Works differently
 
-- **Passify's program is bigger**: 20 MB to download instead of 13, and 52 MB on disk instead of 34.
+- **Boatyard's program is bigger**: 20 MB to download instead of 13, and 52 MB on disk instead of 34.
 - **Going back to a version before 2.5** stops private addresses and the apps' access to devices.
 
 ### Good to know
 
 - Access goes over TCP, which covers S3, SFTP, web pages and databases. Windows shares and NFS folders can't be mounted this way.
-- If the server itself, or the machine it runs on, is on Tailscale too, apps may have another way to your devices that Passify doesn't control. The Tailscale page of the docs explains it.
+- If the server itself, or the machine it runs on, is on Tailscale too, apps may have another way to your devices that Boatyard doesn't control. The Tailscale page of the docs explains it.
 
 ## 2.4.0 (2026-12-29)
 
@@ -154,11 +134,11 @@ Backups you can rely on: a restore can be undone, new databases are covered by t
 ### New
 
 - **Undo a restore.** What a restore replaces is saved first and stays for a week on the Backups page, marked "before a restore". **Undo restore…** brings it back.
-- **A broken backup no longer costs you the database.** Passify loads a backup next to the live database and checks it. Only then does it replace anything. If something fails, your data stays or is put back.
+- **A broken backup no longer costs you the database.** Boatyard loads a backup next to the live database and checks it. Only then does it replace anything. If something fails, your data stays or is put back.
 - **Everything, also what is added later.** Tick it in a service's backup job, and new databases and volumes are backed up without asking.
 - **See what isn't backed up.** Databases a job leaves out and paused jobs show under Needs attention. **No backups needed** ends the reminder.
-- **Missed backups are made up for.** If the server was off at the hour, the backup runs about ten minutes after Passify is back, not a day later.
-- **An alert after 26 hours without a good backup**, whatever the reason. It goes wherever your alerts go, also through Passify Bridge.
+- **Missed backups are made up for.** If the server was off at the hour, the backup runs about ten minutes after Boatyard is back, not a day later.
+- **An alert after 26 hours without a good backup**, whatever the reason. It goes wherever your alerts go, also through Boatyard Bridge.
 
 ### Better
 
@@ -183,13 +163,13 @@ Servers no longer fill up on their own: the daily cleanup keeps up with frequent
 
 ### New
 
-- **See what fills the disk.** Each server's page lists volumes, images, build cache, containers and logs, and Passify's own files. Open a line for the biggest items and the services they belong to. In a terminal: `passify disk`, and `passify disk clean` to clean up now.
+- **See what fills the disk.** Each server's page lists volumes, images, build cache, containers and logs, and Boatyard's own files. Open a line for the biggest items and the services they belong to. In a terminal: `boatyard disk`, and `boatyard disk clean` to clean up now.
 - **A limit on the logs of compose stacks.** Each container keeps up to 30 MB, as apps already do. A stack that sets its own log size or sends its logs elsewhere stays as it is. Stacks that already run get the limit with their next deploy.
 
 ### Better
 
 - **The build cache has a limit**: a tenth of the disk, from 2 to 20 GB. What was unused the longest goes first. Before, only what was unused for a week was removed, so frequent deploys could fill the disk.
-- **Old downloaded images are removed too.** The one that runs and the two before it stay. Images that Passify didn't bring, and those their registry no longer has, are never removed.
+- **Old downloaded images are removed too.** The one that runs and the two before it stay. Images that Boatyard didn't bring, and those their registry no longer has, are never removed.
 - What a cleanup freed is now measured on the disk. It used to be an estimate, and often wrong.
 
 ### Works differently
@@ -200,14 +180,14 @@ Servers no longer fill up on their own: the daily cleanup keeps up with frequent
 
 ## 2.2.0 (2026-12-27)
 
-For people who run more than one Passify: Passify Bridge, a small separate app, shows all of them in one place and tells you when one goes quiet. Without Bridge nothing changes and nothing is sent. There is nothing to do after the update.
+For people who run more than one Boatyard: Boatyard Bridge, a small separate app, shows all of them in one place and tells you when one goes quiet. Without Bridge nothing changes and nothing is sent. There is nothing to do after the update.
 
 ### New
 
-- **Connect to Passify Bridge.** Paste a join code under Settings → Passify Bridge, or run `passify bridge join <code>`. Passify shows what it is going to send before it connects.
-- **What it sends**, every 30 seconds: servers and how busy they are, services and their state, backups, domains, what needs attention, and alerts. Never variables, service settings, logs or passwords. Bridge can't change anything in Passify.
-- **Send notifications through Bridge.** A switch that shows once you are connected, off by default. An alert that Bridge doesn't take within two minutes is sent by this Passify itself, so keep a channel set up here too.
-- To set up Bridge, see Passify Bridge in the documentation. It belongs on a small server away from the ones it watches.
+- **Connect to Boatyard Bridge.** Paste a join code under Settings → Boatyard Bridge, or run `boatyard bridge join <code>`. Boatyard shows what it is going to send before it connects.
+- **What it sends**, every 30 seconds: servers and how busy they are, services and their state, backups, domains, what needs attention, and alerts. Never variables, service settings, logs or passwords. Bridge can't change anything in Boatyard.
+- **Send notifications through Bridge.** A switch that shows once you are connected, off by default. An alert that Bridge doesn't take within two minutes is sent by this Boatyard itself, so keep a channel set up here too.
+- To set up Bridge, see Boatyard Bridge in the documentation. It belongs on a small server away from the ones it watches.
 
 ### Better
 
@@ -241,19 +221,19 @@ Settings, services and history are taken over. There is nothing to do, unless a 
 - **Backups in several places.** Copy them to S3 buckets, a NAS or server over SFTP, or a mounted folder, each with its own rule for how long to keep them. Bucket files can be backed up too. Add places under Settings → Backups.
 - **Move a service to another server with its data.** Everything is copied and compared first. If anything fails, it starts again where it was.
 - **Database upgrades.** Take Postgres, MySQL or MariaDB to a new major version with its data. The database is down during the copy, and the old data stays for 7 days.
-- **Databases out of compose stacks.** Turn a Postgres, MySQL or MariaDB into a service of its own, with its data. A compose file in Git is yours to change; Passify shows how.
+- **Databases out of compose stacks.** Turn a Postgres, MySQL or MariaDB into a service of its own, with its data. A compose file in Git is yours to change; Boatyard shows how.
 - **Shared buckets.** Many buckets on one storage server, each with its own key.
-- **Protected domains.** Ask for a password or a Passify sign-in, allow only some addresses, keep paths such as webhooks open.
+- **Protected domains.** Ask for a password or a Boatyard sign-in, allow only some addresses, keep paths such as webhooks open.
 - **Redirects and headers.** Add www and redirect it in one click, set response headers, turn on strict HTTPS.
 - **Uptime checks.** Turn them on for a domain: every minute, with an alert after three failures and 30 days of history.
 - **More alerts.** Offline servers and certificates about to run out, also on Discord and Telegram.
-- **Release notes.** See what a version changes before you update, and once after. In a terminal: `passify update --check`.
+- **Release notes.** See what a version changes before you update, and once after. In a terminal: `boatyard update --check`.
 - Delete a whole project with its services, under its Settings.
 
 ### Better
 
 - **No more blank pages.** Every page shows its outline at once, and one unreachable server no longer holds up the rest. On a weak connection the first visit takes a third of the time.
-- **Safe to interrupt.** After a crash or power cut, Passify goes back to the version that worked and finishes or cleans up what was cut off.
+- **Safe to interrupt.** After a crash or power cut, Boatyard goes back to the version that worked and finishes or cleans up what was cut off.
 - **Steadier sites.** A stack no longer loses its connections when another service is deployed, and a stopped proxy comes back within seconds.
 - **Faster rebuilds.** Changing a variable no longer installs an app's packages again. If the packages need a new variable, choose Rebuild from scratch.
 - **Better on a phone.** Solid bars, bigger buttons, dialogs that stay above the keyboard.
@@ -268,11 +248,11 @@ Settings, services and history are taken over. There is nothing to do, unless a 
 
 - The major version of a Postgres, MySQL or MariaDB can't be changed in its settings any more; use Upgrade.
 - A domain listed by name always wins over a wildcard that covers it.
-- `passify.json` refuses unknown fields inside `domains`, so a typo can't leave a domain open.
+- `boatyard.json` refuses unknown fields inside `domains`, so a typo can't leave a domain open.
 - Backups kept on this server are counted for each database or volume, not for each run.
 - A compose stack with a GPU, its own runtime or security profile, its whole folder mounted writable (`./:/app`) or a rarer option needs **Allow host access** to deploy again. The error says why, and the running version stays up.
 - A server can't be removed while something still runs on it.
-- **Going back to 1.6.4 opens protected domains to everyone**, because it doesn't know passwords, sign-ins and address lists. Passify says so and asks first. Don't save backup or storage settings there: it would drop the new places.
+- **Going back to 1.6.4 opens protected domains to everyone**, because it doesn't know passwords, sign-ins and address lists. Boatyard says so and asks first. Don't save backup or storage settings there: it would drop the new places.
 
 ### If you want them
 
@@ -281,7 +261,7 @@ Settings, services and history are taken over. There is nothing to do, unless a 
 
 ## 1.6.4 (2026-12-18)
 
-- Private repositories of your organizations work: connecting GitHub now offers to make Passify's GitHub App installable on other accounts.
+- Private repositories of your organizations work: connecting GitHub now offers to make Boatyard's GitHub App installable on other accounts.
 
 ## 1.6.3 (2026-12-17)
 
@@ -298,7 +278,7 @@ Settings, services and history are taken over. There is nothing to do, unless a 
 
 ## 1.6.0 (2026-12-17)
 
-- **Back up only an app's SQLite database.** Passify copies the file safely while the app runs, tests the copy, and restores it without touching the volume's other files. The panel finds the files and offers them.
+- **Back up only an app's SQLite database.** Boatyard copies the file safely while the app runs, tests the copy, and restores it without touching the volume's other files. The panel finds the files and offers them.
 
 ## 1.5.0 (2026-12-16)
 
@@ -322,15 +302,15 @@ This version is mostly about security. Update if you run projects of different p
 - Compose files are checked the way Docker reads them, which closes ways to reach the server.
 - Read-only sign-ins no longer see compose files written in the panel or the alert webhook's address.
 - Single sign-on sessions last 12 hours and end when the person's groups change.
-- Scripts run by assistants have a memory limit, so they can't take Passify down.
-- New command `passify update`.
+- Scripts run by assistants have a memory limit, so they can't take Boatyard down.
+- New command `boatyard update`.
 - Fixed: the installer failed on servers without Docker.
-- Fixed: a rollback could bring back settings that `passify.json` had replaced.
+- Fixed: a rollback could bring back settings that `boatyard.json` had replaced.
 
 ## 1.4.0 (2026-12-13)
 
 - **Read-only access.** Give people, tokens and assistants a sign-in that can look but not change, with secret values hidden.
-- **An environment that follows `passify.json` is managed by that file.** Its services change in the repository, not in the panel. Deploys, restarts, logs, backups and variables work as before.
+- **An environment that follows `boatyard.json` is managed by that file.** Its services change in the repository, not in the panel. Deploys, restarts, logs, backups and variables work as before.
 - Shared Postgres, compose stacks and log history work for services on other servers.
 
 ## 1.3.1 (2026-12-13)
@@ -348,12 +328,12 @@ This version is mostly about security. Update if you run projects of different p
 
 ## 1.2.2 (2026-12-13)
 
-- Names that point at the server but belong to no service get an empty 404, so nobody can tell that Passify runs there.
+- Names that point at the server but belong to no service get an empty 404, so nobody can tell that Boatyard runs there.
 
 ## 1.2.1 (2026-12-13)
 
 - Generated secrets can have a format and a length.
-- `passify deploy <service> --dir <folder>` uploads a folder and deploys it.
+- `boatyard deploy <service> --dir <folder>` uploads a folder and deploys it.
 - New buckets work with S3 clients that can't set a region.
 - Services can shut down more gently, and the log says when one had to be stopped by force.
 - Adding a domain from another Cloudflare account than the tunnel's shows a warning.
@@ -386,7 +366,7 @@ This version is mostly about security. Update if you run projects of different p
 - **An update page** with the release, automatic updates and what's installed.
 - Three new themes: Neon, Ivory and Lagoon.
 - Assistants can deploy a folder from your computer.
-- `passify domains` adds, lists and removes domains.
+- `boatyard domains` adds, lists and removes domains.
 
 ## 1.0.0 (2026-12-12)
 

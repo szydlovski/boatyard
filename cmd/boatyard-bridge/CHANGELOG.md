@@ -5,7 +5,7 @@ published without its section.
 
 ## 0.1.0 (2026-12-27)
 
-The first version. Passify Bridge shows several Passify instances in one place and tells you when one of them goes quiet. It runs apart from them, so it is there when a server isn't. It needs Passify 2.2 or newer on the instances.
+The first version. Boatyard Bridge shows several Boatyard instances in one place and tells you when one of them goes quiet. It runs apart from them, so it is there when a server isn't. It needs Boatyard 2.2 or newer on the instances.
 
 - **Overview.** Every instance with its services, servers, fullest disk and last backup, and what needs attention across all of them.
 - **One instance in detail.** Its servers with 30 days of history, services, backups, domains and recent alerts, and a link into its panel.
@@ -16,4 +16,4 @@ The first version. Passify Bridge shows several Passify instances in one place a
 - **Updates with a button.** Bridge says when a new version is out and what changed, and installs it. If it doesn't start, the previous one comes back with its data.
 - Sign in with a token or your own sign-in provider, with a read-only role. Works on a phone, with push notifications.
 
-Install it with `scripts/install-bridge.sh` on any small Linux server, outside the ones it watches. The guide is in the documentation under Passify Bridge.
+Install it with `scripts/install-bridge.sh` on any small Linux server, outside the ones it watches. The guide is in the documentation under Boatyard Bridge.

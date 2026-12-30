@@ -185,14 +185,10 @@ jobs:
         run: |
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
           cp scripts/install.sh dist/install.sh
-          # The CLI under its old name too: CI jobs from before the name
-          # Boatyard download passify-*.
-          for f in dist/boatyard-{linux,darwin,windows}-*; do cp "$f" "dist/passify-${f#dist/boatyard-}"; done
           (cd dist && for f in *; do sha256sum "$f" > "$f.sha256"; done)
           ls -l dist
-          # boatyard-server and boatyard-mcp for two Linuxes, six CLIs, the installer;
-          # and six copies.
-          test "$(find dist -type f ! -name '*.sha256' | wc -l)" = 17
+          # boatyard-server and boatyard-mcp for two Linuxes, six CLIs, the installer.
+          test "$(find dist -type f ! -name '*.sha256' | wc -l)" = 11
 
       - name: Publish
         if: github.event_name == 'push'

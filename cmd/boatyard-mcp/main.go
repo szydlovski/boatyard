@@ -21,11 +21,9 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"boatyard/internal/mcp"
-	"boatyard/internal/oldname"
 )
 
 func main() {
-	oldname.Env()
 	log.SetFlags(0)
 	log.SetPrefix("boatyard-mcp: ")
 	// stdout is the MCP channel; anything for people goes to stderr.

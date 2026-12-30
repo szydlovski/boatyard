@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	"boatyard/internal/backup"
-	"boatyard/internal/oldname"
 	"boatyard/internal/store"
 )
 
@@ -101,9 +100,6 @@ func backupCLI(args []string) error {
 			return store.CheckFile(context.Background(), p)
 		}); err != nil {
 			return err
-		}
-		if err := oldname.MoveRestored(context.Background(), dest); err != nil {
-			return fmt.Errorf("give the restored data the new names: %w", err)
 		}
 		if err := os.WriteFile(filepath.Join(dest, backup.KeyFile), []byte(key.String()+"\n"), 0o600); err != nil {
 			return err

@@ -73,11 +73,8 @@ func (s *Server) releaseRepo(ctx context.Context) string {
 	return defaultReleaseRepo
 }
 
-// assetName is the server binary in a release. Releases from before the new
-// name call it passifyd-linux-<arch>, and newer ones carry a copy under that
-// name, which is what those versions update from.
-func assetName(arch string) string    { return "boatyard-server-linux-" + arch }
-func oldAssetName(arch string) string { return "passifyd-linux-" + arch }
+// assetName is the server binary in a release.
+func assetName(arch string) string { return "boatyard-server-linux-" + arch }
 
 // checkRelease asks GitHub at most every 10 minutes unless fresh.
 func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
@@ -98,7 +95,7 @@ func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
 		info.Latest, info.Name, info.URL, info.Published = strings.TrimPrefix(r.Tag, "v"), r.Name, r.URL, r.PublishedAt
 		info.Notes = cleanNotes(r.Notes)
 		for _, a := range r.Assets {
-			if a.Name == assetName(runtime.GOARCH) || info.Asset == "" && a.Name == oldAssetName(runtime.GOARCH) {
+			if a.Name == assetName(runtime.GOARCH) {
 				info.Asset = a.Name
 			}
 		}
@@ -220,9 +217,6 @@ func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.R
 	}
 	if err != nil {
 		return nil, "", "", err
-	}
-	if !slices.ContainsFunc(rel.Assets, func(a github.Asset) bool { return a.Name == asset }) {
-		asset = oldAssetName(arch)
 	}
 	var bin, sum *github.Asset
 	for i, a := range rel.Assets {

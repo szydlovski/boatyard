@@ -54,11 +54,6 @@ done
 LISTEN_DEFAULT="${BOATYARD_LISTEN:-127.0.0.1:7171}"
 # SVC is the service, its folder and its settings; BIN the program.
 SVC=boatyard BIN=boatyard-server
-if [ -e /opt/passify/passifyd ]; then
-  echo "This server was set up before the name Boatyard. Update it from its panel, or with" >&2
-  echo "boatyard update: that moves it over. This script upgrades it from then on." >&2
-  exit 1
-fi
 DIR=/opt/$SVC
 ENV_FILE=/etc/$SVC/$SVC.env
 

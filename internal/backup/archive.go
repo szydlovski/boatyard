@@ -12,8 +12,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-
-	"boatyard/internal/oldname"
 )
 
 // The data archive is a gzipped tar of the data directory: a consistent
@@ -200,13 +198,10 @@ func RestoreDataArchive(r io.Reader, dest string, force bool, check func(path st
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 				return err
 			}
-			if path.Ext(name) == ".db" && !strings.Contains(name, "/") {
-				// The database, whatever it was called when it was backed up.
-				target = filepath.Join(dest, dbName)
+			// The database comes first.
+			if !sawDB && path.Ext(name) == ".db" && !strings.Contains(name, "/") {
 				if name != dbName {
-					if err := os.WriteFile(filepath.Join(dest, oldname.Restored), nil, 0o600); err != nil {
-						return err
-					}
+					return errors.New("this backup is from before version 2.8.0: restore it with boatyard-server 2.8.0, then update")
 				}
 				// Stale WAL files would be replayed onto the restored database.
 				for _, sfx := range []string{"-wal", "-shm", "-journal"} {
