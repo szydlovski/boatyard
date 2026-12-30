@@ -23,6 +23,7 @@ Postgres 18 for shared databases, and builds that print a lot no longer fail at 
 ### Fixed
 
 - **A build that prints thousands of lines** no longer fails with "WaitDelay expired before I/O complete" after it has finished. Its log is saved much faster, and so the deploy ends sooner.
+- **Stopping or deleting a shared bucket** while the storage server was down could fail with "its key can't be closed" and leave the key open. Boatyard now waits until the storage server answers.
 - **Restoring a backup in place** failed on Postgres databases that sort text with ICU, and changed nothing. It works now.
 - Shared databases show the Postgres version they really run on, and restore tests use that version.
 
