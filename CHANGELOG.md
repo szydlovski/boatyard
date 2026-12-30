@@ -11,7 +11,7 @@ Postgres 18 for shared databases, and builds that print a lot no longer fail at 
 ### New
 
 - **Upgrade the shared Postgres server from 17 to 18**, with everything on it: Settings → Servers & updates → **Upgrade to 18…**. Assistants can do it too, after asking you. Nothing is upgraded until you say so.
-- **All shared databases are away while it runs:** about 10 seconds for a little data, longer for a lot. Boatyard copies everything and compares both copies before it switches. If anything fails, the old version starts again.
+- **All shared databases are away while it runs, and the apps that use them report errors until then:** up to a minute for a little data, minutes for more. 9 databases with 300 MB took two and a half minutes on a small server. Boatyard copies everything and compares both copies before it switches. If anything fails, the old version starts again.
 - **The old data stays for 7 days.** You can go back to it in the same place, without what was written to any shared database since.
 
 ### Changed

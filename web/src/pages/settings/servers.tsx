@@ -20,6 +20,10 @@ export function SharedPostgresCard() {
   if (!d || (!d.running && d.services.length === 0 && d.kept.length === 0 && !d.activeOperationId)) return null;
   const busy = !!d.activeOperationId || (!!op && !over);
   const plain = (v: string) => v.replace(/-alpine$/, "");
+  const about = (s: number) => {
+    const m = Math.ceil(s / 60);
+    return m <= 1 ? "up to a minute" : m < 90 ? `about ${m} minutes` : `about ${Math.ceil(m / 60)} hours`;
+  };
   const day = (t: string) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long" });
   const all = d.services.length === 1 ? "The shared database is" : `All ${d.services.length} shared databases are`;
   const start = (run: () => Promise<{ id: string }>) => async () => {
@@ -28,7 +32,7 @@ export function SharedPostgresCard() {
   };
   const upgrade = (to: string) => ask({
     title: `Upgrade shared Postgres to ${plain(to)}?`, confirmLabel: "Upgrade", busyLabel: "Starting",
-    body: <>{d.services.length > 0 && <>{all} unavailable while the data is copied: a few seconds for a little data, longer for a lot. </>}Boatyard compares both copies before it switches, and goes back to Postgres {plain(d.version)} if anything fails. The old data stays for 7 days.</>,
+    body: <>{d.services.length > 0 && <><b>{all} away for {about(d.upgradeSeconds ?? 0)}</b>, and the apps that use {d.services.length === 1 ? "it" : "them"} report errors until then. That is an estimate from the size of the data; it depends on the disk. </>}Boatyard compares both copies before it switches, and goes back to Postgres {plain(d.version)} if anything fails. The old data stays for 7 days.</>,
     run: start(api.upgradeSharedPostgres),
   });
   const back = (id: string, label: string, since: string) => ask({

@@ -909,6 +909,7 @@ func (s *Server) getSharedPostgres(w http.ResponseWriter, r *http.Request) error
 	if st.Running {
 		if v := s.eng.SharedPGNewer(r.Context()); v != "" {
 			out["upgradeTo"] = v
+			out["upgradeSeconds"] = int(engine.SharedPGAway(st.Databases, st.SizeBytes).Seconds())
 		}
 	}
 	kept := s.eng.SharedPGCopies(r.Context())
