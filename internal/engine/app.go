@@ -21,10 +21,10 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // DeploySteps lists the steps a deploy of sp will report, so the UI can
@@ -189,7 +189,7 @@ func (x *Engine) deploy(ctx context.Context, rep *ops.Reporter, s store.Service,
 		w := rep.Writer()
 		var out io.Writer = w
 		if sp.Kind == spec.KindBucket {
-			// Which S3 server stands behind a bucket is Passify's business.
+			// Which S3 server stands behind a bucket is Boatyard's business.
 			out = io.Discard
 			rep.Logf("fetching the storage server")
 		}
@@ -270,7 +270,7 @@ func (x *Engine) deploy(ctx context.Context, rep *ops.Reporter, s store.Service,
 	var fromErr error
 	fromID := e.Placement(s.ID)
 	if prev := fromID; prev != x.server {
-		// Not known to run there (its server was away when Passify started)
+		// Not known to run there (its server was away when Boatyard started)
 		// is no proof that it doesn't.
 		if old != "" || prev != "" {
 			if from, err = e.on(ctx, prev); err != nil {
@@ -557,7 +557,7 @@ func dockerVolume(serviceID string, v spec.Volume) string {
 }
 
 // waitHealthy decides when a new container may take traffic:
-//  1. a Docker HEALTHCHECK (from the image or Passify) must report healthy;
+//  1. a Docker HEALTHCHECK (from the image or Boatyard) must report healthy;
 //  2. else an HTTP probe, when the daemon can reach containers directly;
 //  3. else the container must stay up, without restarting, for a while.
 func (e *Engine) waitHealthy(ctx context.Context, rep *ops.Reporter, name string, sp *spec.Service) error {

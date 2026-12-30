@@ -243,7 +243,7 @@ func (in *Intake) checkRestarts(ctx context.Context, server string, alert bool, 
 		}
 		in.send(ctx, server, Alert{Kind: "container_restarting", Severity: "critical",
 			Title:   name + " keeps restarting",
-			Message: fmt.Sprintf("Its container%s exits and Docker starts it again. Its logs show why: passify logs %s.", in.on(ctx, server), name)})
+			Message: fmt.Sprintf("Its container%s exits and Docker starts it again. Its logs show why: boatyard logs %s.", in.on(ctx, server), name)})
 	}
 }
 

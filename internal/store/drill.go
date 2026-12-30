@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 
-	"passify/internal/secret"
+	"boatyard/internal/secret"
 )
 
-// Inspection is what a restored copy of Passify's database holds.
+// Inspection is what a restored copy of Boatyard's database holds.
 type Inspection struct {
 	Projects int `json:"projects"`
 	Services int `json:"services"`

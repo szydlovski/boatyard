@@ -81,7 +81,7 @@ func (e *Engine) imageExists(ctx context.Context, ref string) bool {
 // ImageExists reports whether the server still has an image.
 func (e *Engine) ImageExists(ctx context.Context, ref string) bool { return e.imageExists(ctx, ref) }
 
-// builtBy is the builder label of an image Passify built, or "".
+// builtBy is the builder label of an image Boatyard built, or "".
 func (e *Engine) builtBy(ctx context.Context, ref string) string {
 	res, err := e.docker.ImageInspect(ctx, ref)
 	if err != nil || res.Config == nil {

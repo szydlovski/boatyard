@@ -1,4 +1,4 @@
-// Package brand is how one Passify instance looks: its name, its icon,
+// Package brand is how one Boatyard instance looks: its name, its icon,
 // the panel theme and a few adjustments. Someone running several
 // instances for different purposes tells them apart by these.
 package brand
@@ -18,7 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"passify/internal/settings"
+	"boatyard/internal/settings"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	keyIcon       = "panel.icon"
 
 	// DefaultName is what an instance is called until someone names it.
-	DefaultName = "Passify"
+	DefaultName = "Boatyard"
 	// MaxIconBytes caps an uploaded icon.
 	MaxIconBytes = 1 << 20
 )
@@ -50,7 +50,7 @@ type Appearance struct {
 	Accent  string `json:"accent,omitempty"` // #rrggbb; empty = the theme's
 	Density int    `json:"density"`          // 80–125
 	Radius  int    `json:"radius"`           // 0–150
-	Icon    *Icon  `json:"icon,omitempty"`   // nil = the Passify icon
+	Icon    *Icon  `json:"icon,omitempty"`   // nil = the Boatyard icon
 }
 
 // Icon says how the custom icon was made, so the panel can edit it again.
@@ -186,7 +186,7 @@ func SetIcon(ctx context.Context, st settings.Store, pngBytes []byte, meta Icon)
 	return a, put(ctx, st, a)
 }
 
-// ClearIcon goes back to the Passify icon.
+// ClearIcon goes back to the Boatyard icon.
 func ClearIcon(ctx context.Context, st settings.Store) (Appearance, error) {
 	a, err := Load(ctx, st)
 	if err != nil {

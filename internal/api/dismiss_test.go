@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 func TestDismissFailedOperation(t *testing.T) {

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/agent"
-	"passify/internal/mesh"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/agent"
+	"boatyard/internal/mesh"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 // newFleet is a Fleet on a fresh store, without Docker or WireGuard: the

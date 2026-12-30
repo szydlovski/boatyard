@@ -13,8 +13,8 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func TestComposeHostAccess(t *testing.T) {
@@ -118,7 +118,7 @@ func TestComposeDeployRefusesHostAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfgFile := filepath.Join(t.TempDir(), "config.json")
-	// docker compose runs without passifyd's environment: the path is
+	// docker compose runs without boatyard-server's environment: the path is
 	// spelled out.
 	calls, _ := fakeDockerCLI(t, `cat '`+cfgFile+`'`)
 	file := filepath.Join(dir, "compose.yml")

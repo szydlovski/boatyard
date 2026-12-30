@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/mesh"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/store"
 )
 
 // A server whose reports arrive but which doesn't answer over the mesh is

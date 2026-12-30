@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // What needs attention, worked out in one place: the panel's overview, the
-// MCP overview and reports to Passify Bridge all show this list.
+// MCP overview and reports to Boatyard Bridge all show this list.
 
 const (
 	levelBad  = "bad"  // people are affected now

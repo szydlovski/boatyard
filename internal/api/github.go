@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"passify/internal/github"
+	"boatyard/internal/github"
 )
 
 func (s *Server) githubInfo(w http.ResponseWriter, r *http.Request) error {
@@ -83,7 +83,7 @@ func (s *Server) githubDetect(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// githubWebhook points the GitHub App's push webhook at this Passify: the
+// githubWebhook points the GitHub App's push webhook at this Boatyard: the
 // given public URL, or the panel domain.
 func (s *Server) githubWebhook(w http.ResponseWriter, r *http.Request) error {
 	var req struct {

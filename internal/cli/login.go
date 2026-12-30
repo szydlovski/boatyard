@@ -27,7 +27,7 @@ func (a *app) login(ctx context.Context, base string, readOnly bool) error {
 		Register  string `json:"registration_endpoint"`
 	}
 	if err := getJSON(ctx, a.hc, base+"/.well-known/oauth-authorization-server", &meta); err != nil {
-		return fmt.Errorf("%s doesn't look like Passify 0.3 or newer: %w", base, err)
+		return fmt.Errorf("%s doesn't look like Boatyard 0.3 or newer: %w", base, err)
 	}
 	srv := a.cfg.Servers[base]
 	if srv == nil {
@@ -45,7 +45,7 @@ func (a *app) login(ctx context.Context, base string, readOnly bool) error {
 		var reg struct {
 			ClientID string `json:"client_id"`
 		}
-		body := map[string]any{"client_name": "Passify CLI", "redirect_uris": []string{"http://127.0.0.1/callback"},
+		body := map[string]any{"client_name": "Boatyard CLI", "redirect_uris": []string{"http://127.0.0.1/callback"},
 			"token_endpoint_auth_method": "none"}
 		if err := postJSON(ctx, a.hc, meta.Register, body, &reg); err != nil {
 			return fmt.Errorf("register the CLI: %w", err)
@@ -174,7 +174,7 @@ func (a *app) fresh(ctx context.Context, s *Server) error {
 	}
 	t, err := tokenRequest(ctx, a.hc, s.TokenURL, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {s.Refresh}, "client_id": {s.ClientID}})
 	if err != nil {
-		return fmt.Errorf("%w; run passify login %s", err, s.URL)
+		return fmt.Errorf("%w; run boatyard login %s", err, s.URL)
 	}
 	s.setTokens(t)
 	return a.cfg.save()

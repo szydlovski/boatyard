@@ -10,8 +10,8 @@ import shotTraffic from '../assets/shots/traffic.png';
 import shotPhone from '../assets/shots/phone.png';
 import { version, releaseUrl } from '../version';
 
-const install = 'curl -fsSL https://github.com/szydlovski/passify/releases/latest/download/install.sh | sudo bash';
-const repo = 'https://github.com/szydlovski/passify';
+const install = 'curl -fsSL https://github.com/szydlovski/boatyard/releases/latest/download/install.sh | sudo bash';
+const repo = 'https://github.com/szydlovski/boatyard';
 
 const features = [
 	{ t: 'Apps from Git', d: 'Your Dockerfile, or none at all: Railpack detects Node, Python, Go, Ruby and more. Push to deploy, with watch paths for monorepos.', href: 'docs/services/apps/' },
@@ -59,17 +59,17 @@ function highlightJson(src: string) {
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>Passify · Deploy to your own servers</title>
-	<meta name="description" content="Passify turns your own Linux servers into a deploy platform: Git to HTTPS, static sites, databases, pull request previews, backups with restore drills, metrics, and an MCP server for agents. One binary." />
+	<title>Boatyard · Deploy to your own servers</title>
+	<meta name="description" content="Boatyard turns your own Linux servers into a deploy platform: Git to HTTPS, static sites, databases, pull request previews, backups with restore drills, metrics, and an MCP server for agents. One binary." />
 	<link rel="icon" href={import.meta.env.BASE_URL + 'favicon.svg'} type="image/svg+xml" />
-	<meta property="og:title" content="Passify · Deploy to your own servers" />
+	<meta property="og:title" content="Boatyard · Deploy to your own servers" />
 	<meta property="og:description" content="Git to HTTPS on servers you own. Apps, static sites, databases, previews and backups that prove themselves." />
 	<meta name="theme-color" content="#0e0e0e" />
 </head>
 <body>
 	<header class="nav">
 		<div class="wrap nav-in">
-			<a class="brand" href={import.meta.env.BASE_URL}><img src={mark.src} alt="" width="26" height="26" />Passify</a>
+			<a class="brand" href={import.meta.env.BASE_URL}><img src={mark.src} alt="" width="26" height="26" />Boatyard</a>
 			<nav>
 				<a href="docs/">Docs</a>
 				<a href="docs/install/">Install</a>
@@ -85,7 +85,7 @@ function highlightJson(src: string) {
 		<section class="hero wrap">
 			<p class="eyebrow"><span class="dot"></span> {version && <><a href={releaseUrl}>Version {version}</a> · </>}self-hosted · one binary</p>
 			<h1>Push to Git. <span class="grad">Get HTTPS.</span><br />On your own server.</h1>
-			<p class="lede">Passify turns a Linux box into the deploy platform you'd otherwise rent: apps and static sites from Git, real databases, previews for every pull request, and backups that get restored every week to prove they work.</p>
+			<p class="lede">Boatyard turns a Linux box into the deploy platform you'd otherwise rent: apps and static sites from Git, real databases, previews for every pull request, and backups that get restored every week to prove they work.</p>
 			<div class="install" data-copy={install}>
 				<span class="prompt">$</span>
 				<code>{install}</code>
@@ -100,8 +100,8 @@ function highlightJson(src: string) {
 
 		<section class="wrap shot-hero">
 			<div class="window">
-				<div class="bar"><i></i><i></i><i></i><span>passify.example.com</span></div>
-				<Image src={shotProject} alt="A Passify project: web, api, a Postgres database, Redis and a queue worker, all running" widths={[800, 1440, 2160]} sizes="(max-width: 1200px) 100vw, 1160px" loading="eager" />
+				<div class="bar"><i></i><i></i><i></i><span>boatyard.example.com</span></div>
+				<Image src={shotProject} alt="A Boatyard project: web, api, a Postgres database, Redis and a queue worker, all running" widths={[800, 1440, 2160]} sizes="(max-width: 1200px) 100vw, 1160px" loading="eager" />
 			</div>
 		</section>
 
@@ -125,11 +125,11 @@ function highlightJson(src: string) {
 			<div class="copytext">
 				<p class="kicker">Stack file</p>
 				<h2>Describe it once, run it everywhere</h2>
-				<p>Put a <code>passify.json</code> next to your code. Services reference each other with <code>{'${{db.url}}'}</code> and <code>{'${{web.url}}'}</code>, so the same file works in production, staging and every preview.</p>
+				<p>Put a <code>boatyard.json</code> next to your code. Services reference each other with <code>{'${{db.url}}'}</code> and <code>{'${{web.url}}'}</code>, so the same file works in production, staging and every preview.</p>
 				<ul class="ticks">
 					<li>Secrets never go in the file: they're named as inputs and filled in once, in the panel.</li>
 					<li>A push that changes the file applies it. A pull request that edits it gets a preview with the edit.</li>
-					<li><code>passify up</code> deploys a folder with no Git at all.</li>
+					<li><code>boatyard up</code> deploys a folder with no Git at all.</li>
 				</ul>
 				<a class="link" href="docs/stack-file/">Stack file reference →</a>
 			</div>
@@ -175,12 +175,12 @@ function highlightJson(src: string) {
 				<p>The boring parts of running your own servers, done every day without you.</p>
 			</div>
 			<div class="grid three">
-				<div class="card plain"><h3>Encrypted backups</h3><p>Passify's own data every night, your databases and volumes on the schedule you pick. Each file is encrypted, read back, and sent to R2, B2, S3 or any compatible bucket.</p></div>
+				<div class="card plain"><h3>Encrypted backups</h3><p>Boatyard's own data every night, your databases and volumes on the schedule you pick. Each file is encrypted, read back, and sent to R2, B2, S3 or any compatible bucket.</p></div>
 				<div class="card plain"><h3>Restore drills</h3><p>Every week the newest copy of every backup is restored into a throwaway server of the same engine, tables and rows counted. A failed drill pages you.</p></div>
 				<div class="card plain"><h3>Safe automatic updates</h3><p>New releases install themselves in the hour you pick, but only after a passing drill and a fresh backup. A version that doesn't start is rolled back.</p></div>
 				<div class="card plain"><h3>Alerts on your phone</h3><p>Failed deploys, restarts, full disks, high CPU. Web Push straight to the installed app, no notification service account needed. Email and webhooks too.</p></div>
 				<div class="card plain"><h3>Domains on autopilot</h3><p>Let's Encrypt certificates, Cloudflare DNS records written for you, and a wildcard platform domain so new services need no DNS work at all.</p></div>
-				<div class="card plain"><h3>Image cleanup</h3><p>Every day Passify keeps what each service runs plus two earlier images, and clears the rest along with stale build cache.</p></div>
+				<div class="card plain"><h3>Image cleanup</h3><p>Every day Boatyard keeps what each service runs plus two earlier images, and clears the rest along with stale build cache.</p></div>
 			</div>
 		</section>
 
@@ -188,7 +188,7 @@ function highlightJson(src: string) {
 			<div class="copytext">
 				<p class="kicker">For agents</p>
 				<h2>Let your assistant run the deploys</h2>
-				<p>Passify serves MCP at <code>/mcp</code>. Add it as a connector, approve it once in the panel, and your assistant can plan changes, deploy, read logs and roll back, with every action in the activity feed under its name.</p>
+				<p>Boatyard serves MCP at <code>/mcp</code>. Add it as a connector, approve it once in the panel, and your assistant can plan changes, deploy, read logs and roll back, with every action in the activity feed under its name.</p>
 				<ul class="ticks">
 					<li>15 focused tools, including a sandboxed script runner that reaches the rest of the API.</li>
 					<li>Variables, build secrets and passwords come back as <code>&lt;hidden&gt;</code>. Copy and move work without revealing them.</li>
@@ -199,12 +199,12 @@ function highlightJson(src: string) {
 			<div class="term">
 				<div class="bar"><i></i><i></i><i></i><span>terminal</span></div>
 <pre><span class="c"># connect Claude Code</span>
-<span class="p">$</span> claude mcp add --transport http passify https://passify.example.com/mcp
+<span class="p">$</span> claude mcp add --transport http boatyard https://boatyard.example.com/mcp
 
 <span class="c"># or drive it yourself</span>
-<span class="p">$</span> passify login https://passify.example.com
-<span class="p">$</span> passify link acme --create
-<span class="p">$</span> passify up
+<span class="p">$</span> boatyard login https://boatyard.example.com
+<span class="p">$</span> boatyard link acme --create
+<span class="p">$</span> boatyard up
 <span class="o">Packing /home/you/acme…
 Uploading 214 files (1.2 MB)…
   api              update: build.context
@@ -214,7 +214,7 @@ web          #8 exporting to image
 Deployed.
 api          https://acme.com/api
 web          https://acme.com</span>
-<span class="p">$</span> passify logs acme.production.api -f</pre>
+<span class="p">$</span> boatyard logs acme.production.api -f</pre>
 			</div>
 		</section>
 
@@ -222,16 +222,16 @@ web          https://acme.com</span>
 			<div class="copytext">
 				<p class="kicker">Anywhere</p>
 				<h2>The panel fits in your pocket</h2>
-				<p>Install it as an app on your phone, get push alerts, and roll back from the train. Running more than one Passify? Give each its own name, icon and theme.</p>
+				<p>Install it as an app on your phone, get push alerts, and roll back from the train. Running more than one Boatyard? Give each its own name, icon and theme.</p>
 				<a class="link" href="docs/appearance/">Appearance →</a>
 			</div>
-			<div class="phone"><Image src={shotPhone} alt="The Passify panel on a phone" widths={[390, 780]} sizes="320px" /></div>
+			<div class="phone"><Image src={shotPhone} alt="The Boatyard panel on a phone" widths={[390, 780]} sizes="320px" /></div>
 		</section>
 
 		<section class="wrap section">
 			<div class="head">
 				<h2>What it isn't</h2>
-				<p>Passify is deliberately small, so it stays understandable.</p>
+				<p>Boatyard is deliberately small, so it stays understandable.</p>
 			</div>
 			<div class="grid three nots">
 				<div><b>Not Kubernetes.</b> Plain Docker, one container per service, a Caddy proxy in front. You can read everything it does with <code>docker ps</code>.</div>
@@ -255,7 +255,7 @@ web          https://acme.com</span>
 	</main>
 
 	<footer class="wrap foot">
-		<span class="brand small"><img src={mark.src} alt="" width="18" height="18" />Passify</span>
+		<span class="brand small"><img src={mark.src} alt="" width="18" height="18" />Boatyard</span>
 		<nav>
 			<a href="docs/">Docs</a>
 			<a href="docs/api/">API</a>

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestGarageRegion(t *testing.T) {

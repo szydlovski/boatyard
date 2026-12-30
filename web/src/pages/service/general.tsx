@@ -54,7 +54,7 @@ export function SettingsTab({ s, e }: { s: Service; e: Edit }) {
             {ENGINE[d.database?.engine ?? "postgres"]} {d.database?.version}{d.database?.engine !== "redis" && <>, database <span className="mono">{d.database?.database ?? "app"}</span></>}. {d.database?.shared ? null : d.database?.engine === "redis" || d.database?.engine === "mongo" ? null : <>Upgrade it to a new major version under <Link to="../databases" relative="path">Databases</Link>.</>}
           </div>
         )}
-        {s.kind === "compose" && !d.git && <div className="muted" style={{ fontSize: 13 }}>Entered in Passify. Edit it under <Link to="../compose" relative="path">Compose file</Link>.</div>}
+        {s.kind === "compose" && !d.git && <div className="muted" style={{ fontSize: 13 }}>Entered in Boatyard. Edit it under <Link to="../compose" relative="path">Compose file</Link>.</div>}
       </div>
 
       {d.git && (s.kind === "app" || s.kind === "static") && (

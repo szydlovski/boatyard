@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/store"
-	"passify/internal/uptime"
+	"boatyard/internal/alert"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/store"
+	"boatyard/internal/uptime"
 )
 
 // The checks behind three alerts: another server stopped reporting or can't

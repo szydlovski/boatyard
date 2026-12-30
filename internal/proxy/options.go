@@ -12,7 +12,7 @@ type Redirect struct {
 }
 
 // Guard says who may use a route. The proxy itself doesn't decide: it asks
-// passifyd through the handler the route hook puts in Before. A guarded
+// boatyard-server through the handler the route hook puts in Before. A guarded
 // route that has none answers 503, so protection never fails open.
 type Guard struct {
 	Mode  string   `json:"mode,omitempty"`
@@ -39,7 +39,7 @@ func (r *Redirect) handler() map[string]any {
 
 // Refuse answers every request to a protected route that can't be checked.
 func Refuse() map[string]any {
-	return staticResponse(503, "This address is protected, and Passify can't check who you are right now. Try again in a minute.\n")
+	return staticResponse(503, "This address is protected, and Boatyard can't check who you are right now. Try again in a minute.\n")
 }
 
 // responseHeaders is the handler that sets a route's extra headers.
@@ -60,8 +60,8 @@ func responseHeaders(h map[string]string) map[string]any {
 // and the environment.
 func literal(v string) string { return strings.ReplaceAll(v, "{", `\{`) }
 
-// hideCookies takes Passify's own cookies out of a request before a service
-// gets it: they are for passifyd, and would let whoever has them in.
+// hideCookies takes Boatyard's own cookies out of a request before a service
+// gets it: they are for boatyard-server, and would let whoever has them in.
 func hideCookies() map[string]any {
 	drop := func(re string) any { return map[string]any{"search_regexp": re, "replace": ""} }
 	return map[string]any{"handler": "headers", "request": map[string]any{"replace": map[string]any{

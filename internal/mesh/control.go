@@ -23,7 +23,7 @@ import (
 	"github.com/moby/moby/client"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	"passify/internal/tcpfwd"
+	"boatyard/internal/tcpfwd"
 )
 
 // LoadKey reads this server's WireGuard private key, creating it on first

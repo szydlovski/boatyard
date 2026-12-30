@@ -8,7 +8,7 @@ import (
 func TestBridge(t *testing.T) {
 	f := newFakeAPI(t)
 	f.on("GET /system/bridge", `{"connected":false,"alerts":false}`)
-	contains(t, "not connected", mustCLI(t, "bridge"), "passify bridge join <code>")
+	contains(t, "not connected", mustCLI(t, "bridge"), "boatyard bridge join <code>")
 
 	f.on("POST /system/bridge", `{"url":"https://bridge.example.com"}`)
 	out, _, err := cli("bridge", "join", "pfb_x")

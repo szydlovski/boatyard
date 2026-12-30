@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
 )
 
 // The owner's own domains that only open on the network. They all lead to
@@ -175,7 +175,7 @@ func (m *Manager) deviceHandler(d DeviceDomain) http.Handler {
 	}
 }
 
-// dropOwnHeaders removes what only Passify or Tailscale may say.
+// dropOwnHeaders removes what only Boatyard or Tailscale may say.
 func dropOwnHeaders(h http.Header) {
 	for k := range h {
 		if strings.HasPrefix(k, "X-Passify-") || strings.HasPrefix(k, "Tailscale-") {

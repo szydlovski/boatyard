@@ -1,6 +1,8 @@
 package api
 
 import (
+	"boatyard/internal/swapbin"
+	"boatyard/internal/tailnet"
 	"bufio"
 	"context"
 	"crypto/sha256"
@@ -10,8 +12,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"passify/internal/swapbin"
-	"passify/internal/tailnet"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -20,8 +20,8 @@ import (
 	"time"
 )
 
-// Passify updates itself by replacing its own binary and exiting; systemd
-// starts the new one. If the new one keeps failing, the passify-rollback
+// Boatyard updates itself by replacing its own binary and exiting; systemd
+// starts the new one. If the new one keeps failing, the boatyard-rollback
 // unit (installed by scripts/install.sh) puts the previous binary back.
 
 const keyUpdate = "system.update"
@@ -72,7 +72,7 @@ func (s *Server) systemInfo(ctx context.Context) systemInfo {
 }
 
 // setPanelDomain gives the panel a domain of its own (or removes it):
-// PUT /api/v1/system/panel-domain {"host": "passify.example.com"}, "" removes.
+// PUT /api/v1/system/panel-domain {"host": "boatyard.example.com"}, "" removes.
 func (s *Server) setPanelDomain(w http.ResponseWriter, r *http.Request) error {
 	var req struct {
 		Host string `json:"host"`
@@ -168,7 +168,7 @@ func updateRequest(r *http.Request) (req *updateReq, upload io.Reader, err error
 
 type updateReq struct{ URL, SHA256, Release string }
 
-// update installs a new passifyd: the request body is the binary
+// update installs a new boatyard-server: the request body is the binary
 // (application/octet-stream), or JSON {"release": "latest" | "x.y.z"} (from
 // the release repository, checksum verified), or {"url", "sha256"}. A version
 // older than the running one needs ?older=1.
@@ -234,7 +234,7 @@ write:
 	return nil
 }
 
-// installBinary writes a new passifyd from body next to exe, checks it
+// installBinary writes a new boatyard-server from body next to exe, checks it
 // (checksum when given, size, that it runs and names its version), swaps
 // it in keeping the old one as .prev, and records the update. From then on
 // no operation starts: the caller restarts. Operations that began while the
@@ -264,7 +264,7 @@ func (s *Server) installBinary(ctx context.Context, exe string, body io.Reader, 
 		return rec, errf(400, "checksum", "", "sha256 is %s, expected %s", sum, wantSum)
 	}
 	if n < 1<<20 {
-		return rec, errf(400, "invalid", "", "the file is %d bytes, too small to be a passifyd binary", n)
+		return rec, errf(400, "invalid", "", "the file is %d bytes, too small to be a boatyard-server binary", n)
 	}
 	// The new binary must run and say which version it is.
 	ver, err := swapbin.Version(ctx, next)
@@ -280,7 +280,7 @@ func (s *Server) installBinary(ctx context.Context, exe string, body io.Reader, 
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	if s.installed != "" {
-		return rec, errf(409, "restarting", "", "Passify is restarting for the update to %s", s.installed)
+		return rec, errf(409, "restarting", "", "Boatyard is restarting for the update to %s", s.installed)
 	}
 	wctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
@@ -300,7 +300,7 @@ func (s *Server) installBinary(ctx context.Context, exe string, body io.Reader, 
 		return UpdateRecord{}, fmt.Errorf("not installed: %w", err)
 	}
 	// .pending marks the new binary as unproven until it boots (FinishUpdate
-	// removes it). passify-rollback.service only restores .prev while it exists.
+	// removes it). boatyard-rollback.service only restores .prev while it exists.
 	if err = os.Rename(next, exe+".new"); err == nil {
 		err = swapbin.Swap(exe, ver+"\n")
 	}
@@ -317,14 +317,14 @@ func (s *Server) installBinary(ctx context.Context, exe string, body io.Reader, 
 	return rec, nil
 }
 
-// selfUpdatable says whether passifyd can replace itself here: Linux, and
+// selfUpdatable says whether boatyard-server can replace itself here: Linux, and
 // systemd to start the new binary. A variable, so tests can pretend.
 var selfUpdatable = func() (bool, string) {
 	switch {
 	case runtime.GOOS != "linux":
-		return false, "self-update runs on Linux servers; rebuild and restart passifyd here"
+		return false, "self-update runs on Linux servers; rebuild and restart boatyard-server here"
 	case os.Getenv("INVOCATION_ID") == "":
-		return false, "passifyd isn't running under systemd, so nothing would start the new version"
+		return false, "boatyard-server isn't running under systemd, so nothing would start the new version"
 	}
 	return true, ""
 }

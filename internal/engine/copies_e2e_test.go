@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/s3"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/s3"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // A copy that isn't the same as the original is noticed, and the old version
@@ -221,7 +221,7 @@ func TestE2EVolumeCopyIsCompared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const vol = "passify-volcmp-test"
+	const vol = "boatyard-volcmp-test"
 	docker(t, "volume", "create", vol)
 	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", "-f", vol).Run() })
 	in := func(script string) {

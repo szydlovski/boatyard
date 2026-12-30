@@ -1,4 +1,4 @@
-import { test, expect, statusOf, saveAndDeploy, visit } from "./passify";
+import { test, expect, statusOf, saveAndDeploy, visit } from "./boatyard";
 
 test("a failed deploy says why and the running version keeps serving", async ({ signedIn: page, api, request }) => {
   await api.project("failing");

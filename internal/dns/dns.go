@@ -2,10 +2,10 @@
 // through connected DNS providers (Cloudflare for now; several connections
 // allowed, each with its own token).
 //
-// Passify only ever changes records it created: each one carries a comment
+// Boatyard only ever changes records it created: each one carries a comment
 // with this installation's tag. A record someone else made for the same
 // name is reported as a conflict and left alone until the owner asks
-// Passify to take it over. So a development Passify can share a zone with
+// Boatyard to take it over. So a development Boatyard can share a zone with
 // production records without touching them.
 package dns
 
@@ -26,8 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 const (
@@ -119,7 +119,7 @@ type HostStatus struct {
 	Tunnel  bool   `json:"tunnel,omitempty"` // reached through the Cloudflare Tunnel
 	// Private: it points at this server's Tailscale address.
 	Private bool `json:"private,omitempty"`
-	// Shadowed (wildcard only): generated hosts that a record Passify
+	// Shadowed (wildcard only): generated hosts that a record Boatyard
 	// didn't make already answers, so the wildcard never reaches them.
 	Shadowed  []string  `json:"shadowed,omitempty"`
 	CheckedAt time.Time `json:"checkedAt"`
@@ -131,7 +131,7 @@ type Change struct {
 	ServiceID string
 	Message   string
 	// Warning marks something that needs the owner (a conflict), not a
-	// change Passify made.
+	// change Boatyard made.
 	Warning bool
 }
 
@@ -195,7 +195,7 @@ func (m *Manager) connections(ctx context.Context) ([]Connection, error) {
 	return cs, err
 }
 
-// Tag marks records made by this Passify installation.
+// Tag marks records made by this Boatyard installation.
 func (m *Manager) Tag(ctx context.Context) (string, error) {
 	var id string
 	if err := m.getJSON(ctx, keyInstance, &id); err != nil {
@@ -262,7 +262,7 @@ func (m *Manager) takeovers(ctx context.Context) (map[string]bool, error) {
 	return out, nil
 }
 
-// TakeOver lets Passify replace the existing records for host.
+// TakeOver lets Boatyard replace the existing records for host.
 func (m *Manager) TakeOver(ctx context.Context, host string) error {
 	t, err := m.takeovers(ctx)
 	if err != nil {
@@ -304,7 +304,7 @@ func (m *Manager) AddConnection(ctx context.Context, providerName, name, token s
 		return ConnectionView{}, err
 	}
 	if len(zs) == 0 {
-		return ConnectionView{}, fmt.Errorf("the token works but sees no zones: give it Zone · Read and DNS · Edit on the zones Passify should manage")
+		return ConnectionView{}, fmt.Errorf("the token works but sees no zones: give it Zone · Read and DNS · Edit on the zones Boatyard should manage")
 	}
 	if c.Name == "" {
 		c.Name = zs[0].Name
@@ -643,7 +643,7 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 				}
 				st.Shadowed = m.shadowed(ctx, p, ref.zone.ID, w.Generated, byHost, tag)
 				if len(st.Shadowed) > 0 {
-					st.Message += "; other records already answer " + strings.Join(st.Shadowed, ", ") + ", so those generated hosts don't reach Passify"
+					st.Message += "; other records already answer " + strings.Join(st.Shadowed, ", ") + ", so those generated hosts don't reach Boatyard"
 				}
 			}
 		}
@@ -688,7 +688,7 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 }
 
 // shadowed lists the generated hosts that have their own record which
-// Passify didn't make: a wildcard never overrides an existing name.
+// Boatyard didn't make: a wildcard never overrides an existing name.
 func (m *Manager) shadowed(ctx context.Context, p provider, zoneID string, hosts []string, wanted map[string]Want, tag string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -724,7 +724,7 @@ func reconcileHost(ctx context.Context, p provider, zoneID, host string, w Want,
 	if err != nil {
 		return nil, "", err
 	}
-	comment := tag + " " + w.ServiceID + " · managed by Passify"
+	comment := tag + " " + w.ServiceID + " · managed by Boatyard"
 	mine := func(r Record) bool { return strings.Contains(r.Comment, tag) }
 
 	var msgs []string
@@ -747,7 +747,7 @@ func reconcileHost(ctx context.Context, p provider, zoneID, host string, w Want,
 		}
 		if r.Type == "CNAME" && !mine(r) {
 			if !takeover {
-				return []string{fmt.Sprintf("a CNAME to %s already exists and wasn't made by Passify", r.Content)}, "conflict", nil
+				return []string{fmt.Sprintf("a CNAME to %s already exists and wasn't made by Boatyard", r.Content)}, "conflict", nil
 			}
 			if err := p.Delete(ctx, zoneID, r.ID); err != nil {
 				return nil, "", err
@@ -789,7 +789,7 @@ func reconcileHost(ctx context.Context, p provider, zoneID, host string, w Want,
 		}
 		if len(foreign) > 0 && len(own) == 0 {
 			if !takeover {
-				return []string{fmt.Sprintf("an %s record → %s already exists and wasn't made by Passify", typ, foreign[0].Content)}, "conflict", nil
+				return []string{fmt.Sprintf("an %s record → %s already exists and wasn't made by Boatyard", typ, foreign[0].Content)}, "conflict", nil
 			}
 			own, foreign = foreign[:1], foreign[1:]
 			own[0].Comment = "" // forces the update below to tag it
@@ -816,7 +816,7 @@ func reconcileHost(ctx context.Context, p provider, zoneID, host string, w Want,
 				return nil, "", err
 			}
 		}
-		_ = foreign // more foreign records of this type stay: Passify never deletes what it didn't make
+		_ = foreign // more foreign records of this type stay: Boatyard never deletes what it didn't make
 	}
 	return msgs, state, nil
 }
@@ -828,7 +828,7 @@ func proxiedNote(p bool) string {
 	return ""
 }
 
-// autoName matches names Passify gave connections before 1.3.1
+// autoName matches names Boatyard gave connections before 1.3.1
 // ("example.com +9"), which say nothing useful in a log.
 var autoName = regexp.MustCompile(`^\S+ \+\d+$`)
 

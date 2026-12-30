@@ -1,5 +1,5 @@
 // Command release-notes prints one version's section of CHANGELOG.md, the
-// text of its GitHub release. Passify Bridge has its own file. It fails when the section is missing or empty,
+// text of its GitHub release. Boatyard Bridge has its own file. It fails when the section is missing or empty,
 // so no version is published without saying what it changes:
 //
 //	go run ./scripts/release-notes v1.2.3 > notes.md
@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"passify/internal/changelog"
+	"boatyard/internal/changelog"
 )
 
 func main() {
@@ -28,7 +28,7 @@ func run(args []string, file string) error {
 	}
 	version, isBridge := strings.CutPrefix(args[0], "bridge-")
 	if isBridge {
-		file = filepath.Join(filepath.Dir(file), "cmd", "passify-bridge", "CHANGELOG.md")
+		file = filepath.Join(filepath.Dir(file), "cmd", "boatyard-bridge", "CHANGELOG.md")
 	}
 	md, err := os.ReadFile(file)
 	if err != nil {

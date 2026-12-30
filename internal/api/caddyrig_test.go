@@ -23,22 +23,22 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/proxy"
+	"boatyard/internal/proxy"
 )
 
 // caddyRig is a real Caddy (CADDY_BIN) serving the routes the engine makes,
-// with passifyd's own handler and an app that echoes requests behind it. Its
+// with boatyard-server's own handler and an app that echoes requests behind it. Its
 // way out is a dead proxy, so it never asks anyone for a certificate.
 type caddyRig struct {
-	t             *testing.T
-	http, tls     int
-	admin         string
-	caddy         *proxy.Caddy
-	app, passifyd string
-	data          string
+	t           *testing.T
+	http, tls   int
+	admin       string
+	caddy       *proxy.Caddy
+	app, daemon string
+	data        string
 }
 
-func newRig(t *testing.T, passifyd http.Handler, certHosts string, routes []proxy.Route) *caddyRig {
+func newRig(t *testing.T, daemon http.Handler, certHosts string, routes []proxy.Route) *caddyRig {
 	t.Helper()
 	bin := os.Getenv("CADDY_BIN")
 	if bin == "" {
@@ -46,10 +46,10 @@ func newRig(t *testing.T, passifyd http.Handler, certHosts string, routes []prox
 	}
 	r := &caddyRig{t: t, http: freePort(t), tls: freePort(t), data: t.TempDir(), app: echoApp(t, "APP"),
 		admin: fmt.Sprintf("127.0.0.1:%d", freePort(t))}
-	if passifyd != nil {
-		p := httptest.NewServer(passifyd)
+	if daemon != nil {
+		p := httptest.NewServer(daemon)
 		t.Cleanup(p.Close)
-		r.passifyd = strings.TrimPrefix(p.URL, "http://")
+		r.daemon = strings.TrimPrefix(p.URL, "http://")
 	}
 	r.caddy = proxy.New(proxy.Config{HTTPPort: r.http, HTTPSPort: r.tls, AdminURL: "http://" + r.admin})
 	if certHosts != "" {
@@ -127,7 +127,7 @@ func (r *caddyRig) config(routes []proxy.Route) []byte {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	return []byte(strings.ReplaceAll(string(b), "host.docker.internal:7171", r.passifyd))
+	return []byte(strings.ReplaceAll(string(b), "host.docker.internal:7171", r.daemon))
 }
 
 func (r *caddyRig) load(routes []proxy.Route) {

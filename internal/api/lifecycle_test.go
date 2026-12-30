@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 type createdSvc struct {
@@ -33,7 +33,7 @@ func TestServiceLifecycle(t *testing.T) {
 	if op := f.waitOp(c.Operation.ID); op.State != "succeeded" {
 		t.Fatalf("first deploy %s: %s", op.State, op.Error)
 	}
-	// What reached Docker: the image, the env and the labels Passify
+	// What reached Docker: the image, the env and the labels Boatyard
 	// finds its containers by.
 	runs := func(want string) {
 		t.Helper()

@@ -72,7 +72,7 @@ function Instances() {
             </table>
           </div>
         )}
-        <div className="faint" style={{ fontSize: 12 }}>Whether an instance's notifications go through Bridge is set in that instance, under Settings → Passify Bridge.</div>
+        <div className="faint" style={{ fontSize: 12 }}>Whether an instance's notifications go through Bridge is set in that instance, under Settings → Boatyard Bridge.</div>
       </div>
       {adding && <AddInstance onClose={() => setAdding(false)} />}
     </>

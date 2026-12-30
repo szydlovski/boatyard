@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 // A rename that is refused because the service is busy changes nothing.
@@ -152,7 +152,7 @@ func TestUpgradeFollowsTheFile(t *testing.T) {
 	if err := f.st.MarkDeployed(ctx, v.ID, 1, "postgres:17-alpine"); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.st.SetStack(ctx, v.EnvID, &store.Stack{Repo: "acme/web", Branch: "main", Path: "passify.json", Managed: map[string][]string{"db": {"database"}}}); err != nil {
+	if err := f.st.SetStack(ctx, v.EnvID, &store.Stack{Repo: "acme/web", Branch: "main", Path: "boatyard.json", Managed: map[string][]string{"db": {"database"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.st.SetSetting(ctx, "engine.kept", []byte(`[{"id":"k1","serviceId":"`+v.ID+`","kind":"upgrade","label":"Postgres 16","revision":1}]`)); err != nil {

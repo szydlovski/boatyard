@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/metrics"
-	"passify/internal/report"
-	"passify/internal/spec"
+	"boatyard/internal/metrics"
+	"boatyard/internal/report"
+	"boatyard/internal/spec"
 )
 
 // fakeBridge takes reports and keeps them.

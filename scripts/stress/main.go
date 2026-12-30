@@ -1,4 +1,4 @@
-// Command stress runs load tests against a Passify server of its own; see
+// Command stress runs load tests against a Boatyard server of its own; see
 // run.sh.
 package main
 
@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 // scenario is one load test. seed fills a fresh server once; run measures
@@ -31,7 +31,7 @@ var scenarios = []scenario{
 	{"panel", "the panel in a browser with many services, on a fast and a slow connection", 1, []string{appImage}, seedServices, runPanel},
 	{"deploys", "20 deploys at once, then the same service again and again", 1, []string{appImage}, seedDeploys, runDeploys},
 	{"traffic", "steady requests to an app that is deployed 20 times and to a compose stack next to it", 1, []string{appImage}, seedTraffic, runTraffic},
-	{"history", "10,000 operations and all the metrics and traffic Passify keeps", 1, []string{appImage}, seedHistory, runHistory},
+	{"history", "10,000 operations and all the metrics and traffic Boatyard keeps", 1, []string{appImage}, seedHistory, runHistory},
 	{"logs", "a service that floods its log, up to 1 GB", 1, []string{appImage}, seedLogs, runLogs},
 	{"databases", "what idle databases cost", 1, []string{appImage, dbImage}, seedDatabases, runDatabases},
 	{"unreachable", "pages while the second server doesn't answer", 2, []string{appImage}, seedUnreachable, runUnreachable},
@@ -54,7 +54,7 @@ type lab struct {
 
 func main() {
 	fleet := flag.String("fleet", "", "fleet.sh (run.sh sets it)")
-	against := flag.String("against", "", "an older passifyd to compare with")
+	against := flag.String("against", "", "an older boatyard-server to compare with")
 	rounds := flag.Int("rounds", 3, "how often each build runs the scenario")
 	services := flag.Int("services", 100, "how many services to fill the server with")
 	cpus := flag.Float64("cpus", 0, "limit the server to this many cores")
@@ -63,7 +63,7 @@ func main() {
 	out := flag.String("out", "", "write every number here, as JSON")
 	keep := flag.Bool("keep", false, "leave the server running afterwards")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "run.sh [flags] <passifyd> <scenario>\n\nScenarios:")
+		fmt.Fprintln(os.Stderr, "run.sh [flags] <boatyard-server> <scenario>\n\nScenarios:")
 		for _, s := range scenarios {
 			fmt.Fprintf(os.Stderr, "  %-12s %s\n", s.name, s.about)
 		}

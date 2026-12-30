@@ -59,7 +59,7 @@ function PrivateDomains({ s, e, net }: { s: Service; e: Edit; net: Tailscale }) 
             </div>
             {host && <div style={{ fontSize: 13 }}>
               {saved.has(host) ? <PrivateDomainStatus state={s.privateDomains?.find((x) => x.host === host)} ip={net.device.ips?.[0]} />
-                : <span className="muted">{zone ? `Passify makes the DNS record and the certificate through ${zone.connection} once you save and deploy.` : <NoZone host={host} ip={net.device.ips?.[0]} />}</span>}
+                : <span className="muted">{zone ? `Boatyard makes the DNS record and the certificate through ${zone.connection} once you save and deploy.` : <NoZone host={host} ip={net.device.ips?.[0]} />}</span>}
             </div>}
           </div>
         );
@@ -158,7 +158,7 @@ export function TailscaleCard({ s, e, locked }: { s: Service; e: Edit; locked: b
           <>
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
               <div style={{ fontSize: 14 }}>Devices it may connect to</div>
-              <div className="muted" style={{ fontSize: 12 }}>{s.name} uses the device's name, such as <span className="mono">http://{net.devices[0]?.name ?? "nas"}:9000</span>. Passify opens nothing else there for it.</div>
+              <div className="muted" style={{ fontSize: 12 }}>{s.name} uses the device's name, such as <span className="mono">http://{net.devices[0]?.name ?? "nas"}:9000</span>. Boatyard opens nothing else there for it.</div>
             </div>
             {reach.map((r, i) => {
               const at = r.lastIndexOf(":"), host = at < 0 ? r : r.slice(0, at), port = at < 0 ? "" : r.slice(at + 1);

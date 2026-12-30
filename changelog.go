@@ -1,6 +1,6 @@
-// Package passify holds what belongs to the whole repository and has to be
+// Package boatyard holds what belongs to the whole repository and has to be
 // embedded from its root.
-package passify
+package boatyard
 
 import _ "embed"
 

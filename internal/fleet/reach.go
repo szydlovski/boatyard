@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // A remote server reports to the main server over HTTPS, but services on

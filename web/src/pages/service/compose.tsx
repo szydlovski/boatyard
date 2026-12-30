@@ -21,7 +21,7 @@ export function ComposeTab({ s, e }: { s: Service; e: Edit }) {
       <div className="card card-pad">
         <div className="card-head">
           <div className="card-title">docker-compose.yml</div>
-          <span className="muted" style={{ fontSize: 12 }}>Entered in Passify · {inline.split("\n").length} lines</span>
+          <span className="muted" style={{ fontSize: 12 }}>Entered in Boatyard · {inline.split("\n").length} lines</span>
         </div>
         <textarea className="textarea mono code" rows={Math.min(36, Math.max(12, inline.split("\n").length + 2))} value={inline}
           spellCheck={false} aria-label="Compose file" onChange={(ev) => e.set((d) => ({ ...d, compose: { ...d.compose, inline: ev.target.value } }))}
@@ -34,7 +34,7 @@ export function ComposeTab({ s, e }: { s: Service; e: Edit }) {
             requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = a + 2; });
           }} />
         <div className="muted" style={{ fontSize: 12 }}>
-          Passify adds its own network and labels when it deploys; you don't need to. Use <span className="mono">{"${NAME}"}</span> for values from Variables.
+          Boatyard adds its own network and labels when it deploys; you don't need to. Use <span className="mono">{"${NAME}"}</span> for values from Variables.
         </div>
         {hostAccess}
       </div>
@@ -57,7 +57,7 @@ export function ComposeTab({ s, e }: { s: Service; e: Edit }) {
         <div className="muted" style={{ fontSize: 13 }}>Deploy once to fetch the file from the repository.</div>
       )}
       <div className="muted" style={{ fontSize: 12 }}>
-        This file lives in the repository, so it is read-only here. Change it there and push{sp.autoDeploy && hooks ? ": Passify deploys it automatically" : ", then deploy"}.
+        This file lives in the repository, so it is read-only here. Change it there and push{sp.autoDeploy && hooks ? ": Boatyard deploys it automatically" : ", then deploy"}.
       </div>
       {hostAccess}
     </div>

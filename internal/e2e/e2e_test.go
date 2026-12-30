@@ -1,7 +1,7 @@
-// Package e2e runs a whole Passify (store, engine, proxy, API) against a
+// Package e2e runs a whole Boatyard (store, engine, proxy, API) against a
 // real Docker and drives it over HTTP the way the panel, CLI and MCP do.
-// It runs only with PASSIFY_E2E_DOCKER=1 (make e2e, CI and the release
-// gate), and refuses to touch a Docker that already runs a Passify proxy.
+// It runs only with BOATYARD_E2E_DOCKER=1 (make e2e, CI and the release
+// gate), and refuses to touch a Docker that already runs a Boatyard proxy.
 package e2e
 
 import (
@@ -20,18 +20,18 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/api"
-	"passify/internal/backup"
-	"passify/internal/dns"
-	"passify/internal/engine"
-	"passify/internal/github"
-	"passify/internal/mcp"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/store"
-	"passify/internal/tailnet"
+	"boatyard/internal/alert"
+	"boatyard/internal/api"
+	"boatyard/internal/backup"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
+	"boatyard/internal/github"
+	"boatyard/internal/mcp"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
 )
 
 const (
@@ -159,12 +159,12 @@ func pull(t *testing.T, ref string) {
 
 func start(t *testing.T) *daemon {
 	t.Helper()
-	if os.Getenv("PASSIFY_E2E_DOCKER") == "" {
-		t.Skip("set PASSIFY_E2E_DOCKER=1 to run against Docker")
+	if os.Getenv("BOATYARD_E2E_DOCKER") == "" {
+		t.Skip("set BOATYARD_E2E_DOCKER=1 to run against Docker")
 	}
 	if exec.Command("docker", "container", "inspect", engine.CaddyName).Run() == nil ||
 		exec.Command("docker", "volume", "inspect", "passify_caddy_data").Run() == nil {
-		t.Skip("this Docker already runs a Passify proxy; not touching it")
+		t.Skip("this Docker already runs a Boatyard proxy; not touching it")
 	}
 	for _, img := range []string{"caddy:2", "nginx:alpine", "redis:7-alpine"} {
 		pull(t, img)

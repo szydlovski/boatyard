@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // githubHook handles push events: every service with autoDeploy whose repo
@@ -25,10 +25,10 @@ func (s *Server) githubHook(w http.ResponseWriter, r *http.Request) error {
 	// Accept the GitHub App's webhook secret and the manual one.
 	keys := []string{s.gh.WebhookSecret(r.Context()), s.hookKey}
 	if keys[0] == "" && keys[1] == "" {
-		return errf(503, "hooks_disabled", "connect GitHub in Settings with a public URL, or set PASSIFY_WEBHOOK_SECRET", "webhooks are not configured")
+		return errf(503, "hooks_disabled", "connect GitHub in Settings with a public URL, or set BOATYARD_WEBHOOK_SECRET", "webhooks are not configured")
 	}
 	if !validSignature(body, r.Header.Get("X-Hub-Signature-256"), keys...) {
-		return errf(401, "bad_signature", "the webhook secret in GitHub must match the GitHub App's or PASSIFY_WEBHOOK_SECRET", "signature mismatch")
+		return errf(401, "bad_signature", "the webhook secret in GitHub must match the GitHub App's or BOATYARD_WEBHOOK_SECRET", "signature mismatch")
 	}
 	// A captured delivery replayed (the signature covers only the body)
 	// does nothing a second time.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // An older version ignores protection it doesn't know. It is only installed

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // cmdDomains lists, adds or removes a service's domains by editing its
@@ -31,17 +31,17 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 	}
 	if len(pos) > 0 && pos[0] == "cert" {
 		if len(pos) != 2 {
-			return errors.New("usage: passify domains cert <host>")
+			return errors.New("usage: boatyard domains cert <host>")
 		}
 		return a.issueCert(ctx, c, pos[1], *noWait)
 	}
 	if len(pos) > 0 && pos[0] == "password" {
 		if len(pos) != 2 {
-			return errors.New("usage: passify domains password <service> [--remove]")
+			return errors.New("usage: boatyard domains password <service> [--remove]")
 		}
 		return a.domainPassword(ctx, c, pos[1], *remove)
 	}
-	const use = "usage: passify domains <service> | domains add <service> <host> [--port N] [--path /api] [--target svc] [--tailscale] [--no-https] [options] | domains set <service> <host> [options] | domains remove <service> <host> [--path /api] | domains password <service> | domains cert <host> (options: passify help)"
+	const use = "usage: boatyard domains <service> | domains add <service> <host> [--port N] [--path /api] [--target svc] [--tailscale] [--no-https] [options] | domains set <service> <host> [options] | domains remove <service> <host> [--path /api] | domains password <service> | domains cert <host> (options: boatyard help)"
 	if len(pos) == 0 {
 		return errors.New(use)
 	}
@@ -76,7 +76,7 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 			return a.printJSON(map[string]any{"domains": doms, "urls": cur.URLs, "tailscaleDomains": closed, "privateUrl": cur.PrivateURL})
 		}
 		if len(doms)+len(closed) == 0 {
-			fmt.Fprintf(a.out, "%s has no domains. Add one: passify domains add %s <host>\n", pos[0], pos[0])
+			fmt.Fprintf(a.out, "%s has no domains. Add one: boatyard domains add %s <host>\n", pos[0], pos[0])
 			return nil
 		}
 		w := a.table()
@@ -196,7 +196,7 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 		setClosed(append(closed, d))
 		verb = "private"
 	case verb == "add" && at >= 0:
-		return fmt.Errorf("%s%s opens on Tailscale only. To open it to everyone, take it away first: passify domains remove %s %s", host, *path, pos[0], host)
+		return fmt.Errorf("%s%s opens on Tailscale only. To open it to everyone, take it away first: boatyard domains remove %s %s", host, *path, pos[0], host)
 	case verb == "set" && idx < 0 && at >= 0:
 		d := closed[at].(map[string]any)
 		if *noHTTPS || *port == 0 && *target == "" || fs.NFlag() > given(fs, "port", "path", "target", "no-wait") {
@@ -217,7 +217,7 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 	case "private", "private-gone":
 	case "add":
 		if idx >= 0 {
-			fmt.Fprintf(a.out, "%s already answers at %s%s; change it with passify domains set\n", pos[0], firstOf(host, "its platform address"), *path)
+			fmt.Fprintf(a.out, "%s already answers at %s%s; change it with boatyard domains set\n", pos[0], firstOf(host, "its platform address"), *path)
 			return nil
 		}
 		kind, _ := cur.Spec["kind"].(string)
@@ -256,7 +256,7 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 		shareGuard(doms, d)
 	case "set":
 		if idx < 0 {
-			return fmt.Errorf("%s has no domain %s%s; add it with passify domains add", pos[0], firstOf(host, "(platform address)"), *path)
+			return fmt.Errorf("%s has no domain %s%s; add it with boatyard domains add", pos[0], firstOf(host, "(platform address)"), *path)
 		}
 		d := doms[idx].(map[string]any)
 		changed, err := options(d)
@@ -273,7 +273,7 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 			d["https"], changed = false, true
 		}
 		if !changed {
-			return errors.New("nothing to change; see the options in passify help")
+			return errors.New("nothing to change; see the options in boatyard help")
 		}
 		shareGuard(doms, d)
 	default:
@@ -311,10 +311,10 @@ func (a *app) cmdDomains(ctx context.Context, c *mcp.Client, args []string) erro
 		return err
 	}
 	if verb == "private" {
-		fmt.Fprintf(a.out, "https://%s opens only from devices on your Tailscale network. A new certificate takes a minute or two; passify domains %s says how it goes.\n", host, pos[0])
+		fmt.Fprintf(a.out, "https://%s opens only from devices on your Tailscale network. A new certificate takes a minute or two; boatyard domains %s says how it goes.\n", host, pos[0])
 	}
 	if verb == "add" && host != "" {
-		fmt.Fprintf(a.out, "It answers once %s points at the server (Passify writes the record when it manages the zone's DNS).\n", host)
+		fmt.Fprintf(a.out, "It answers once %s points at the server (Boatyard writes the record when it manages the zone's DNS).\n", host)
 	}
 	return nil
 }
@@ -359,7 +359,7 @@ func (a *app) issueCert(ctx context.Context, c *mcp.Client, host string, noWait 
 		fmt.Fprintf(a.err, "Getting a certificate for %s through its DNS zone…\n", host)
 		for deadline := time.Now().Add(11 * time.Minute); got.State == "issuing"; {
 			if time.Now().After(deadline) {
-				return fmt.Errorf("%s: still waiting for the certificate; see it with passify op proxy.certificates", host)
+				return fmt.Errorf("%s: still waiting for the certificate; see it with boatyard op proxy.certificates", host)
 			}
 			select {
 			case <-ctx.Done():
@@ -378,7 +378,7 @@ func (a *app) issueCert(ctx context.Context, c *mcp.Client, host string, noWait 
 	}
 	switch {
 	case got.State == "issuing":
-		fmt.Fprintf(a.out, "Started; passify op proxy.certificates shows how it went.\n")
+		fmt.Fprintf(a.out, "Started; boatyard op proxy.certificates shows how it went.\n")
 	case got.State == "error":
 		return fmt.Errorf("%s: %s", host, got.Message)
 	default:

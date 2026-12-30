@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
-// cmdTraffic: passify traffic <service> [--range 24h]
+// cmdTraffic: boatyard traffic <service> [--range 24h]
 func (a *app) cmdTraffic(ctx context.Context, c *mcp.Client, args []string) error {
 	fs := flag.NewFlagSet("traffic", flag.ContinueOnError)
 	rng := fs.String("range", "24h", "1h, 24h, 7d or 30d")
@@ -114,7 +114,7 @@ type drill struct {
 	} `json:"checks"`
 }
 
-// cmdDrill: passify drill [run] — restore drills: the last one, or run
+// cmdDrill: boatyard drill [run] — restore drills: the last one, or run
 // one now and follow it. Exits 1 when the drill failed (CI-friendly).
 func (a *app) cmdDrill(ctx context.Context, c *mcp.Client, args []string) error {
 	fs := flag.NewFlagSet("drill", flag.ContinueOnError)
@@ -162,7 +162,7 @@ func (a *app) cmdDrill(ctx context.Context, c *mcp.Client, args []string) error 
 			}
 		}
 	case len(pos) > 0:
-		return errors.New("usage: passify drill [run]")
+		return errors.New("usage: boatyard drill [run]")
 	default:
 		if err := load(); err != nil {
 			return err
@@ -179,7 +179,7 @@ func (a *app) cmdDrill(ctx context.Context, c *mcp.Client, args []string) error 
 		return a.printJSON(d)
 	}
 	if d == nil {
-		fmt.Fprintln(a.out, "No restore drill has run yet: passify drill run")
+		fmt.Fprintln(a.out, "No restore drill has run yet: boatyard drill run")
 		return nil
 	}
 	fmt.Fprintf(a.out, "Restore drill %s (%s): %s\n", d.ID, ago(d.StartedAt), d.State)

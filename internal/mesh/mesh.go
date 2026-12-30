@@ -1,4 +1,4 @@
-// Package mesh joins Passify's servers with WireGuard. Every server gets a
+// Package mesh joins Boatyard's servers with WireGuard. Every server gets a
 // /24 out of 10.209.0.0/16 (the main server 10.209.0.0/24, the first
 // remote one 10.209.1.0/24, …); the server itself is .1 and every service
 // that may be reached from another server gets an address of its own, so

@@ -1,4 +1,4 @@
-// What the panels of Passify and Passify Bridge do to start.
+// What the panels of Boatyard and Boatyard Bridge do to start.
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

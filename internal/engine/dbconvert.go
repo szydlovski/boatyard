@@ -21,9 +21,9 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Moving a database out of a compose stack into a database service of its
@@ -33,7 +33,7 @@ import (
 //     and check that it has what the data needs.
 //  2. Stop the whole stack, start the old database again alone and without
 //     a network, copy everything over, and compare the two.
-//  3. A file kept in Passify changes and the stack is deployed. A file in
+//  3. A file kept in Boatyard changes and the stack is deployed. A file in
 //     Git is the owner's to change: the stack stays stopped until a file
 //     without the database is deployed, or the owner cancels.
 //
@@ -60,7 +60,7 @@ type dbConvert struct {
 	// then nothing can have used it.
 	Named bool `json:"named,omitempty"`
 	// Commit is what the stack ran from Git, FileSum the changed file kept
-	// in Passify: going back needs to know both.
+	// in Boatyard: going back needs to know both.
 	Commit  string `json:"commit,omitempty"`
 	FileSum string `json:"fileSum,omitempty"`
 	// Back: only going back is left.
@@ -170,7 +170,7 @@ type ConvertPlan struct {
 	Databases []string `json:"databases"`
 	// Host is where the stack reaches the new database.
 	Host string `json:"host"`
-	// Inline: the file is kept in Passify and changed as part of the move.
+	// Inline: the file is kept in Boatyard and changed as part of the move.
 	// Otherwise the owner changes it in Git; the stack is stopped until
 	// then.
 	Inline bool        `json:"inline"`
@@ -209,7 +209,7 @@ func (e *Engine) PlanConvert(ctx context.Context, s store.Service, service, name
 	}
 	i := slices.IndexFunc(found, func(d ComposeDB) bool { return d.Service == service })
 	if i < 0 {
-		return nil, fmt.Errorf("%s runs no database Passify knows", service)
+		return nil, fmt.Errorf("%s runs no database Boatyard knows", service)
 	}
 	d := found[i]
 	if d.Problem != "" {
@@ -418,7 +418,7 @@ func adminPassword(ctx context.Context, s dbEnd, env []string) (string, error) {
 }
 
 var (
-	// madeEnv are the variables Passify sets itself, or that only say how
+	// madeEnv are the variables Boatyard sets itself, or that only say how
 	// the first start of the old database went.
 	madeEnv = regexp.MustCompile(`^(PGDATA|HOSTNAME|POSTGRES_(USER|PASSWORD|DB)(_FILE)?|(MYSQL|MARIADB)_(ROOT_PASSWORD|USER|PASSWORD|DATABASE|ROOT_PASSWORD_HASH|PASSWORD_HASH|ALLOW_EMPTY_PASSWORD|ALLOW_EMPTY_ROOT_PASSWORD|RANDOM_ROOT_PASSWORD)(_FILE)?)$`)
 	// lostEnv need something the new service doesn't have: a file, another
@@ -438,7 +438,7 @@ func carryOver(sp *spec.Service, in container.InspectResponse, img *dockerspec.D
 		k, v, _ := strings.Cut(kv, "=")
 		switch {
 		case slices.Contains(img.Env, kv) || madeEnv.MatchString(k):
-		case lostEnv.MatchString(k) || strings.Contains(v, "${{"): // Passify would read that as a reference
+		case lostEnv.MatchString(k) || strings.Contains(v, "${{"): // Boatyard would read that as a reference
 			vars = append(vars, k)
 		default:
 			if sp.Env == nil {
@@ -504,7 +504,7 @@ func (e *Engine) checkCompose(ctx context.Context, s store.Service, file string)
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp("", "passify-compose-*.yml")
+	f, err := os.CreateTemp("", "boatyard-compose-*.yml")
 	if err != nil {
 		return err
 	}
@@ -593,7 +593,7 @@ func (e *Engine) ConvertDatabase(ctx context.Context, rep *ops.Reporter, s, db s
 			return
 		}
 		if uerr := x.undoConvert(bg, rep, c); uerr != nil {
-			rep.Logf("could not start the stack as it was yet (%v); Passify tries again", uerr)
+			rep.Logf("could not start the stack as it was yet (%v); Boatyard tries again", uerr)
 		}
 	}()
 	own := context.WithValue(ctx, otherDataKey{}, true)
@@ -828,7 +828,7 @@ func (x *Engine) cloneAlone(ctx context.Context, s store.Service, d ComposeDB) (
 	return name, x.waitDatabase(ctx, name, 15*time.Minute)
 }
 
-// setAdminPassword gives the admin the password Passify has for it: the
+// setAdminPassword gives the admin the password Boatyard has for it: the
 // copied roles brought the old server's.
 func setAdminPassword(ctx context.Context, s dbEnd) error {
 	if s.d.Engine != spec.EnginePostgres {
@@ -883,7 +883,7 @@ func (x *Engine) undoConvert(ctx context.Context, rep *ops.Reporter, c dbConvert
 		}
 	}
 	if spec.Diff(s.Spec, back).Effect != "none" {
-		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Passify (undone)", back); err != nil {
+		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Boatyard (undone)", back); err != nil {
 			return err
 		}
 	}
@@ -1063,7 +1063,7 @@ func (e *Engine) ResumeConvert(ctx context.Context, rep *ops.Reporter, stackID s
 	} else if err != nil {
 		return err
 	}
-	rep.Logf("Passify stopped while it moved %s out of the stack", c.Service)
+	rep.Logf("Boatyard stopped while it moved %s out of the stack", c.Service)
 	if c.Waiting {
 		if err := x.removeUpgradeContainers(ctx, stackID); err != nil {
 			return err

@@ -14,9 +14,9 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // LabelOneOff marks a one-off container (pre-deploy command or cron job

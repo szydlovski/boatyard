@@ -48,8 +48,8 @@ export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div className="muted" style={{ fontSize: 13, maxWidth: 760, lineHeight: 1.55 }}>
-        {s.kind === "static" ? "Each domain serves the site's files." : "Each domain sends its traffic to a port of this service."} Passify's proxy gets an HTTPS certificate from Let's Encrypt and renews it.
-        {dns && dns.connections.length > 0 ? " Domains in a connected Cloudflare zone get their DNS record from Passify too." : <> Connect Cloudflare in <Link to="/settings/network">Settings</Link> and Passify also creates the DNS records.</>}
+        {s.kind === "static" ? "Each domain serves the site's files." : "Each domain sends its traffic to a port of this service."} Boatyard's proxy gets an HTTPS certificate from Let's Encrypt and renews it.
+        {dns && dns.connections.length > 0 ? " Domains in a connected Cloudflare zone get their DNS record from Boatyard too." : <> Connect Cloudflare in <Link to="/settings/network">Settings</Link> and Boatyard also creates the DNS records.</>}
       </div>
       {rows.length === 0 && (
         <Empty title={closed ? "Not open on the internet" : "No domains"} action={<div style={{ display: "flex", gap: 8 }}>
@@ -130,7 +130,7 @@ export function DomainsTab({ s, e }: { s: Service; e: Edit }) {
                   {isLocalHost(host) ? <>No DNS needed: <span className="mono">.localhost</span> names reach this computer.</> :
                     zone ? (
                       <>
-                        Managed by Passify through <b>{zone.connection}</b> (zone <span className="mono">{zone.zone}</span>).{" "}
+                        Managed by Boatyard through <b>{zone.connection}</b> (zone <span className="mono">{zone.zone}</span>).{" "}
                         {!isSaved ? "The record is created when you save and deploy." :
                           h ? <><DNSPill h={h} /> <span className="muted">{h.state === "ok" || h.state === "created" || h.state === "updated" ? "" : h.message}</span> <TakeOver h={h} /></> : "Checked on the next sync."}
                       </>
@@ -200,7 +200,7 @@ function GetCertificate({ host, again }: { host: string; again: boolean }) {
   };
   return (
     <button type="button" className="btn sm" disabled={busy} onClick={go}
-      title="Passify proves the domain is yours with a DNS record, so this works before the domain points at this server.">
+      title="Boatyard proves the domain is yours with a DNS record, so this works before the domain points at this server.">
       {again ? "Try again" : "Get certificate now"}
     </button>
   );

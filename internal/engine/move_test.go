@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // An undo marks a newer revision as deployed before the old container runs.

@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 type step struct{ Name, State string }
@@ -27,7 +27,7 @@ type event struct {
 	}
 }
 
-// pid is passifyd's process id on this machine, so a kill takes no time.
+// pid is boatyard-server's process id on this machine, so a kill takes no time.
 func (l *lab) pid() (int, error) {
 	out, err := exec.Command("docker", "top", l.Name+"-main", "-eo", "pid,args").Output()
 	if err != nil {
@@ -43,7 +43,7 @@ func (l *lab) pid() (int, error) {
 			return pid, l.ours(pid)
 		}
 	}
-	return 0, fmt.Errorf("passifyd isn't running")
+	return 0, fmt.Errorf("boatyard-server isn't running")
 }
 
 // ours makes sure that a number Docker gave is that process here too: with a
@@ -56,7 +56,7 @@ func (l *lab) ours(pid int) error {
 	cmd, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	group, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
 	if !strings.HasPrefix(string(cmd), "/opt/passify/passifyd") || !strings.Contains(string(group), strings.TrimSpace(string(box))) {
-		return fmt.Errorf("process %d isn't passifyd on this machine: run this where Docker runs", pid)
+		return fmt.Errorf("process %d isn't boatyard-server on this machine: run this where Docker runs", pid)
 	}
 	return nil
 }
@@ -166,7 +166,7 @@ func (l *lab) moments(service string, start func() (string, error)) ([]at, error
 	return out, nil
 }
 
-// killAt starts an operation and kills passifyd at a moment of it. It
+// killAt starts an operation and kills boatyard-server at a moment of it. It
 // returns the operation's id.
 func (l *lab) killAt(service string, m at, start func() (string, error)) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -220,7 +220,7 @@ func (l *lab) midway(when, id string) {
 	}
 }
 
-// back waits for passifyd after a fault and checks that the panel opens.
+// back waits for boatyard-server after a fault and checks that the panel opens.
 func (l *lab) back(when string) bool {
 	time.Sleep(100 * time.Millisecond)
 	if _, err := l.Ready(90 * time.Second); err != nil {

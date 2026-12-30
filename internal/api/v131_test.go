@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
 )
 
 // 1.3.1: create_service reports references that don't resolve, bucket

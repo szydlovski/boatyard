@@ -1,13 +1,13 @@
 // Parts of the panel that load only when they are opened, so the first page
 // comes up sooner. A part shows its skeleton while it loads, and says what to
-// do when it can't: usually Passify was updated while this tab was open.
+// do when it can't: usually Boatyard was updated while this tab was open.
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { SkelPage } from "./loading";
 
 const ahead: (() => Promise<unknown>)[] = [];
 
 // loadPartsWhenIdle fetches the parts one by one after the first page is up,
-// so opening them later doesn't wait, not even while Passify restarts.
+// so opening them later doesn't wait, not even while Boatyard restarts.
 export function loadPartsWhenIdle() {
   const next = () => {
     const load = ahead.shift();
@@ -36,7 +36,7 @@ export function part<K extends string, M extends Record<K, ComponentType<any>>>(
 function LoadFailed() {
   return (
     <div className="error-box load-error" role="alert">
-      <div><b>Couldn't load this part of the panel. </b>Passify may have been updated since you opened this page. Reloading fixes that.</div>
+      <div><b>Couldn't load this part of the panel. </b>Boatyard may have been updated since you opened this page. Reloading fixes that.</div>
       <button type="button" className="btn sm ro-keep" onClick={() => window.location.reload()}>Reload</button>
     </div>
   );

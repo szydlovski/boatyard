@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
-// What Passify keeps on disk for a service, next to its containers: files,
+// What Boatyard keeps on disk for a service, next to its containers: files,
 // builds, the source it built from, and a stack's folder. A stack may have
 // data of its own in that folder (./data:/data), so like a volume it only
-// goes when the owner says so. What Passify wrote there goes always.
+// goes when the owner says so. What Boatyard wrote there goes always.
 
 const composeFileGlob = "*compose*.y*ml"
 
@@ -34,7 +34,7 @@ func (e *Engine) removeFolders(ctx context.Context, serviceID string, purge bool
 	}
 }
 
-// clearStackFolder takes what Passify wrote out of a stack's folder, and
+// clearStackFolder takes what Boatyard wrote out of a stack's folder, and
 // removes the folder when nothing of the stack's own is in it.
 func clearStackFolder(ctx context.Context, root string) error {
 	if !fileExists(root) {
@@ -45,7 +45,7 @@ func clearStackFolder(ctx context.Context, root string) error {
 	}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // a folder the stack closed off: not Passify's
+			return nil // a folder the stack closed off: not Boatyard's
 		}
 		if d.Name() == ".env" && d.Type().IsRegular() {
 			if near, _ := filepath.Glob(filepath.Join(globEscape(filepath.Dir(p)), composeFileGlob)); len(near) > 0 {

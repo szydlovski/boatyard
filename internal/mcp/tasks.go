@@ -31,7 +31,7 @@ type variablesIn struct {
 	Set      map[string]map[string]string `json:"set,omitempty" jsonschema:"values to set per environment: {production: {STRIPE_KEY: '…'}}. Never put a value the user would have to paste here: use require"`
 	Unset    map[string][]string          `json:"unset,omitempty" jsonschema:"variables to remove per environment: {dev: [OLD_NAME]}"`
 	Require  map[string]string            `json:"require,omitempty" jsonschema:"declare required inputs a person fills in on the project's Variables tab: {STRIPE_KEY: 'Secret key from the Stripe dashboard'}"`
-	Generate map[string]map[string]string `json:"generate,omitempty" jsonschema:"have Passify generate random secrets per environment, never shown: {production: {CMS_SECRET: '', IMGPROXY_KEY: 'hex:64'}}. Format token (default), hex, base64 or alphanumeric, optional :length (8-512, default 32; bytes for base64). Names that already have a value keep it"`
+	Generate map[string]map[string]string `json:"generate,omitempty" jsonschema:"have Boatyard generate random secrets per environment, never shown: {production: {CMS_SECRET: '', IMGPROXY_KEY: 'hex:64'}}. Format token (default), hex, base64 or alphanumeric, optional :length (8-512, default 32; bytes for base64). Names that already have a value keep it"`
 	// Transfer covers copy, move, promote and link without seeing values.
 	Transfer map[string]any `json:"transfer,omitempty" jsonschema:"copy, move, promote or link values without revealing them: {mode: copy|move|promote|link, from: {environment, service?}, to: {environment, service?}, names?: [...], rename?, overwrite?, namesOnly?}"`
 }
@@ -94,7 +94,7 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 		}
 		pm := map[string]any{"name": p["name"], "environments": envs}
 		if len(managed) > 0 {
-			// These environments are managed by their passify.json: their
+			// These environments are managed by their boatyard.json: their
 			// services change in the file, not through update_spec.
 			pm["managedByFile"] = managed
 		}
@@ -107,7 +107,7 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 	}
 	var problems []string
 	if err := t.c.JSON(ctx, "GET", "/attention", q, nil, &needs); err != nil {
-		problems = append(problems, "couldn't work out what needs attention: "+err.Error()) // such as a Passify before 2.2
+		problems = append(problems, "couldn't work out what needs attention: "+err.Error()) // such as a Boatyard before 2.2
 	}
 	for _, n := range needs {
 		if n.Kind != "failed" { // listed on their own, as failedLastDay
@@ -129,7 +129,7 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 		}
 	}
 	out := map[string]any{"projects": ps, "services": services}
-	// Which Passify this is, so an agent knows what it can expect: features
+	// Which Boatyard this is, so an agent knows what it can expect: features
 	// newer than this version aren't there.
 	var rel map[string]any
 	if err := t.c.JSON(ctx, "GET", "/system/release", nil, nil, &rel); err == nil {
@@ -142,13 +142,13 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 		}
 		if rel["available"] == true {
 			pv["updateAvailable"] = true
-			problems = append(problems, fmt.Sprintf("Passify %s is out (this server runs %s)", str(rel, "latest"), str(rel, "current")))
+			problems = append(problems, fmt.Sprintf("Boatyard %s is out (this server runs %s)", str(rel, "latest"), str(rel, "current")))
 		}
-		out["passify"] = pv
+		out["boatyard"] = pv
 	} else {
 		var sys map[string]any
 		if err := t.c.JSON(ctx, "GET", "/system", nil, nil, &sys); err == nil {
-			out["passify"] = map[string]any{"version": sys["version"]}
+			out["boatyard"] = map[string]any{"version": sys["version"]}
 		}
 	}
 	var m struct {
@@ -389,7 +389,7 @@ func (t *tools) backups(ctx context.Context, _ *sdk.CallToolRequest, in backupsI
 		out["warning"] = state.Apps.Warning
 	}
 	if svcID == "" && in.Project == "" {
-		out["passify"] = map[string]any{"enabled": state.System["enabled"], "hour": state.System["hour"], "warning": state.System["warning"]}
+		out["boatyard"] = map[string]any{"enabled": state.System["enabled"], "hour": state.System["hour"], "warning": state.System["warning"]}
 	}
 	return jsonResult(Redact(out))
 }
@@ -471,11 +471,11 @@ func (t *tools) ensureProject(ctx context.Context, project, env string) error {
 func stackWhere(st map[string]any) string {
 	path := str(st, "path")
 	if path == "" {
-		path = "passify.json"
+		path = "boatyard.json"
 	}
 	repo := str(st, "repo")
 	if strings.HasPrefix(repo, "upload:") {
-		return path + " (uploaded with passify up)"
+		return path + " (uploaded with boatyard up)"
 	}
 	if b := str(st, "branch"); b != "" {
 		repo += "@" + b

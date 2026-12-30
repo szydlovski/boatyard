@@ -1,4 +1,4 @@
-# Passify
+# Boatyard
 
 A small, opinionated deploy panel for your own servers: Git → Dockerfile (or
 Railpack, with no Dockerfile at all) → container → HTTPS domain, plus static
@@ -13,8 +13,8 @@ See [docs/PLAN.md](docs/PLAN.md) for scope and decisions. The user docs and land
 Needs Go 1.27+, Docker, and `git` on PATH.
 
 ```sh
-go build -o passifyd ./cmd/passifyd
-PASSIFY_HTTP_PORT=18080 PASSIFY_HTTPS_PORT=18443 ./passifyd
+go build -o boatyard-server ./cmd/boatyard-server
+BOATYARD_HTTP_PORT=18080 BOATYARD_HTTPS_PORT=18443 ./boatyard-server
 ```
 
 On first start it creates `data/` with the SQLite database, the master key
@@ -23,41 +23,41 @@ container.
 
 | Variable | Default | |
 |---|---|---|
-| `PASSIFY_DATA` | `data` | state directory |
-| `PASSIFY_LISTEN` | `127.0.0.1:7171` | API and panel address. Keep loopback on any server the internet reaches |
-| `PASSIFY_PROXY_LISTEN` | Docker bridge gateway, same port | where the proxy container reaches the panel when `PASSIFY_LISTEN` is loopback; `off` disables it |
-| `PASSIFY_TRUSTED_PROXIES` | | extra addresses/CIDRs allowed to set `X-Forwarded-For`/`-Proto` (loopback and Passify's own Caddy and cloudflared always are) |
-| `PASSIFY_HTTP_PORT` / `PASSIFY_HTTPS_PORT` | `80` / `443` | public ports |
-| `PASSIFY_ACME_EMAIL` | | Let's Encrypt account email |
-| `PASSIFY_PANEL` | `web/dist` if built | directory of the built panel the daemon serves |
-| `PASSIFY_GITHUB_TOKEN` | | fallback for private repos and ghcr.io; prefer connecting the GitHub App in Settings |
-| `PASSIFY_WEBHOOK_SECRET` | | manual webhooks; the GitHub App brings its own secret |
-| `PASSIFY_CADDY_ADMIN` | | unset: Caddy's admin API is a unix socket in `data/caddy-admin`. Set (e.g. `tcp`, or a URL) to publish it on `127.0.0.1:PASSIFY_ADMIN_PORT` instead, for Docker Desktop. Apps on the edge network can then reconfigure the proxy: development only |
-| `PASSIFY_PROBE_DIRECT` | true in Docker | HTTP health probes by container IP |
+| `BOATYARD_DATA` | `data` | state directory |
+| `BOATYARD_LISTEN` | `127.0.0.1:7171` | API and panel address. Keep loopback on any server the internet reaches |
+| `BOATYARD_PROXY_LISTEN` | Docker bridge gateway, same port | where the proxy container reaches the panel when `BOATYARD_LISTEN` is loopback; `off` disables it |
+| `BOATYARD_TRUSTED_PROXIES` | | extra addresses/CIDRs allowed to set `X-Forwarded-For`/`-Proto` (loopback and Boatyard's own Caddy and cloudflared always are) |
+| `BOATYARD_HTTP_PORT` / `BOATYARD_HTTPS_PORT` | `80` / `443` | public ports |
+| `BOATYARD_ACME_EMAIL` | | Let's Encrypt account email |
+| `BOATYARD_PANEL` | `web/dist` if built | directory of the built panel the daemon serves |
+| `BOATYARD_GITHUB_TOKEN` | | fallback for private repos and ghcr.io; prefer connecting the GitHub App in Settings |
+| `BOATYARD_WEBHOOK_SECRET` | | manual webhooks; the GitHub App brings its own secret |
+| `BOATYARD_CADDY_ADMIN` | | unset: Caddy's admin API is a unix socket in `data/caddy-admin`. Set (e.g. `tcp`, or a URL) to publish it on `127.0.0.1:BOATYARD_ADMIN_PORT` instead, for Docker Desktop. Apps on the edge network can then reconfigure the proxy: development only |
+| `BOATYARD_PROBE_DIRECT` | true in Docker | HTTP health probes by container IP |
 
 ## Running it on a server
 
 One line on a fresh Ubuntu/Debian server (amd64 or arm64):
 
 ```sh
-curl -fsSL https://github.com/szydlovski/passify/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/szydlovski/boatyard/releases/latest/download/install.sh | sudo bash
 ```
 
 It checks the machine first (architecture, memory, disk, whether something
 else holds ports 80/443), installs Docker when missing, downloads the latest
-release's `passifyd` and checks its sha256, and sets up `passify.service`
+release's `boatyard-server` and checks its sha256, and sets up `boatyard.service`
 with a rollback unit. Running it again upgrades in place (the old binary
-stays as `passifyd.prev`). `… | sudo bash -s -- --version X.Y.Z` installs a
-given release, `sudo ./install.sh ./passifyd` a binary you built,
-`PASSIFY_REPO=owner/name` a fork's releases. While the repository is
-private, add a token that can read it: `… | sudo PASSIFY_GITHUB_TOKEN=… bash`.
+stays as `boatyard-server.prev`). `… | sudo bash -s -- --version X.Y.Z` installs a
+given release, `sudo ./install.sh ./boatyard-server` a binary you built,
+`BOATYARD_REPO=owner/name` a fork's releases. While the repository is
+private, add a token that can read it: `… | sudo BOATYARD_GITHUB_TOKEN=… bash`.
 
-**Updates.** Server → Passify shows when a newer release is out and installs
+**Updates.** Server → Boatyard shows when a newer release is out and installs
 it (download, checksum, a `--version` check, swap, restart; a version that
-doesn't start is put back by `passify-rollback.service`). Tick **Install new
-releases automatically** to let Passify do it once a day in an hour you
+doesn't start is put back by `boatyard-rollback.service`). Tick **Install new
+releases automatically** to let Boatyard do it once a day in an hour you
 pick, but only when nothing is running, the last restore drill passed and a
-fresh backup of Passify succeeded right before; otherwise it waits a day and
+fresh backup of Boatyard succeeded right before; otherwise it waits a day and
 says why (and alerts once per version). Development builds never update
 themselves. Agents on other servers follow the main server's version by
 themselves.
@@ -69,13 +69,13 @@ the internet over plain HTTP. Reach it one of two ways:
 - **SSH tunnel:** `ssh -L 7171:127.0.0.1:7171 you@server`, then open
   http://localhost:7171.
 - **HTTPS domain:** set a panel domain in Settings. Caddy serves it with a
-  certificate and reaches passifyd on the Docker bridge address
-  (`PASSIFY_PROXY_LISTEN`), which only containers on the server can reach.
+  certificate and reaches boatyard-server on the Docker bridge address
+  (`BOATYARD_PROXY_LISTEN`), which only containers on the server can reach.
   If a host firewall (ufw) blocks traffic from containers to the host, allow
   the edge network to port 7171.
 
-Only loopback, Passify's Caddy and cloudflared containers, and
-`PASSIFY_TRUSTED_PROXIES` may say who the client is (`X-Forwarded-For`) or
+Only loopback, Boatyard's Caddy and cloudflared containers, and
+`BOATYARD_TRUSTED_PROXIES` may say who the client is (`X-Forwarded-For`) or
 that it used HTTPS (`X-Forwarded-Proto`); from anyone else those headers are
 ignored. The sign-in backoff follows the real client address, so someone
 else's wrong tokens don't lock you out.
@@ -89,15 +89,15 @@ one status each: Working, Local (`*.localhost`), DNS not managed, Stopped, or
 a DNS problem. Open a domain for its routes (several services can share a
 host; the longest matching path wins), HTTPS and DNS records. A domain works
 once its DNS points at the server; Let's Encrypt certificates follow on their
-own. With Cloudflare connected, Passify writes the records.
+own. With Cloudflare connected, Boatyard writes the records.
 
 **Platform domain** (Settings → Server). Set one, say `apps.example.com`,
 and every routed service also answers at
 `<service>-<environment>-<project>.apps.example.com`, with no DNS work per
-service: Passify keeps one `*.apps.example.com` record (DNS only, not
+service: Boatyard keeps one `*.apps.example.com` record (DNS only, not
 proxied) in the connected Cloudflare zone and gets one wildcard certificate
 from Let's Encrypt through a DNS challenge, renewed 30 days before it
-expires (`PASSIFY_ACME_EMAIL` sets the ACME contact). A service can use only
+expires (`BOATYARD_ACME_EMAIL` sets the ACME contact). A service can use only
 its platform address: Domains → Add platform address. Copies of an
 environment and previews get their addresses here.
 
@@ -137,7 +137,7 @@ Integrations → Storage and picked by each system. Both may share one bucket
 (files go under `<prefix>system/` and `<prefix>apps/`). **Copy the backup key off the server** (Backups → Show key):
 without it the backups can't be read.
 
-- **Passify itself**, automatic: every night (03:00 server time by default)
+- **Boatyard itself**, automatic: every night (03:00 server time by default)
   a consistent copy of its data directory (`passify.db` via SQLite's
   `VACUUM INTO`, `master.key`, `api-token`, …). The last 3 runs stay in
   `data/backups/system/` as a best effort; pick a storage location so they survive
@@ -155,23 +155,23 @@ without it the backups can't be read.
 Restoring:
 
 ```sh
-# Passify on a new server, from its data archive (system/<run>/data.tar.gz.pfyb)
-sudo systemctl stop passify
-sudo /opt/passify/passifyd backup restore-data -key key.txt -force data.tar.gz.pfyb /opt/passify/data
-sudo systemctl start passify
+# Boatyard on a new server, from its data archive (system/<run>/data.tar.gz.pfyb)
+sudo systemctl stop boatyard
+sudo /opt/boatyard/boatyard-server backup restore-data -key key.txt -force data.tar.gz.pfyb /opt/boatyard/data
+sudo systemctl start boatyard
 # then deploy the services, and restore their databases and volumes from the
 # Backups page (try a database into a new one first; stop a service before
 # restoring its volume)
 
 # any single file, for pg_restore or tar
-passifyd backup decrypt -key key.txt pg-acme.production.db-db.dump.pfyb db.dump
+boatyard-server backup decrypt -key key.txt pg-acme.production.db-db.dump.pfyb db.dump
 ```
 
 **Restore drills** (Backups → Restore drills) prove that backups come back.
-Every Sunday at 05:00 (adjustable) and on demand (`passify drill run`),
-Passify takes the newest copy of every backed-up file, reads it from S3 when
+Every Sunday at 05:00 (adjustable) and on demand (`boatyard drill run`),
+Boatyard takes the newest copy of every backed-up file, reads it from S3 when
 the run went offsite (the copy that matters once the server is gone),
-decrypts it and restores it somewhere harmless: Passify's data archive is
+decrypts it and restores it somewhere harmless: Boatyard's data archive is
 unpacked to a temporary folder, its database must pass SQLite's integrity
 check and every stored secret must open with the restored master key;
 database dumps load into a throwaway server of the same engine and version
@@ -183,13 +183,13 @@ Postgres, MariaDB and MongoDB before it publishes anything.
 
 **More servers** (Servers → Other servers → Add server). Other machines run
 the same binary as an agent; Add server prints a one-line install
-(`install.sh --agent <panel> <token> <binary>`, a `passify-agent` systemd
-unit) and the plain `passifyd agent -server … -token …` command. An agent
+(`install.sh --agent <panel> <token> <binary>`, a `boatyard-agent` systemd
+unit) and the plain `boatyard-server agent -server … -token …` command. An agent
 reports how it and its containers do every 15 s, and joins a
 WireGuard mesh with the main server and every other agent:
 
 - **Placement.** A service's Settings → Server (or `"server": "<name>"` in
-  its spec or `passify.json`, or `passify move <service> <server>`) runs an
+  its spec or `boatyard.json`, or `boatyard move <service> <server>`) runs an
   app, worker, database or bucket there. Compose stacks and static sites stay
   on the main server. The main server still builds images (they reach the
   other server through a registry only the mesh can pull from) and still
@@ -207,7 +207,7 @@ WireGuard mesh with the main server and every other agent:
   database, bucket or anything with volumes doesn't move by a spec edit:
   back it up, create a new service on the other server and restore there.
 - **The mesh** is `10.209.0.0/16` on interface `passify0`: the kernel's
-  WireGuard when there is one, otherwise WireGuard built into passifyd.
+  WireGuard when there is one, otherwise WireGuard built into boatyard-server.
   Each server's Mesh card sets its UDP port (default 51820) and the
   `host:port` others send to over IPv4 and IPv6; empty ones are detected
   (public addresses on its interfaces, or where its reports come from).
@@ -216,24 +216,24 @@ WireGuard mesh with the main server and every other agent:
   reachable side is enough: a server behind NAT calls out and keeps the
   tunnel open. The agent's control API (Docker, probes, relays) listens only
   on its mesh address and needs a key only the main server has. Agents need
-  root, Docker and `ip` (iproute2). Where iptables is present, Passify
+  root, Docker and `ip` (iproute2). Where iptables is present, Boatyard
   inserts `INPUT` rules for the WireGuard port and for traffic arriving on
   `passify0`, so a default-deny firewall such as ufw doesn't cut the mesh;
   a cloud provider's firewall still needs the UDP port opened by hand.
-  `PASSIFY_MESH=off` turns it all off.
-- Servers list in the CLI: `passify machines`.
+  `BOATYARD_MESH=off` turns it all off.
+- Servers list in the CLI: `boatyard machines`.
 
 **Log history** (Settings → Integrations → Log history). The Logs tab
 streams recent output from Docker (`json-file`, 10 MB × 3 per container).
 For history across restarts and deploys, one click deploys
 [Vector](https://vector.dev) and [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/)
 as services of a `logs` project (or Vector alone, shipping to your own
-VictoriaLogs or Loki). Vector reads the Docker logs of every Passify
+VictoriaLogs or Loki). Vector reads the Docker logs of every Boatyard
 container, and each service's Logs tab gets a History view that searches
-them. Passify itself stores no logs.
+them. Boatyard itself stores no logs.
 
 **Notifications** (Settings → Notifications). The panel is a PWA: in each
-browser where you press "Turn on notifications" (on iPhone, add Passify to
+browser where you press "Turn on notifications" (on iPhone, add Boatyard to
 the Home Screen first) alerts arrive as Web Push notifications, encrypted
 for that browser and signed with the server's own VAPID key, so no account
 with a notification service is needed. Push needs the panel on HTTPS (its
@@ -243,10 +243,10 @@ rollbacks and restarts, failed backups, and less than 10 % free disk on the
 data or Docker disk. "Send a test notification" sends one to every device,
 email and webhook and shows how each went, so you can check your phone from
 your computer. **Image cleanup** runs daily (and from
-a server's page, or with `passify disk clean`): it keeps the image each service
-runs plus the two before it, and removes older ones that Passify built or
+a server's page, or with `boatyard disk clean`): it keeps the image each service
+runs plus the two before it, and removes older ones that Boatyard built or
 downloaded, dangling images, and build cache that is unused for a week or
-beyond a tenth of the disk. The page and `passify disk` show what fills it.
+beyond a tenth of the disk. The page and `boatyard disk` show what fills it.
 
 ## Metrics
 
@@ -267,7 +267,7 @@ Every request the proxy serves is counted per service from Caddy's access
 log: requests by status class, server-error rate, bandwidth, latency (p50,
 p95, p99 from a histogram), unique visitors, top paths (ids grouped as
 `:id`) and referring sites. The service's **Traffic** tab and the project's
-Traffic tab chart it over 1 hour to 30 days; `passify traffic
+Traffic tab chart it over 1 hour to 30 days; `boatyard traffic
 acme.production.web` prints it. Nothing leaves the server and no addresses
 are stored: visitors are a HyperLogLog sketch per day over a hash salted
 with a random value that is thrown away after two days. Bots and scripts are
@@ -277,10 +277,10 @@ Settings → Server turns it off.
 
 ## Appearance
 
-Running several Passify instances for different purposes? Give each its own
+Running several Boatyard instances for different purposes? Give each its own
 look in **Settings → Appearance**: a name (shown in the sidebar, the browser
 tab, the sign-in page, the installed app and alert emails, whose subject
-starts with `[name]`), an icon (the Passify mark, one or two letters on a
+starts with `[name]`), an icon (the Boatyard mark, one or two letters on a
 color, or an uploaded image), and one of two themes, **Graphite** (dark) or
 **Paper** (light), adjusted with an accent color and spacing and corner
 sliders. Changes preview on the whole panel before you save them. The look is
@@ -297,7 +297,7 @@ served inside the page, so it is right from the first paint;
   expressions in the server's time zone (`CRON_TZ=…` to pick another) or
   `@hourly`/`@daily`/`@every 10m`. A run still going makes the next skip.
   The Cron jobs tab shows the last runs with logs and has Run now;
-  `passify jobs <service>` and `passify jobs run <service> <job>` too. A
+  `boatyard jobs <service>` and `boatyard jobs run <service> <job>` too. A
   failed run sends the "operation failed" alert.
 - **Pre-deploy** (`"preDeploy": "npx prisma migrate deploy"`) runs once per
   deploy, in a one-off container of the new image, before it gets traffic. If
@@ -308,9 +308,9 @@ served inside the page, so it is right from the first paint;
 ## TCP ports
 
 `"ports": [{"port": 5432, "public"?: 21001, "public6"?: 5432}]` publishes a
-container port as raw TCP: passifyd listens and forwards each connection to
+container port as raw TCP: boatyard-server listens and forwards each connection to
 the running container, so deploys switch over without closing the port.
-Leave `public` out and Passify picks one: from the IPv4 ranges in **Settings →
+Leave `public` out and Boatyard picks one: from the IPv4 ranges in **Settings →
 Server → TCP ports** when you set them, else the container's own port when
 free. On a NAT server, list the ports your provider forwards there (with the
 outside number when the NAT maps them differently, e.g. 40000-40019 →
@@ -328,8 +328,8 @@ the bucket's files read-only to anyone, like a CDN. Its data volume is backed
 up like any other.
 
 `{"kind": "database", "database": {"engine": "postgres", "shared": true}}` is
-a shared database: a database and login of its own (named by Passify) on one
-Postgres server Passify runs for the whole instance (`passify-postgres`,
+a shared database: a database and login of its own (named by Boatyard) on one
+Postgres server Boatyard runs for the whole instance (`passify-postgres`,
 created on first use, joined to each environment as
 `shared-postgres.internal`). Cheap, but it shares that server's resources,
 version and restarts; `connections` caps its logins (default 20). Fixed once
@@ -388,7 +388,7 @@ GET  /api/v1/events                     (SSE: operation updates and log lines)
 
 A rollback whose build is still on the server is instant: nothing is fetched
 or built. An app starts the earlier image (health check, then traffic); a
-static site only points the proxy at the earlier build. Passify keeps the
+static site only points the proxy at the earlier build. Boatyard keeps the
 last five builds of each static site and a few images per app.
 
 Errors always look like
@@ -396,12 +396,12 @@ Errors always look like
 
 ## MCP server for agents
 
-passifyd serves MCP over Streamable HTTP at `/mcp`. To connect an assistant,
-give it the address, e.g. `https://passify.example.com/mcp` (the Agents page
+boatyard-server serves MCP over Streamable HTTP at `/mcp`. To connect an assistant,
+give it the address, e.g. `https://boatyard.example.com/mcp` (the Agents page
 shows yours):
 
 - Claude: Settings → Connectors → Add custom connector.
-- Claude Code: `claude mcp add --transport http passify https://passify.example.com/mcp`.
+- Claude Code: `claude mcp add --transport http boatyard https://boatyard.example.com/mcp`.
 
 The assistant registers itself and sends you to the panel to approve it
 (OAuth 2.1: dynamic client registration, authorization code with PKCE).
@@ -426,22 +426,22 @@ that calls operations itself (`api.call(name, args, body)`, `api.wait(op)`),
 sandboxed, with a time limit. Destructive operations need `confirm=true` (or
 `allowDestructive` for a script).
 
-`passify-mcp` is the same server over stdio, for local use:
+`boatyard-mcp` is the same server over stdio, for local use:
 
 ```sh
-go build -o passify-mcp ./cmd/passify-mcp     # passify-mcp.exe on Windows
+go build -o boatyard-mcp ./cmd/boatyard-mcp     # boatyard-mcp.exe on Windows
 ```
 
-Configuration (environment or flags): `PASSIFY_URL` (default
-`http://127.0.0.1:7171`), and the token from `PASSIFY_TOKEN`, a file in
-`PASSIFY_TOKEN_FILE`, or `$PASSIFY_DATA/api-token` (`PASSIFY_DATA` defaults to
+Configuration (environment or flags): `BOATYARD_URL` (default
+`http://127.0.0.1:7171`), and the token from `BOATYARD_TOKEN`, a file in
+`BOATYARD_TOKEN_FILE`, or `$BOATYARD_DATA/api-token` (`BOATYARD_DATA` defaults to
 `data`, relative to where the server starts, so give an absolute path).
 
 Claude Code:
 
 ```sh
-claude mcp add passify --scope user \
-  --env PASSIFY_DATA=/path/to/passify/data -- /path/to/passify/passify-mcp
+claude mcp add boatyard --scope user \
+  --env BOATYARD_DATA=/path/to/boatyard/data -- /path/to/boatyard/boatyard-mcp
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -449,9 +449,9 @@ Claude Desktop (`claude_desktop_config.json`):
 ```json
 {
   "mcpServers": {
-    "passify": {
-      "command": "C:\\path\\to\\passify\\passify-mcp.exe",
-      "env": { "PASSIFY_DATA": "C:\\path\\to\\passify\\data" }
+    "boatyard": {
+      "command": "C:\\path\\to\\boatyard\\boatyard-mcp.exe",
+      "env": { "BOATYARD_DATA": "C:\\path\\to\\boatyard\\data" }
     }
   }
 }
@@ -459,9 +459,9 @@ Claude Desktop (`claude_desktop_config.json`):
 
 Everything it starts shows up in Deployments with actor "Claude via MCP".
 
-## Stack file (passify.json)
+## Stack file (boatyard.json)
 
-A repository can describe its services in `passify.json` at its root. Each
+A repository can describe its services in `boatyard.json` at its root. Each
 service is a spec in the API's shape; the file sets only the fields it names,
 so what you add in the panel (a custom domain, a variable holding a secret)
 stays. Variables merge by name. Secrets never go in the file: name them as
@@ -487,17 +487,17 @@ stays. Variables merge by name. Secrets never go in the file: name them as
 ```
 
 Services that build from source build from the repository the file is in
-(or the folder `passify up` sent). `${{web.url}}` is a web service's public
+(or the folder `boatyard up` sent). `${{web.url}}` is a web service's public
 address, so services can point at each other in every environment and preview.
 
 - **Follow it.** On an environment's Services tab: follow a repository's
-  passify.json, review the plan (create, update with the diff, inputs still
+  boatyard.json, review the plan (create, update with the diff, inputs still
   missing) and apply it. With auto on, a push that changes the file applies
   it and deploys what changed. A pull request that edits the file gets a
   preview with the edit: services whose part changed build from the pull
   request, new ones are created, custom hosts become generated ones.
-- **Export.** Writes passify.json from what an environment runs, with
-  references and input names only; it lists what stays in Passify
+- **Export.** Writes boatyard.json from what an environment runs, with
+  references and input names only; it lists what stays in Boatyard
   (passwords, build secrets, variables holding values).
 - **From repo.** A service's settings say which fields come from the file:
   editing those in the panel lasts until the next apply.
@@ -507,56 +507,56 @@ address, so services can point at each other in every environment and preview.
 
 ## CLI
 
-`passify` signs in to a server once through the browser (the same OAuth flow,
+`boatyard` signs in to a server once through the browser (the same OAuth flow,
 with a one-off listener on 127.0.0.1) and keeps a token per server in your
 config directory. Release pages carry builds for Linux, macOS and Windows.
 
 ```sh
-go build -o passify ./cmd/passify
-passify login https://passify.example.com
-passify status                      # services and what needs attention
-passify deploy acme.production.api  # follows the deploy log; --rebuild, --no-wait
-passify logs acme.production.api -f
-passify domains acme.production.api # its domains; domains add|remove <service> <host>
-passify vars acme                   # set or missing per environment, never values
-passify vars set acme production MODE=live
-passify op --list volumes           # any operation in the API catalog…
-passify op services.volumes id=acme.production.api
-passify run copy-vars.js            # a script: api.call(name, args, body)
-passify api GET /api/v1/system      # a raw request
+go build -o boatyard ./cmd/boatyard
+boatyard login https://boatyard.example.com
+boatyard status                      # services and what needs attention
+boatyard deploy acme.production.api  # follows the deploy log; --rebuild, --no-wait
+boatyard logs acme.production.api -f
+boatyard domains acme.production.api # its domains; domains add|remove <service> <host>
+boatyard vars acme                   # set or missing per environment, never values
+boatyard vars set acme production MODE=live
+boatyard op --list volumes           # any operation in the API catalog…
+boatyard op services.volumes id=acme.production.api
+boatyard run copy-vars.js            # a script: api.call(name, args, body)
+boatyard api GET /api/v1/system      # a raw request
 
 # the local loop, from a project folder
-passify link acme --create          # this folder is acme.production (.passify/link.json)
-passify up                          # upload the folder, apply its passify.json, follow the deploys
-passify up --plan                   # what it would change
-passify run -- npm run dev          # a local command with the service's variables
-passify env pull                    # the same variables into .env
-passify stack export -o passify.json
-passify stack link acme/app --branch main
-passify templates                   # then: passify new umami stats
+boatyard link acme --create          # this folder is acme.production (.boatyard/link.json)
+boatyard up                          # upload the folder, apply its boatyard.json, follow the deploys
+boatyard up --plan                   # what it would change
+boatyard run -- npm run dev          # a local command with the service's variables
+boatyard env pull                    # the same variables into .env
+boatyard stack export -o boatyard.json
+boatyard stack link acme/app --branch main
+boatyard templates                   # then: boatyard new umami stats
 ```
 
-`passify up` needs no Git: it packs the folder (leaving out `.git`,
+`boatyard up` needs no Git: it packs the folder (leaving out `.git`,
 `node_modules`, `.env` files and whatever `.gitignore`, `.dockerignore` or
-`.passifyignore` name), uploads it, and builds on the server exactly as from
-a clone. A folder without passify.json deploys as one service: its Dockerfile
+`.boatyardignore` name), uploads it, and builds on the server exactly as from
+a clone. A folder without boatyard.json deploys as one service: its Dockerfile
 (port from `EXPOSE`), a static site if it is only files, else Railpack.
-`passify run` and `env pull` get values with references resolved; a database
+`boatyard run` and `env pull` get values with references resolved; a database
 host is its name on the server's private network, so open a tunnel to reach it
 from your machine. Agents through MCP see those values hidden.
 
 The CLI's token opens the whole API, like the panel, so the consent page
-says so. In CI, set `PASSIFY_SERVER` and `PASSIFY_TOKEN` (the API token)
+says so. In CI, set `BOATYARD_SERVER` and `BOATYARD_TOKEN` (the API token)
 instead of signing in. Add `--json` for machine-readable output.
 
 ## Layout
 
 ```
-cmd/passifyd        daemon entry point
-cmd/passify         the CLI
-cmd/passify-mcp     MCP server for agents over stdio (passifyd serves /mcp)
+cmd/boatyard-server        daemon entry point
+cmd/boatyard         the CLI
+cmd/boatyard-mcp     MCP server for agents over stdio (boatyard-server serves /mcp)
 internal/spec       service spec, validation, plan diff
-internal/stack      passify.json: parse, overlay on specs, export, templates
+internal/stack      boatyard.json: parse, overlay on specs, export, templates
 internal/store      SQLite state, revisions, operations
 internal/ops        operation runner and event hub
 internal/engine     Docker: build, deploy, health, compose, routes
@@ -564,6 +564,6 @@ internal/proxy      Caddy config rendering and admin API
 internal/api        HTTP API, OAuth for MCP clients, GitHub webhook
 internal/catalog    every API operation by name, for the MCP and the CLI
 internal/mcp        MCP tools over the HTTP API
-internal/cli        the passify command
+internal/cli        the boatyard command
 internal/metrics    server metrics history and alert rules
 ```

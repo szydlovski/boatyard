@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/httpx"
-	"passify/internal/oidc"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/httpx"
+	"boatyard/internal/oidc"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func testStore(t *testing.T) *store.Store {
@@ -305,18 +305,18 @@ func idToken(claims string) string {
 }
 
 func TestCheckIDToken(t *testing.T) {
-	c := &oidc.Settings{Name: "Pipeville ID", Issuer: "https://id.example", ClientID: "passify", AllowAnyone: true}
+	c := &oidc.Settings{Name: "Pipeville ID", Issuer: "https://id.example", ClientID: "boatyard", AllowAnyone: true}
 	now := time.Unix(1000, 0)
-	good := `{"iss":"https://id.example","sub":"u1","aud":"passify","exp":2000,"nonce":"n1","email":"a@b.c","groups":["admin"]}`
+	good := `{"iss":"https://id.example","sub":"u1","aud":"boatyard","exp":2000,"nonce":"n1","email":"a@b.c","groups":["admin"]}`
 	if cl, _, err := oidc.CheckIDToken(idToken(good), c, "n1", now); err != nil || cl.Email != "a@b.c" {
 		t.Fatalf("good token refused: %v", err)
 	}
 	bad := map[string]string{
-		"issuer":   `{"iss":"https://evil","sub":"u1","aud":"passify","exp":2000,"nonce":"n1"}`,
+		"issuer":   `{"iss":"https://evil","sub":"u1","aud":"boatyard","exp":2000,"nonce":"n1"}`,
 		"audience": `{"iss":"https://id.example","sub":"u1","aud":["other"],"exp":2000,"nonce":"n1"}`,
-		"azp":      `{"iss":"https://id.example","sub":"u1","aud":["passify","x"],"azp":"x","exp":2000,"nonce":"n1"}`,
-		"expired":  `{"iss":"https://id.example","sub":"u1","aud":"passify","exp":10,"nonce":"n1"}`,
-		"nonce":    `{"iss":"https://id.example","sub":"u1","aud":"passify","exp":2000,"nonce":"n2"}`,
+		"azp":      `{"iss":"https://id.example","sub":"u1","aud":["boatyard","x"],"azp":"x","exp":2000,"nonce":"n1"}`,
+		"expired":  `{"iss":"https://id.example","sub":"u1","aud":"boatyard","exp":10,"nonce":"n1"}`,
+		"nonce":    `{"iss":"https://id.example","sub":"u1","aud":"boatyard","exp":2000,"nonce":"n2"}`,
 	}
 	for name, claims := range bad {
 		if _, _, err := oidc.CheckIDToken(idToken(claims), c, "n1", now); err == nil {
@@ -338,7 +338,7 @@ func TestSavingProviderNeedsGroups(t *testing.T) {
 	s := testServer(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("PUT", "/api/v1/auth/oidc", strings.NewReader(
-		`{"issuer":"https://id.example","clientId":"passify","clientSecret":"x","groups":[" "]}`))
+		`{"issuer":"https://id.example","clientId":"boatyard","clientSecret":"x","groups":[" "]}`))
 	s.wrap(s.putOIDC).ServeHTTP(rec, req)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "groups_required") {
 		t.Fatalf("saved without groups: %d %s", rec.Code, rec.Body)

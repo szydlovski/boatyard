@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/oidc"
-	"passify/internal/routetest"
-	"passify/internal/store"
+	"boatyard/internal/oidc"
+	"boatyard/internal/routetest"
+	"boatyard/internal/store"
 )
 
 func newViewerToken(t *testing.T, s *Server, h http.Handler) string {

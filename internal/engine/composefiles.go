@@ -20,8 +20,8 @@ import (
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 // A stack may mount folders of its checkout and write there. What a deploy
@@ -49,7 +49,7 @@ func realPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// ownFiles names what Passify reads itself that a writable mount of w would
+// ownFiles names what Boatyard reads itself that a writable mount of w would
 // open to the stack, "" when there is nothing.
 func (at stackPlace) ownFiles(w string) string {
 	w = realPath(w)
@@ -62,7 +62,7 @@ func (at stackPlace) ownFiles(w string) string {
 		}
 	}
 	if filepath.Dir(w) == realPath(at.dir) && strings.HasPrefix(filepath.Base(w), "passify.") {
-		return "a file Passify wrote"
+		return "a file Boatyard wrote"
 	}
 	return ""
 }
@@ -256,7 +256,7 @@ func (x *Engine) checkLinks(ctx context.Context, s store.Service, config []byte)
 }
 
 // checkRunning refuses a deploy while the stack that runs, from an older
-// version of Passify, can change the files the deploy is about to read. It
+// version of Boatyard, can change the files the deploy is about to read. It
 // returns the places it can write to. x is where the stack goes.
 func (e *Engine) checkRunning(ctx context.Context, x *Engine, s store.Service, file string) ([]string, error) {
 	writes, err := e.stackWrites(ctx, s, true)
@@ -289,7 +289,7 @@ func (e *Engine) composeFileArgs(s store.Service, dir, file string) []string {
 }
 
 // byName reports whether a command must go by the stack's containers alone:
-// an older version of Passify started them with a checkout they can write
+// an older version of Boatyard started them with a checkout they can write
 // to, and no checked copy of the file.
 func (e *Engine) byName(ctx context.Context, s store.Service) bool {
 	if s.Spec.Compose.Host || fileExists(filepath.Join(e.composeRoot(s), checkedFile)) {
@@ -307,7 +307,7 @@ func writeNew(path string, data []byte) error {
 	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() {
 		mode = fi.Mode().Perm()
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".passify-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".boatyard-*")
 	if err != nil {
 		return err
 	}
@@ -328,7 +328,7 @@ var (
 )
 
 // ownGit makes root/repo/.git a folder with nothing but the history in it. A
-// stack with host access, or one an older version of Passify started, could
+// stack with host access, or one an older version of Boatyard started, could
 // write there, and git runs the hooks and programs that its folder names. So
 // this comes before git reads the checkout's files, each time.
 func ownGit(ctx context.Context, root string) error {

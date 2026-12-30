@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/tar"
+	"boatyard/internal/sqlitefile"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -12,18 +13,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"passify/internal/sqlitefile"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/s3"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/s3"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // fakeEngine stands in for the engine: dumps are fixed bytes per database,
@@ -228,7 +228,7 @@ func setup(t *testing.T) env {
 	return env{dir: dir, st: st, box: box, m: m, eng: eng, db: svc.ID, app: app.ID}
 }
 
-// reopen is what a restart of Passify does.
+// reopen is what a restart of Boatyard does.
 func (e *env) reopen(t *testing.T) {
 	t.Helper()
 	m, err := New(e.st, e.eng, e.dir, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -253,7 +253,7 @@ func testStorage(t *testing.T, m *Manager, url string) string {
 	return l.ID
 }
 
-// The whole path for Passify itself: back up, lose the server, restore the
+// The whole path for Boatyard itself: back up, lose the server, restore the
 // data directory from the off-server copy with nothing but the backup key,
 // and read the sealed secrets again. No app data is in it.
 func TestSystemBackupAndRestore(t *testing.T) {
@@ -416,7 +416,7 @@ func TestAppBackupsAreOptIn(t *testing.T) {
 	if verifyTarGz(bytes.NewReader(e.eng.restored["vol:uploads"])) != nil {
 		t.Fatal("volume did not round-trip")
 	}
-	// Passify's own system never saw them.
+	// Boatyard's own system never saw them.
 	if runs, _ := e.m.Runs(ctx, System); len(runs) != 0 {
 		t.Fatalf("system history %+v", runs)
 	}
@@ -489,7 +489,7 @@ func TestLocalRetentionAndOpenGuards(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(e.m.runDir(Apps, "20261130-030000")); err != nil {
-		t.Error("pruning Passify's backups removed an app backup")
+		t.Error("pruning Boatyard's backups removed an app backup")
 	}
 	for _, bad := range [][2]string{{"../x", "data.tar.gz.pfyb"}, {"20261203-030000", "../../master.key"}, {"20261203-030000", "master.key"}} {
 		if _, err := e.m.Open(context.Background(), System, bad[0], bad[1]); err == nil {

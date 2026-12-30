@@ -1,7 +1,7 @@
-// Package logs is the log history integration. Passify stores no logs: the
+// Package logs is the log history integration. Boatyard stores no logs: the
 // panel reads recent output straight from Docker. For history across
 // restarts and deploys, Vector reads the same Docker logs and ships them to
-// VictoriaLogs (run by Passify, or one you already have) or to Loki, and the
+// VictoriaLogs (run by Boatyard, or one you already have) or to Loki, and the
 // panel searches them there.
 package logs
 
@@ -27,7 +27,7 @@ const (
 	Loki         = "loki"
 )
 
-// Images Passify runs for the integration.
+// Images Boatyard runs for the integration.
 const (
 	VectorImage       = "timberio/vector:0.63.0-alpine"
 	VictoriaLogsImage = "victoriametrics/victoria-logs:v1.56.0"
@@ -38,7 +38,7 @@ const (
 // Config is the saved integration.
 type Config struct {
 	Store string `json:"store"` // victorialogs or loki
-	// URL of a store you run elsewhere; empty means Passify runs
+	// URL of a store you run elsewhere; empty means Boatyard runs
 	// VictoriaLogs itself in the logs project.
 	URL       string `json:"url,omitempty"`
 	Retention string `json:"retention,omitempty"` // managed VictoriaLogs, e.g. "30d"
@@ -59,7 +59,7 @@ func (c *Config) Normalize() error {
 	case c.Store != VictoriaLogs && c.Store != Loki:
 		return errors.New(`store must be "victorialogs" or "loki"`)
 	case c.Store == Loki && c.URL == "":
-		return errors.New("Loki needs the URL of your Loki server; Passify only runs VictoriaLogs itself")
+		return errors.New("Loki needs the URL of your Loki server; Boatyard only runs VictoriaLogs itself")
 	}
 	if c.URL != "" {
 		u, err := url.Parse(c.URL)
@@ -79,15 +79,15 @@ func (c *Config) Normalize() error {
 	return nil
 }
 
-// Managed reports whether Passify runs the store itself.
+// Managed reports whether Boatyard runs the store itself.
 func (c Config) Managed() bool { return c.URL == "" }
 
-// VectorConfig is Vector's configuration: every Passify container's
+// VectorConfig is Vector's configuration: every Boatyard container's
 // output, with its service, project and environment, shipped to the store.
 // storeURL is where Vector reaches the store.
 func VectorConfig(c Config, storeURL string) string {
 	var b strings.Builder
-	b.WriteString(`# Written by Passify. Edits are replaced when log history is set up again.
+	b.WriteString(`# Written by Boatyard. Edits are replaced when log history is set up again.
 data_dir: /var/lib/vector
 api:
   enabled: false

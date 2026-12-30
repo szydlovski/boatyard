@@ -8,14 +8,14 @@ import (
 )
 
 // dialTimeout covers a device's way onto the Tailscale network right after
-// Passify starts, too.
+// Boatyard starts, too.
 const dialTimeout = 30 * time.Second
 
 type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
 var dialer atomic.Pointer[dialFunc]
 
-// SetDial says how connections to storage locations are made: Passify's own
+// SetDial says how connections to storage locations are made: Boatyard's own
 // way onto the Tailscale network, which a NAS at home may be on.
 func SetDial(fn func(ctx context.Context, network, addr string) (net.Conn, error)) {
 	f := dialFunc(fn)

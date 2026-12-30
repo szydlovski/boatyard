@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/dns"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/dns"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 // fakeCF is just enough of Cloudflare's API for one zone.

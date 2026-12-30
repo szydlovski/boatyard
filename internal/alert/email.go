@@ -23,7 +23,7 @@ import (
 // EmailConfig sends alerts by email, through an SMTP server or Resend.
 type EmailConfig struct {
 	Provider string      `json:"provider"` // smtp, resend
-	From     string      `json:"from"`     // "Passify <alerts@example.com>"
+	From     string      `json:"from"`     // "Boatyard <alerts@example.com>"
 	To       []string    `json:"to"`
 	SMTP     *SMTPConfig `json:"smtp,omitempty"`
 	// ResendAPIKey is a Resend API key (re_…) allowed to send from From's domain.
@@ -109,17 +109,17 @@ func (c *EmailConfig) prepare(old *EmailConfig) error {
 func subjectOf(a Alert) string {
 	name := a.Instance
 	if name == "" {
-		name = "Passify"
+		name = "Boatyard"
 	}
 	return "[" + name + "] " + a.Title
 }
 
-// instanceLabel names the sender in the footer: "Passify", or "Ops (Passify)".
+// instanceLabel names the sender in the footer: "Boatyard", or "Ops (Boatyard)".
 func instanceLabel(a Alert) string {
-	if a.Instance == "" || a.Instance == "Passify" {
-		return "Passify"
+	if a.Instance == "" || a.Instance == "Boatyard" {
+		return "Boatyard"
 	}
-	return a.Instance + " (Passify)"
+	return a.Instance + " (Boatyard)"
 }
 
 func textOf(a Alert) string {
@@ -155,7 +155,7 @@ func message(from string, to []string, subject, body string) []byte {
 	var b bytes.Buffer
 	id := make([]byte, 12)
 	_, _ = rand.Read(id)
-	domain := "passify"
+	domain := "boatyard"
 	if a, err := mail.ParseAddress(from); err == nil {
 		if _, d, ok := strings.Cut(a.Address, "@"); ok {
 			domain = d
@@ -206,7 +206,7 @@ func sendSMTP(ctx context.Context, s SMTPConfig, from string, to []string, msg [
 		return err
 	}
 	defer c.Close()
-	if err := c.Hello("passify"); err != nil {
+	if err := c.Hello("boatyard"); err != nil {
 		return err
 	}
 	if s.Security == "starttls" {

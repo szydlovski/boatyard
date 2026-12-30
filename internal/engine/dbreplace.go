@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // Restoring over a database people use. A backup that doesn't load must

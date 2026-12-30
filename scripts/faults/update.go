@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// killUpdate updates passifyd to the same build and kills it around the
+// killUpdate updates boatyard-server to the same build and kills it around the
 // moment one binary takes the other's place, and while the new one starts.
 // The swap itself takes microseconds, so strace does those kills, as the
 // system call begins.
@@ -55,7 +55,7 @@ func killUpdate(l *lab) error {
 				return err
 			}
 			if !l.back(when + ", with the binary put back by hand") {
-				return fmt.Errorf("Passify doesn't start again")
+				return fmt.Errorf("Boatyard doesn't start again")
 			}
 		}
 		l.serves(when, id, 15*time.Second, l.says("web.faults.test", "here."))

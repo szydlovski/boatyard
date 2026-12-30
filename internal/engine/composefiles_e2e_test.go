@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // TestE2EStackWritesToItsFolder: a stack may write to a folder next to its
 // compose file, but not to that file, also not one an older version of
-// Passify started like that.
+// Boatyard started like that.
 func TestE2EStackWritesToItsFolder(t *testing.T) {
 	image(t, "nginx:alpine")
 	b := openBench(t, t.TempDir(), "ownfiles")
@@ -192,7 +192,7 @@ func TestE2EStackLogLimit(t *testing.T) {
 	plain := composeProject(s) + "-plain-1"
 	docker(t, "compose", "-p", composeProject(s), "-f", filepath.Join(b.e.composeRoot(s), "docker-compose.yml"), "up", "-d", "--force-recreate", "plain")
 	if got := docker(t, "inspect", "-f", "{{json .HostConfig.LogConfig.Config}}", plain); strings.Contains(got, "max-size") {
-		t.Fatalf("without Passify's file: %s", got)
+		t.Fatalf("without Boatyard's file: %s", got)
 	}
 	b.must(s.ID, deploy)
 	check("next deploy")

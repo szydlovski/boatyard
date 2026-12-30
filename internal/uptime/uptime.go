@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/traffic"
+	"boatyard/internal/traffic"
 )
 
 const (

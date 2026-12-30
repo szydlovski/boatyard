@@ -13,7 +13,7 @@ function DrillState({ d }: { d: Pick<Drill, "state"> }) {
   return <span className={`pill ${tone}`}><span className="dot" />{label}</span>;
 }
 
-// RestoreDrills: proof that backups come back. Every week Passify restores
+// RestoreDrills: proof that backups come back. Every week Boatyard restores
 // the newest copy of each backup into throwaway containers and checks what
 // arrived; automatic updates wait for a pass.
 export function RestoreDrills() {
@@ -96,7 +96,7 @@ function Row({ name, sub, tone, state, children }: { name: string; sub: string; 
 }
 
 function CheckRow({ c }: { c: DrillCheck }) {
-  const what = c.kind === "data" ? "Passify's data" : c.kind === "volume" ? "Volume" : c.kind === "bucket" ? "Bucket files" : c.kind === "sqlite" ? "SQLite database" : c.kind === "mariadb" || c.kind === "mysql" ? "MySQL dump" : c.kind === "mongo" ? "MongoDB dump" : "Postgres dump";
+  const what = c.kind === "data" ? "Boatyard's data" : c.kind === "volume" ? "Volume" : c.kind === "bucket" ? "Bucket files" : c.kind === "sqlite" ? "SQLite database" : c.kind === "mariadb" || c.kind === "mysql" ? "MySQL dump" : c.kind === "mongo" ? "MongoDB dump" : "Postgres dump";
   return (
     <Row name={what + (c.service ? ` · ${c.service}` : "")} sub={c.file} tone={c.state === "passed" ? "ok" : c.state === "failed" ? "bad" : "idle"} state={LABEL[c.state]}>
       {c.result ?? <span style={{ color: "var(--bad-text)" }}>{c.error}</span>}

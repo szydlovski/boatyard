@@ -1,31 +1,31 @@
 package backup
 
 import (
+	"boatyard/internal/sqlitefile"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"passify/internal/sqlitefile"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/s3"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/s3"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Restore drills: a backup is only as good as its last restore. A drill
-// takes the newest of every backed-up file (Passify's own data and each
+// takes the newest of every backed-up file (Boatyard's own data and each
 // service's databases and volumes), decrypts it and restores it somewhere
 // harmless:
 //
-//   - Passify's data: unpacked to a temporary folder; the database must
+//   - Boatyard's data: unpacked to a temporary folder; the database must
 //     pass SQLite's integrity check and every stored secret must open with
 //     the restored master key.
 //   - Database dumps: loaded into a throwaway server of the same engine and
@@ -216,7 +216,7 @@ func (m *Manager) RunDrill(ctx context.Context, trigger string) (Drill, error) {
 	return d, nil
 }
 
-// DrillGate answers "may Passify update itself now?": the last finished
+// DrillGate answers "may Boatyard update itself now?": the last finished
 // drill passed less than DrillValidFor ago. ok is also true while drills
 // have nothing to check (no backups yet), so a new server still updates.
 func (m *Manager) DrillGate(ctx context.Context) (ok bool, why string) {
@@ -468,7 +468,7 @@ type readCloser struct {
 	io.Closer
 }
 
-// drillData unpacks Passify's data archive to a temporary folder and
+// drillData unpacks Boatyard's data archive to a temporary folder and
 // inspects the database with the restored master key.
 func (m *Manager) drillData(ctx context.Context, r io.Reader) (store.Inspection, error) {
 	dir, err := os.MkdirTemp(m.tmpDir(), snapPrefix)

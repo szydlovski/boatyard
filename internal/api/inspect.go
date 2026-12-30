@@ -10,7 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"passify/internal/engine"
+	"boatyard/internal/engine"
 )
 
 func (s *Server) serviceStats(w http.ResponseWriter, r *http.Request) error {
@@ -79,7 +79,7 @@ func (s *Server) issueCertificate(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-// removeCertificate forgets a certificate Passify got through DNS.
+// removeCertificate forgets a certificate Boatyard got through DNS.
 func (s *Server) removeCertificate(w http.ResponseWriter, r *http.Request) error {
 	host := strings.ToLower(r.PathValue("host"))
 	own, err := s.eng.HostCerts(r.Context())
@@ -87,7 +87,7 @@ func (s *Server) removeCertificate(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	if _, ok := own[host]; !ok {
-		return errf(404, "not_found", "only certificates with dns: true in GET /certificates can be removed", "Passify got no certificate for %s through DNS", host)
+		return errf(404, "not_found", "only certificates with dns: true in GET /certificates can be removed", "Boatyard got no certificate for %s through DNS", host)
 	}
 	if err := s.eng.RemoveHostCertificate(r.Context(), host); err != nil {
 		return err

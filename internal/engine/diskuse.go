@@ -14,7 +14,7 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // What fills a server's disk.
@@ -31,9 +31,9 @@ type DiskUse struct {
 	BuildCache DiskCache      `json:"buildCache"`
 	Volumes    DiskVolumes    `json:"volumes"`
 	Containers DiskContainers `json:"containers"`
-	// Passify is its own folder: only on the main server, and only when it
+	// Boatyard is its own folder: only on the main server, and only when it
 	// is on this disk.
-	Passify *DiskFolder `json:"passify,omitempty"`
+	Boatyard *DiskFolder `json:"passify,omitempty"`
 	// Other is the rest: the system, other programs, and on other servers
 	// also container logs.
 	Other int64 `json:"other"`
@@ -55,7 +55,7 @@ type DiskImage struct {
 	Size  int64 `json:"size"`
 	// State: used, kept (a service needs it, or it is there for a
 	// rollback), removable (the next cleanup removes it) or other (unused,
-	// and not Passify's, so it stays).
+	// and not Boatyard's, so it stays).
 	State  string   `json:"state"`
 	UsedBy []string `json:"usedBy,omitempty"`
 }
@@ -75,7 +75,7 @@ type DiskVolume struct {
 	Name   string   `json:"name"`
 	Bytes  int64    `json:"bytes"`
 	UsedBy []string `json:"usedBy,omitempty"`
-	// Kept: an old copy of a service's data, which Passify deletes then.
+	// Kept: an old copy of a service's data, which Boatyard deletes then.
 	Kept      string    `json:"kept,omitempty"` // the service
 	KeptUntil time.Time `json:"keptUntil,omitzero"`
 }
@@ -177,14 +177,14 @@ func (e *Engine) DiskUse(ctx context.Context, serverID string, keep int) (DiskUs
 		return DiskUse{}, err
 	}
 	if !x.Remote() {
-		out.Passify = x.ownFolder(ctx)
+		out.Boatyard = x.ownFolder(ctx)
 	}
 	out.Used, out.Total, _ = x.diskSpace(ctx)
 	out.BuildCache.Limit = cacheLimit(out.Total)
 	out.Removable += max(u.unusedCache, u.cacheBytes-out.BuildCache.Limit, 0)
 	known := out.Images.Bytes + out.BuildCache.Bytes + out.Volumes.Bytes + out.Containers.Bytes
-	if out.Passify != nil {
-		known += out.Passify.Bytes
+	if out.Boatyard != nil {
+		known += out.Boatyard.Bytes
 	}
 	if out.Used > 0 {
 		out.Other = max(int64(out.Used)-known, 0)
@@ -277,7 +277,7 @@ func (e *Engine) logSize(ctx context.Context, id string) int64 {
 	return n
 }
 
-// ownFolder measures Passify's own folder: backups, published sites,
+// ownFolder measures Boatyard's own folder: backups, published sites,
 // uploads, sources. nil when it is on another disk than Docker's data.
 func (e *Engine) ownFolder(ctx context.Context) *DiskFolder {
 	if !sameFS(e.cfg.DataDir, e.DockerRootDir(ctx)) {

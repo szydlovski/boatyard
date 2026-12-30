@@ -59,7 +59,7 @@ export function AppearanceSection() {
         <div>
           <div className="card-title">Name and icon</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            {inBridge ? "" : "Tell your Passify instances apart. "}The name shows in the sidebar, the browser tab, the sign-in page, the installed app and alert emails.
+            {inBridge ? "" : "Tell your Boatyard instances apart. "}The name shows in the sidebar, the browser tab, the sign-in page, the installed app and alert emails.
           </div>
         </div>
         <label className="field">
@@ -199,7 +199,7 @@ function IconEditor({ appearance, name, accent }: { appearance: Appearance; name
     }
     await run(() => api.setIcon({ png: dataURLBase64(png), kind: "image" }), "Icon saved");
   };
-  const useStock = () => run(() => api.clearIcon(), "Back to the Passify icon");
+  const useStock = () => run(() => api.clearIcon(), "Back to the Boatyard icon");
 
   const letterChanged = mode === "letter" && (icon?.kind !== "letter" || icon.letter !== letter.trim() || icon.color !== color);
   const colors = [...new Set([accent, "#9db4ff", "#6fd6a8", "#f0b45c", "#ff8f7a", "#d29bff", "#3b5bdb", "#1d1f23"].filter(Boolean) as string[])];
@@ -215,13 +215,13 @@ function IconEditor({ appearance, name, accent }: { appearance: Appearance; name
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, flex: 1 }}>
           <div className="seg sm" role="radiogroup" aria-label="Icon kind">
-            <button type="button" className={mode === "stock" ? "on" : ""} onClick={() => setMode("stock")}>Passify</button>
+            <button type="button" className={mode === "stock" ? "on" : ""} onClick={() => setMode("stock")}>Boatyard</button>
             <button type="button" className={mode === "letter" ? "on" : ""} onClick={() => setMode("letter")}>Letter</button>
             <button type="button" className={mode === "image" ? "on" : ""} onClick={() => setMode("image")}>Image</button>
           </div>
           {mode === "stock" && (
-            icon ? <div><button type="button" className="btn sm" disabled={busy} onClick={useStock}>Use the Passify icon</button></div>
-              : <small className="faint">The standard Passify mark.</small>
+            icon ? <div><button type="button" className="btn sm" disabled={busy} onClick={useStock}>Use the Boatyard icon</button></div>
+              : <small className="faint">The standard Boatyard mark.</small>
           )}
           {mode === "letter" && (
             <>
@@ -270,6 +270,6 @@ function LetterPreview({ letter, color, size }: { letter: string; color: string;
 
 function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length || name === "Passify") return "P";
+  if (!words.length || name === "Boatyard") return "P";
   return (words.length > 1 ? words[0][0] + words[1][0] : words[0][0]).toUpperCase();
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // When backups run. Each schedule owes one backup a day, from its hour on.
-// One that was missed, because Passify was off or busy at that hour, is made
+// One that was missed, because Boatyard was off or busy at that hour, is made
 // up for as soon as it can be, not a day later.
 
 const (
@@ -121,7 +121,7 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// systemDue reports whether Passify's own backup is owed.
+// systemDue reports whether Boatyard's own backup is owed.
 func (m *Manager) systemDue(ctx context.Context, now time.Time) bool {
 	cfg, err := m.SystemConfig(ctx)
 	if err != nil || !cfg.Enabled {
@@ -168,12 +168,12 @@ const (
 
 // StaleJob is a daily backup that hasn't worked for too long.
 type StaleJob struct {
-	ServiceID string    `json:"serviceId,omitempty"` // "" for Passify itself
+	ServiceID string    `json:"serviceId,omitempty"` // "" for Boatyard itself
 	Service   string    `json:"service"`
 	LastGood  time.Time `json:"lastGood,omitzero"` // zero: never
 }
 
-// Scheduled reports whether a service, or Passify itself (""), has its daily
+// Scheduled reports whether a service, or Boatyard itself (""), has its daily
 // backup on and isn't stopped on purpose.
 func (m *Manager) Scheduled(ctx context.Context, serviceID string) (bool, error) {
 	if serviceID == "" {
@@ -217,7 +217,7 @@ func (m *Manager) Stale(ctx context.Context, now time.Time) ([]StaleJob, error) 
 		}
 		good, stale := m.stale(runs, sys.Since, now, func(it Item) bool { return true })
 		if stale {
-			out = append(out, StaleJob{Service: "Passify", LastGood: good})
+			out = append(out, StaleJob{Service: "Boatyard", LastGood: good})
 		}
 	}
 	cfg, err := m.AppConfig(ctx)

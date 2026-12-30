@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // TestE2ETakeOver puts services on what was on the server before them: a

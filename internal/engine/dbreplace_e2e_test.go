@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // replaceServer runs a database server that the engine takes for service id.
 func replaceServer(t *testing.T, e *Engine, id string, d *spec.DB) (sh func(script string) string) {
 	t.Helper()
 	image(t, d.Image())
-	name := "passify-replace-" + suffix()
+	name := "boatyard-replace-" + suffix()
 	args := []string{"run", "-d", "--name", name, "--network", "none"}
 	switch d.Engine {
 	case spec.EngineMySQL, spec.EngineMariaDB:

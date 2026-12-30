@@ -15,7 +15,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// MCP over HTTP against a real Passify, with full and with read-only
+// MCP over HTTP against a real Boatyard, with full and with read-only
 // access; and the CLI with read-only access.
 
 type bearer string
@@ -208,12 +208,12 @@ func TestClientsMCP(t *testing.T) {
 	a.no("delete_service", args{"service": web, "confirm": "yes"}, "confirm must be")
 	a.no("call_operation", args{"operation": "services.delete", "args": args{"id": web}}, "destructive")
 	dir = t.TempDir()
-	write(t, dir, map[string]string{"passify.json": `{"name":"locked","services":{"app":{"image":"nginx:alpine"}}}`})
+	write(t, dir, map[string]string{"boatyard.json": `{"name":"locked","services":{"app":{"image":"nginx:alpine"}}}`})
 	c := newCLI(t, buildCLI(t), d.url, token)
 	c.dir = dir
 	c.ok(words("up . --project e2e-locked --env production"))
-	a.no("update_spec", args{"service": "e2e-locked.production.app", "patch": args{"env": args{"A": "b"}}, "apply": true}, "passify.json")
-	a.no("delete_service", args{"service": "e2e-locked.production.app", "confirm": "e2e-locked.production.app"}, "passify.json")
+	a.no("update_spec", args{"service": "e2e-locked.production.app", "patch": args{"env": args{"A": "b"}}, "apply": true}, "boatyard.json")
+	a.no("delete_service", args{"service": "e2e-locked.production.app", "confirm": "e2e-locked.production.app"}, "boatyard.json")
 	a.ok("overview", nil, "managedByFile")
 	a.ok("service_action", args{"service": "e2e-locked.production.app", "action": "restart", "wait": true}, "succeeded")
 
@@ -231,7 +231,7 @@ func TestClientsMCP(t *testing.T) {
 	}
 	for _, x := range tools.Tools {
 		if !a.used[x.Name] {
-			t.Errorf("no test calls the tool %s against a real Passify", x.Name)
+			t.Errorf("no test calls the tool %s against a real Boatyard", x.Name)
 		}
 	}
 }
@@ -290,7 +290,7 @@ func TestClientsReadOnly(t *testing.T) {
 	noSecrets(t, "a read-only assistant", a.seen.String())
 
 	c := newCLI(t, buildCLI(t), d.url, v.Token)
-	write(t, c.dir, map[string]string{"passify.json": `{"name":"e2e","services":{"x":{"image":"nginx:alpine"}}}`})
+	write(t, c.dir, map[string]string{"boatyard.json": `{"name":"e2e","services":{"x":{"image":"nginx:alpine"}}}`})
 	c.ok(words("status"), "kept")
 	c.ok(words("--json status"))
 	for _, s := range []string{"logs " + kept, "ops", "domains " + kept, "vars e2e", "registries", "tokens", "machines", "templates",

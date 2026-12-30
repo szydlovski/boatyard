@@ -99,7 +99,7 @@ func (l *lab) reboot() error {
 }
 
 func diskFull(l *lab) error {
-	// Passify's data moves to a small file system of its own.
+	// Boatyard's data moves to a small file system of its own.
 	if _, err := l.Fleet("stop", "main"); err != nil {
 		return err
 	}
@@ -146,17 +146,17 @@ func diskFull(l *lab) error {
 	}
 	began := time.Now()
 	if _, err := l.Ready(30 * time.Second); err != nil {
-		l.say("%s, Passify doesn't start, which is allowed: %v", when, err)
+		l.say("%s, Boatyard doesn't start, which is allowed: %v", when, err)
 	} else {
 		l.say("it starts with a full disk in %.1fs", time.Since(began).Seconds())
 	}
-	l.serves(when+" and Passify restarted", id, 10*time.Second, l.says("web.faults.test", "here."))
+	l.serves(when+" and Boatyard restarted", id, 10*time.Second, l.says("web.faults.test", "here."))
 	if err := empty(); err != nil {
 		return err
 	}
 	when = "once there is space again"
 	if !l.back(when) {
-		return fmt.Errorf("Passify doesn't start again")
+		return fmt.Errorf("Boatyard doesn't start again")
 	}
 	if err := within(20*time.Second, func() error { return l.Deploy(id) }); err != nil {
 		l.problem("%s: the next deploy fails: %v", when, err)
@@ -184,7 +184,7 @@ func proxyRemoved(l *lab) error {
 	// Routes are pushed every minute; that is when it can notice.
 	began := time.Now()
 	if err := within(90*time.Second, l.says("web.faults.test", "here.")); err != nil {
-		l.problem("the proxy was removed: no site answers after 90 s, until Passify restarts: %v", err)
+		l.problem("the proxy was removed: no site answers after 90 s, until Boatyard restarts: %v", err)
 	} else {
 		l.say("sites answered again %.0fs after the proxy was removed", time.Since(began).Seconds())
 	}
@@ -194,10 +194,10 @@ func proxyRemoved(l *lab) error {
 	if err := l.kill(); err != nil {
 		return err
 	}
-	if !l.back("the proxy removed and Passify restarted") {
-		return fmt.Errorf("Passify doesn't start again")
+	if !l.back("the proxy removed and Boatyard restarted") {
+		return fmt.Errorf("Boatyard doesn't start again")
 	}
-	l.serves("the proxy removed and Passify restarted", id, 30*time.Second, l.says("web.faults.test", "here."))
+	l.serves("the proxy removed and Boatyard restarted", id, 30*time.Second, l.says("web.faults.test", "here."))
 	if err := remove(); err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-// Package usage reads what Passify's containers use from a server's Docker.
+// Package usage reads what Boatyard's containers use from a server's Docker.
 // The main server and every agent read their own the same way.
 package usage
 
@@ -13,8 +13,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/metrics"
+	"boatyard/internal/mesh"
+	"boatyard/internal/metrics"
 )
 
 // Container is one sample of a container's resource use. Counters (block
@@ -126,7 +126,7 @@ func fill(o *Container, st *container.StatsResponse) {
 	o.Pids = st.PidsStats.Current
 }
 
-// List reads a server's Passify containers, running or not.
+// List reads a server's Boatyard containers, running or not.
 func List(ctx context.Context, dc *client.Client) ([]container.Summary, error) {
 	res, err := dc.ContainerList(ctx, client.ContainerListOptions{
 		All: true, Filters: make(client.Filters).Add("label", mesh.ServiceLabel),

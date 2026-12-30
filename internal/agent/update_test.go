@@ -57,7 +57,7 @@ func TestSelfUpdate(t *testing.T) {
 	defer srv.Close()
 
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "passifyd")
+	exe := filepath.Join(dir, "boatyard-server")
 	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSelfUpdateWhileForking(t *testing.T) {
 	bin := "#!/bin/sh\necho 1.2.3\n" + strings.Repeat("#padding\n", 100000)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(bin)) }))
 	defer srv.Close()
-	exe := filepath.Join(t.TempDir(), "passifyd")
+	exe := filepath.Join(t.TempDir(), "boatyard-server")
 	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestFlushUpdatesUnderSystemdOnly(t *testing.T) {
 	}))
 	defer srv.Close()
 	oldExe := executable
-	executable = func() (string, error) { return filepath.Join(t.TempDir(), "passifyd"), nil }
+	executable = func() (string, error) { return filepath.Join(t.TempDir(), "boatyard-server"), nil }
 	defer func() { executable = oldExe }()
 	a := testAgent(srv.URL)
 	t.Setenv("INVOCATION_ID", "")

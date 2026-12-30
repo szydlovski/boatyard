@@ -1,6 +1,6 @@
 ---
 title: HTTP API
-description: The API every Passify client uses.
+description: The API every Boatyard client uses.
 ---
 
 Everything the panel, the CLI and the MCP server do goes through this API.
@@ -8,7 +8,7 @@ Everything the panel, the CLI and the MCP server do goes through this API.
 ## Authentication
 
 ```sh
-curl -H "Authorization: Bearer $(cat data/api-token)" https://passify.example.com/api/v1/system
+curl -H "Authorization: Bearer $(cat data/api-token)" https://boatyard.example.com/api/v1/system
 ```
 
 Automated clients should also send `X-Passify-Actor: <who>` so the activity feed says who did what. Services can be addressed by id or as `project.environment.name`.
@@ -57,7 +57,7 @@ GET  /api/v1/appearance
 The full list, with every operation by name, is the catalog the CLI and MCP use:
 
 ```sh
-passify op --list
+boatyard op --list
 ```
 
 ## Errors

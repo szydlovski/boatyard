@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/uptime"
+	"boatyard/internal/alert"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/uptime"
 )
 
 // inbox is a webhook that keeps the alerts it gets.

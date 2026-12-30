@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Starlight (src/content/docs/docs/**).
 //
 // SITE_URL and BASE_PATH let the same build serve from a sub-path, e.g.
-// GitHub Pages at https://szydlovski.github.io/passify/ (see
+// GitHub Pages at https://szydlovski.github.io/boatyard/ (see
 // .github/workflows/pages.yml). Without them the site lives at the root.
 const site = process.env.SITE_URL || undefined;
 const base = (process.env.BASE_PATH || '/').replace(/\/?$/, '/');
@@ -44,17 +44,17 @@ export default defineConfig({
 	integrations: [
 		baseLinks(),
 		starlight({
-			title: 'Passify',
+			title: 'Boatyard',
 			description: 'A deploy platform for your own servers.',
-			logo: { src: './src/assets/mark.svg', alt: 'Passify' },
+			logo: { src: './src/assets/mark.svg', alt: 'Boatyard' },
 			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/szydlovski/passify' }],
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/szydlovski/boatyard' }],
 			customCss: ['./src/styles/docs.css'],
-			editLink: { baseUrl: 'https://github.com/szydlovski/passify/edit/main/site/' },
+			editLink: { baseUrl: 'https://github.com/szydlovski/boatyard/edit/main/site/' },
 			lastUpdated: false,
 			sidebar: [
 				{ label: 'Start here', items: [
-					{ label: 'What is Passify', slug: 'docs' },
+					{ label: 'What is Boatyard', slug: 'docs' },
 					{ label: 'Install on a server', slug: 'docs/install' },
 					{ label: 'Your first deploy', slug: 'docs/first-deploy' },
 					{ label: 'Core concepts', slug: 'docs/concepts' },
@@ -75,7 +75,7 @@ export default defineConfig({
 					{ label: 'Domains and HTTPS', slug: 'docs/domains' },
 					{ label: 'Domain options', slug: 'docs/domain-options' },
 					{ label: 'Environments and previews', slug: 'docs/previews' },
-					{ label: 'Stack file (passify.json)', slug: 'docs/stack-file' },
+					{ label: 'Stack file (boatyard.json)', slug: 'docs/stack-file' },
 					{ label: 'GitHub and Cloudflare', slug: 'docs/integrations' },
 				] },
 				{ label: 'Operate', items: [
@@ -85,7 +85,7 @@ export default defineConfig({
 					{ label: 'Tailscale', slug: 'docs/tailscale' },
 					{ label: 'Metrics, traffic and logs', slug: 'docs/observability' },
 					{ label: 'Alerts and notifications', slug: 'docs/alerts' },
-					{ label: 'Passify Bridge', slug: 'docs/bridge' },
+					{ label: 'Boatyard Bridge', slug: 'docs/bridge' },
 					{ label: 'More servers', slug: 'docs/multi-server' },
 					{ label: 'Move with data', slug: 'docs/move-with-data' },
 					{ label: 'Updates', slug: 'docs/updates' },

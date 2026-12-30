@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // TestE2ERestoreAndUndo restores over a live database, a volume and a

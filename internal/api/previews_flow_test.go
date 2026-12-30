@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // previewProject is acme with production running web (built from

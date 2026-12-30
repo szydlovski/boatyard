@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
 // Traffic analytics (see internal/traffic): per service, from the proxy's

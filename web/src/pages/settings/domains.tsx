@@ -46,7 +46,7 @@ export function PanelDomainCard() {
       {sys.data.panelDomainBlocked ? <div className="error-box">{sys.data.panelDomainBlocked}</div> : (
         <div className="row" style={{ alignItems: "flex-end" }}>
           <label className="field" style={{ flex: 1 }}><span>Domain</span>
-            <input className="input mono" value={val} placeholder="passify.example.com" onChange={(e) => setHost(e.target.value.trim().toLowerCase())} /></label>
+            <input className="input mono" value={val} placeholder="boatyard.example.com" onChange={(e) => setHost(e.target.value.trim().toLowerCase())} /></label>
           <button type="button" className="btn primary" disabled={!val || val === cur} onClick={() => save(val)}>Save</button>
           {cur && <button type="button" className="btn" onClick={() => save("")}>Remove…</button>}
         </div>

@@ -11,7 +11,7 @@ import (
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Copying a service's data somewhere else (a new database version, another
@@ -32,7 +32,7 @@ type Kept struct {
 	// Server is where it is (id; "" the main server).
 	Server  string   `json:"server,omitempty"`
 	Volumes []string `json:"volumes"` // Docker volumes
-	// External: the volumes were there before the service. Passify forgets
+	// External: the volumes were there before the service. Boatyard forgets
 	// them instead of deleting them.
 	External bool `json:"external,omitempty"`
 	// Unfinished: a move that failed left it, so it may be newer than what

@@ -1,4 +1,4 @@
-import { test, expect, dialog, everyPage, server, signIn, type Api } from "./passify";
+import { test, expect, dialog, everyPage, server, signIn, type Api } from "./boatyard";
 import type { Page } from "@playwright/test";
 
 const secrets = ["planted-env-2291", "planted-file-8846", "planted-shared-1173"];

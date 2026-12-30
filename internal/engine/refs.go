@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // References let a service's variables point at shared values instead of

@@ -17,11 +17,11 @@ A database is a service of kind `database` with an engine and a version (the ima
 | MongoDB | `mongo` | `8` | `root` |
 | Redis | `redis` | `7-alpine` | `default` |
 
-Passify generates the password when you create it, gives the data a named volume, and adds a health check. The first database is named after the service unless you set `database`.
+Boatyard generates the password when you create it, gives the data a named volume, and adds a health check. The first database is named after the service unless you set `database`.
 
 ## Shared or dedicated
 
-A Postgres database can be **shared**: instead of a server of its own, it gets a database and a login on the one Postgres server Passify runs for the whole instance. That login reaches only its own database.
+A Postgres database can be **shared**: instead of a server of its own, it gets a database and a login on the one Postgres server Boatyard runs for the whole instance. That login reaches only its own database.
 
 ```json
 { "kind": "database", "database": { "engine": "postgres", "shared": true } }
@@ -35,9 +35,9 @@ Shared databases are light: ten small apps don't need ten Postgres servers. The 
 - No extra databases, ports, limits, volumes or other servers: those belong to a dedicated database.
 - Shared or dedicated is fixed once created. To move, create the other kind and restore a backup into it.
 
-Passify names a shared database and its login (the service name plus a short id, so names never clash) and generates the password. Apps reach it at `shared-postgres.internal:5432`; `${{db.url}}` gives the whole URL, as for any database. Backups dump it with `pg_dump`, without owners, so a dump restores into a shared or a dedicated database alike. Stopping a shared database closes its login and ends its connections; deleting it keeps the data (login closed) unless you choose to delete the data too.
+Boatyard names a shared database and its login (the service name plus a short id, so names never clash) and generates the password. Apps reach it at `shared-postgres.internal:5432`; `${{db.url}}` gives the whole URL, as for any database. Backups dump it with `pg_dump`, without owners, so a dump restores into a shared or a dedicated database alike. Stopping a shared database closes its login and ends its connections; deleting it keeps the data (login closed) unless you choose to delete the data too.
 
-An update of Passify sometimes needs a new container for the shared server. Passify then replaces it once, in the hour set for [automatic updates](/docs/updates/) (also when those are off), while nothing else runs. All shared databases are away for a few seconds; data, passwords and addresses stay. If the new container doesn't start, the old one runs again. **Settings → Servers & updates** says when a restart is due.
+An update of Boatyard sometimes needs a new container for the shared server. Boatyard then replaces it once, in the hour set for [automatic updates](/docs/updates/) (also when those are off), while nothing else runs. All shared databases are away for a few seconds; data, passwords and addresses stay. If the new container doesn't start, the old one runs again. **Settings → Servers & updates** says when a restart is due.
 
 The panel offers both when you create a Postgres database; shared is preselected there. Through the API, the MCP server or a stack file, a spec without `"shared": true` makes a dedicated one; the MCP tools describe both side by side and favour neither. **Settings → Server** shows the shared server and which services use it (also `GET /api/v1/system/shared-postgres`, or the `system.shared_postgres` operation over MCP).
 
@@ -60,11 +60,11 @@ DATABASE_URL = ${{db.url}}
 }
 ```
 
-Each extra database gets its own owner and generated password. Passify creates missing ones on every deploy and keeps the passwords in step. Reference them as `${{db.crm.url}}`.
+Each extra database gets its own owner and generated password. Boatyard creates missing ones on every deploy and keeps the passwords in step. Reference them as `${{db.crm.url}}`.
 
 ## Reaching it from your machine
 
-Databases aren't published to the internet. Open an SSH tunnel, or publish a [TCP port](/docs/services/tcp-ports/) if you really need one. `passify run` and `passify env pull` give you the variables with references resolved.
+Databases aren't published to the internet. Open an SSH tunnel, or publish a [TCP port](/docs/services/tcp-ports/) if you really need one. `boatyard run` and `boatyard env pull` give you the variables with references resolved.
 
 ## Backups
 

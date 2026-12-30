@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/logs"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/logs"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Log history (see internal/logs): Vector, and VictoriaLogs unless you
@@ -238,12 +238,12 @@ func (s *Server) ensureLogShipper(srv store.RemoteServer) {
 		if sp.Validate() != nil {
 			return
 		}
-		if v, err = s.st.CreateService(ctx, main.EnvID, name, "passify", sp); err != nil {
+		if v, err = s.st.CreateService(ctx, main.EnvID, name, "boatyard", sp); err != nil {
 			s.log.Warn("log history: shipper", "server", srv.Name, "err", err)
 			return
 		}
 	}
-	if _, err := s.startDeployAs(ctx, v, "passify"); err != nil {
+	if _, err := s.startDeployAs(ctx, v, "boatyard"); err != nil {
 		s.log.Warn("log history: shipper deploy", "server", srv.Name, "err", err)
 		return
 	}

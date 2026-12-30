@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"passify/internal/dns"
-	"passify/internal/proxy"
-	"passify/internal/store"
-	"passify/internal/tailnet"
+	"boatyard/internal/dns"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
 )
 
 // Domains that only open on the Tailscale network. Their DNS points at this
@@ -137,7 +137,7 @@ type PrivateDomain struct {
 	HTTPS     bool   `json:"https"` // it has a certificate
 	// NotAfter is when the certificate ends.
 	NotAfter time.Time `json:"notAfter,omitzero"`
-	// CertState is issuing, error, or no_zone (Passify can't write the
+	// CertState is issuing, error, or no_zone (Boatyard can't write the
 	// domain's DNS), while there is no certificate.
 	CertState string `json:"certState,omitempty"`
 	CertError string `json:"certError,omitempty"`
@@ -203,7 +203,7 @@ func (e *Engine) PrivateDomains(ctx context.Context) ([]PrivateDomain, error) {
 }
 
 // privateDomainURL is where a private domain answers. It is https as soon
-// as Passify can get its certificate, which comes a moment after a deploy.
+// as Boatyard can get its certificate, which comes a moment after a deploy.
 func (e *Engine) privateDomainURL(ctx context.Context, host string) string {
 	e = e.main
 	if certFor(e.allCerts(ctx, e.PlatformDomain(ctx)), host) != nil || e.cfg.DNS != nil && e.cfg.DNS.Covers(ctx, host) {

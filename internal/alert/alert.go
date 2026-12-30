@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/settings"
+	"boatyard/internal/settings"
 )
 
 const keyConfig = "alerts"
@@ -60,7 +60,7 @@ type Alert struct {
 	Title    string `json:"title"`
 	Message  string `json:"message"`
 	Link     string `json:"link,omitempty"`
-	// Instance is the Passify instance's name, so alerts from several
+	// Instance is the Boatyard instance's name, so alerts from several
 	// instances can be told apart; filled in when sent.
 	Instance string `json:"instance,omitempty"`
 	// Own is about the relay itself: it never goes through it.
@@ -75,7 +75,7 @@ type Result struct {
 	Target  string `json:"target"`  // device label, recipients, URL host
 	OK      bool   `json:"ok"`
 	Error   string `json:"error,omitempty"`
-	// Pending: Passify Bridge hasn't confirmed yet that it took it.
+	// Pending: Boatyard Bridge hasn't confirmed yet that it took it.
 	Pending bool `json:"pending,omitempty"`
 }
 
@@ -87,9 +87,9 @@ type Notifier struct {
 	// PanelURL is the panel's public URL ("" if none): the link in
 	// alerts and the contact in push requests.
 	PanelURL func() string
-	// Instance is the instance's name ("Passify" until it is renamed).
+	// Instance is the instance's name ("Boatyard" until it is renamed).
 	Instance func() string
-	// Relay, when set, may take over the delivery of an alert (Passify
+	// Relay, when set, may take over the delivery of an alert (Boatyard
 	// Bridge). Whoever takes one sees to it that it arrives, if need be with
 	// DeliverOwn, and puts it among the recent ones with Record.
 	Relay func(context.Context, Sent) (Result, bool)
@@ -124,7 +124,7 @@ type Sent struct {
 // New returns a Notifier that keeps its configuration in st.
 func New(st settings.Store, log *slog.Logger) *Notifier {
 	return &Notifier{st: st, log: log, http: &http.Client{Timeout: 20 * time.Second}, last: map[string]time.Time{},
-		PanelURL: func() string { return "" }, Instance: func() string { return "Passify" }, resendURL: "https://api.resend.com/emails",
+		PanelURL: func() string { return "" }, Instance: func() string { return "Boatyard" }, resendURL: "https://api.resend.com/emails",
 		telegramURL: "https://api.telegram.org", Now: time.Now}
 }
 
@@ -305,7 +305,7 @@ func (n *Notifier) Test(ctx context.Context, only Only, by string) ([]Result, er
 	if by != "" {
 		msg = "Sent by " + by + " from the panel. Notifications from this server reach you."
 	}
-	return n.deliver(ctx, Alert{Kind: "test", Severity: "info", Title: "Passify test notification", Message: msg}, only)
+	return n.deliver(ctx, Alert{Kind: "test", Severity: "info", Title: "Boatyard test notification", Message: msg}, only)
 }
 
 func (n *Notifier) webhook(ctx context.Context, u string, a Alert) error {

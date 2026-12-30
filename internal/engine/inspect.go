@@ -14,8 +14,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/metrics"
-	"passify/internal/usage"
+	"boatyard/internal/metrics"
+	"boatyard/internal/usage"
 )
 
 // ContainerStats is one sample of a container's resource use.
@@ -328,7 +328,7 @@ func (e *Engine) volumeSizes(ctx context.Context, want ...string) map[string]int
 	return out
 }
 
-// Usage is what the main server's Passify containers use, summed per
+// Usage is what the main server's Boatyard containers use, summed per
 // service, and the services that have a container restarting.
 func (e *Engine) Usage(ctx context.Context) (metrics.Containers, error) {
 	list, _, err := e.localContainers(ctx)
@@ -339,7 +339,7 @@ func (e *Engine) Usage(ctx context.Context) (metrics.Containers, error) {
 }
 
 // ServiceAddr is the http:// address of a service's live container on the
-// edge network, which passifyd reaches directly.
+// edge network, which boatyard-server reaches directly.
 func (e *Engine) ServiceAddr(ctx context.Context, serviceID string, port int) (string, error) {
 	if a, ok := e.remoteUpstream(serviceID, e.meshAddrs(ctx)); ok {
 		return fmt.Sprintf("http://%s:%d", a, port), nil

@@ -112,7 +112,7 @@ func (f *fakeTarget) names() []string {
 
 var errDown = &targetError{code: codeUnreachable, msg: "can't reach it"}
 
-// two is a Passify whose app backups go to two locations, NAS first.
+// two is a Boatyard whose app backups go to two locations, NAS first.
 type two struct {
 	env
 	nas, cloud     *fakeTarget

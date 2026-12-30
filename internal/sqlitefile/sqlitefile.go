@@ -19,7 +19,7 @@ import (
 	"modernc.org/sqlite"
 )
 
-// DumpArg makes passifyd write a gzipped copy of the database named by the
+// DumpArg makes boatyard-server write a gzipped copy of the database named by the
 // next argument to stdout. The engine runs it in a container that has the
 // app's volume, on whichever server that is.
 const DumpArg = "sqlite-dump"
@@ -89,7 +89,7 @@ func Dump(ctx context.Context, path string, w io.Writer) error {
 	if !st.Mode().IsRegular() || st.Size() == 0 {
 		return errors.New("not a SQLite database")
 	}
-	dir, err := os.MkdirTemp("", "passify-sqlite-")
+	dir, err := os.MkdirTemp("", "boatyard-sqlite-")
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-// Package catalog describes every operation of Passify's HTTP API: name,
+// Package catalog describes every operation of Boatyard's HTTP API: name,
 // method, path, description. The MCP server and the CLI are generated from
 // it, and a test keeps it in step with the API's router.
 package catalog

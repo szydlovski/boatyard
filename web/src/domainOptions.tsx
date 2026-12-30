@@ -34,7 +34,7 @@ export function twinOf(host: string): string {
 export function summary(d: Domain): string[] {
   const out: string[] = [];
   if (d.access === "password") out.push("Password");
-  if (d.access === "signin") out.push("Passify sign-in");
+  if (d.access === "signin") out.push("Boatyard sign-in");
   if (d.allow?.length) out.push(`${d.allow.length} allowed address${d.allow.length === 1 ? "" : "es"}`);
   if (d.uptime) out.push("Uptime check");
   const headers = Object.keys(d.headers ?? {}).length;
@@ -99,7 +99,7 @@ export function DomainOptions({ d, set, tls }: { d: Domain; set: (p: Partial<Dom
         <div className="dom-opts">
           <div className="dom-opt-group">
             <div className="dom-opt-title">Who Gets In <Help>
-              {d.host ? "The service's platform address gets the same protection, so it isn't a way around." : "This address follows the strictest of the service's domains unless you choose here."} Nobody gets in while Passify can't check them.
+              {d.host ? "The service's platform address gets the same protection, so it isn't a way around." : "This address follows the strictest of the service's domains unless you choose here."} Nobody gets in while Boatyard can't check them.
             </Help></div>
             <div className="row">
               <label className="field" style={{ flex: "0 1 220px" }}><span>Access</span>
@@ -108,7 +108,7 @@ export function DomainOptions({ d, set, tls }: { d: Domain; set: (p: Partial<Dom
                   {!d.host && <option value="public">Everyone</option>}
                   {d.host && d.access === "public" && <option value="public">Everyone (set in the file)</option>}
                   <option value="password">Password</option>
-                  <option value="signin">Passify sign-in</option>
+                  <option value="signin">Boatyard sign-in</option>
                 </select></label>
               {d.access === "password" && <span className="muted" style={{ fontSize: 13, paddingBottom: 10 }}>The password is set below.</span>}
             </div>
@@ -119,7 +119,7 @@ export function DomainOptions({ d, set, tls }: { d: Domain; set: (p: Partial<Dom
           </div>
           <div className="dom-opt-group">
             <label className="check"><input type="checkbox" checked={!!d.uptime} onChange={(ev) => set({ uptime: ev.target.checked ? {} : undefined })} /> Check Uptime Every Minute
-              <Help>Passify asks for the page through its own proxy and alerts after three failed checks, and again when it's back. DNS and the network outside this server aren't covered.</Help></label>
+              <Help>Boatyard asks for the page through its own proxy and alerts after three failed checks, and again when it's back. DNS and the network outside this server aren't covered.</Help></label>
             {d.uptime && (
               <div className="row">
                 <label className="field" style={{ flex: "2 1 180px" }}><span>Path</span>
@@ -142,7 +142,7 @@ export function DomainOptions({ d, set, tls }: { d: Domain; set: (p: Partial<Dom
 
 // AccessCard sets the one password of a service's protected domains. It is
 // saved on its own, never in the service's settings, so it stays editable
-// where those follow a passify.json.
+// where those follow a boatyard.json.
 export function AccessCard({ s, domains }: { s: Service; domains: Domain[] }) {
   const asked = domains.some((d) => d.access === "password");
   const has = useQuery({ queryKey: ["access", s.id], queryFn: () => api.access(s.id) }).data?.passwordSet;

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/mesh"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/store"
 )
 
 func TestEndpoints(t *testing.T) {

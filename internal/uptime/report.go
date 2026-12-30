@@ -85,7 +85,7 @@ func (c *Checker) Report(ctx context.Context, serviceID, target, span string, no
 		b := &out.Buckets[(ts-start)/step]
 		b.Checks++
 		out.Checks++
-		// A gap (stopped, a deploy, Passify off) ends a streak.
+		// A gap (stopped, a deploy, Boatyard off) ends a streak.
 		if len(run) > 0 && ts-last > 5*60 {
 			t := time.Unix(last, 0).UTC()
 			finish(&t)

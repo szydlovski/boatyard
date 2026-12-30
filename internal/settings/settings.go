@@ -1,4 +1,4 @@
-// Package settings is what code shared by Passify and Passify Bridge needs
+// Package settings is what code shared by Boatyard and Boatyard Bridge needs
 // from their databases: named values, sealed at rest.
 package settings
 

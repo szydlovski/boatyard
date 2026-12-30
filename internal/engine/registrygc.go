@@ -18,8 +18,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/store"
 )
 
 // The registry that carries images to other servers keeps every image ever
@@ -127,7 +127,7 @@ func registryTags(ctx context.Context) (map[string][]string, error) {
 }
 
 // tagsToForget picks the registry's images that nothing in keep names, as
-// paths under its repositories folder. Only images Passify built count.
+// paths under its repositories folder. Only images Boatyard built count.
 func tagsToForget(have map[string][]string, keep map[string]bool) []string {
 	var out []string
 	for repo, tags := range have {

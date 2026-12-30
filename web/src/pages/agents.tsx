@@ -29,7 +29,7 @@ export function Agents({ embedded }: { embedded?: boolean } = {}) {
         <div className="card card-pad">
           <div className="card-head">
             <div>
-              <div className="card-title">Agents and the CLI <Help>Any MCP client with OAuth, or the Passify CLI. You approve each one when it connects. What an app does shows as “app for person” in Activity.</Help></div>
+              <div className="card-title">Agents and the CLI <Help>Any MCP client with OAuth, or the Boatyard CLI. You approve each one when it connects. What an app does shows as “app for person” in Activity.</Help></div>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -46,15 +46,15 @@ export function Agents({ embedded }: { embedded?: boolean } = {}) {
                 <tr>
                   <td>Claude Code</td>
                   <td>
-                    <span className="mono" style={{ fontSize: 12 }}>claude mcp add --transport http passify {url}</span>{" "}
-                    <button type="button" className="btn sm" onClick={() => copy(`claude mcp add --transport http passify ${url}`)}>Copy</button>
+                    <span className="mono" style={{ fontSize: 12 }}>claude mcp add --transport http boatyard {url}</span>{" "}
+                    <button type="button" className="btn sm" onClick={() => copy(`claude mcp add --transport http boatyard ${url}`)}>Copy</button>
                   </td>
                 </tr>
                 <tr>
-                  <td>Passify CLI</td>
+                  <td>Boatyard CLI</td>
                   <td>
-                    <span className="mono" style={{ fontSize: 12 }}>passify login {origin}</span>{" "}
-                    <button type="button" className="btn sm" onClick={() => copy(`passify login ${origin}`)}>Copy</button>
+                    <span className="mono" style={{ fontSize: 12 }}>boatyard login {origin}</span>{" "}
+                    <button type="button" className="btn sm" onClick={() => copy(`boatyard login ${origin}`)}>Copy</button>
                   </td>
                 </tr>
               </tbody>

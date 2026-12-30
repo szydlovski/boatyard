@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/s3"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/s3"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Two shared buckets in two environments: each key opens its own bucket
@@ -309,7 +309,7 @@ func TestE2ESharedBucket(t *testing.T) {
 	}
 }
 
-// recreateWithoutConfig leaves the storage server as a passifyd killed in
+// recreateWithoutConfig leaves the storage server as a boatyard-server killed in
 // the middle of making it would.
 func recreateWithoutConfig(t *testing.T, e *Engine) {
 	t.Helper()

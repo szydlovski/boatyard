@@ -41,7 +41,7 @@ Mark a shared variable as a **required input** with a description ("Stripe dashb
 
 ## Generated secrets
 
-Secrets nobody has to know, such as session keys and signing salts, can be made by Passify, so no one copies them around. In a variable's sheet, pick a format and length and press **Generate**; from the CLI, `passify vars generate acme production SESSION_KEY IMGPROXY_KEY=hex:64`; through MCP, the `variables` tool's `generate`, or `generate` on `create_service` and `update_spec`, which also points the service's variables at them. Formats: `token` (default: letters, digits, `-` and `_`), `hex` (for tools such as imgproxy that want hex keys), `base64` and `alphanumeric`. Key pairs too: `ed25519` (PEM, or `ed25519:base64` for the raw seed and public key), `p256` and `rsa` (`rsa:3072`, `rsa:4096`) fill `NAME` with the private key and `NAME_PUBLIC` with the public key. A name that already has a value keeps it.
+Secrets nobody has to know, such as session keys and signing salts, can be made by Boatyard, so no one copies them around. In a variable's sheet, pick a format and length and press **Generate**; from the CLI, `boatyard vars generate acme production SESSION_KEY IMGPROXY_KEY=hex:64`; through MCP, the `variables` tool's `generate`, or `generate` on `create_service` and `update_spec`, which also points the service's variables at them. Formats: `token` (default: letters, digits, `-` and `_`), `hex` (for tools such as imgproxy that want hex keys), `base64` and `alphanumeric`. Key pairs too: `ed25519` (PEM, or `ed25519:base64` for the raw seed and public key), `p256` and `rsa` (`rsa:3072`, `rsa:4096`) fill `NAME` with the private key and `NAME_PUBLIC` with the public key. A name that already has a value keeps it.
 
 ## Copy, move, promote, link
 
@@ -52,4 +52,4 @@ Values move around without leaving the server:
 - **Link** a shared variable into a service as a reference.
 - Copy names only, as required inputs, to fill in a new environment yourself.
 
-The panel, the CLI (`passify vars`) and assistants through MCP can all do this without ever seeing a value.
+The panel, the CLI (`boatyard vars`) and assistants through MCP can all do this without ever seeing a value.

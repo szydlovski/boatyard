@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
-// upgradeBench is a Passify with databases to upgrade, on a real Docker.
+// upgradeBench is a Boatyard with databases to upgrade, on a real Docker.
 type upgradeBench struct {
 	*testing.T
 	e      *Engine
@@ -30,8 +30,8 @@ type upgradeBench struct {
 
 func openBench(t *testing.T, dir, project string) *upgradeBench {
 	t.Helper()
-	if os.Getenv("PASSIFY_E2E_DOCKER") == "" {
-		t.Skip("set PASSIFY_E2E_DOCKER=1 to run against Docker")
+	if os.Getenv("BOATYARD_E2E_DOCKER") == "" {
+		t.Skip("set BOATYARD_E2E_DOCKER=1 to run against Docker")
 	}
 	box, err := secret.Open(filepath.Join(dir, "master.key"))
 	if err != nil {
@@ -479,12 +479,12 @@ func TestE2EUpgradeMySQL(t *testing.T) {
 	}
 }
 
-// Passify is killed on the way: in the middle of the copy the old version
+// Boatyard is killed on the way: in the middle of the copy the old version
 // comes back, once everything was copied the new one starts.
 func TestE2EUpgradeKilled(t *testing.T) {
 	image(t, "postgres:16-alpine")
 	image(t, "postgres:17-alpine")
-	if dir := os.Getenv("PASSIFY_UPGRADE_CHILD"); dir != "" {
+	if dir := os.Getenv("BOATYARD_UPGRADE_CHILD"); dir != "" {
 		b := openBench(t, dir, "upgkill")
 		if err := b.e.discoverLive(context.Background()); err != nil {
 			t.Fatal(err)
@@ -508,7 +508,7 @@ func TestE2EUpgradeKilled(t *testing.T) {
 	kill := func(when func()) {
 		t.Helper()
 		cmd := exec.Command(os.Args[0], "-test.run", "^TestE2EUpgradeKilled$")
-		cmd.Env = append(os.Environ(), "PASSIFY_UPGRADE_CHILD="+dir)
+		cmd.Env = append(os.Environ(), "BOATYARD_UPGRADE_CHILD="+dir)
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -549,7 +549,7 @@ func TestE2EUpgradeKilled(t *testing.T) {
 	b.checkPG(s, "17")
 	b.clean(s, 2)
 
-	// Killed on the way back to the old copy: Passify gets there.
+	// Killed on the way back to the old copy: Boatyard gets there.
 	kill(func() { b.untilSwitching(s) })
 	resume()
 	s = b.service(s.ID)

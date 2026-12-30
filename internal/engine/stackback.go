@@ -15,8 +15,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 // Going back after a stack's deploy failed. Docker Compose stops and replaces
@@ -32,7 +32,7 @@ type stackCopy struct {
 	// deploy failed.
 	Used bool `json:"used,omitempty"`
 	// Checked is the compose file as composeHostAccess reads it, and Config
-	// all of it with Passify's part, ready to run.
+	// all of it with Boatyard's part, ready to run.
 	Checked json.RawMessage `json:"checked"`
 	Config  json.RawMessage `json:"config"`
 	// Images are what the services ran, by id: a tag may have moved on.
@@ -123,7 +123,7 @@ func (x *Engine) beforeStack(ctx context.Context, rep *ops.Reporter, s store.Ser
 	}
 	c := e.readStackCopy(s.ID)
 	if c == nil || c.Rev != s.DeployedRevision {
-		// Deployed by an older Passify: its files are still there.
+		// Deployed by an older Boatyard: its files are still there.
 		if e.overrideRev(s) != fmt.Sprint(s.DeployedRevision) {
 			return nil
 		}

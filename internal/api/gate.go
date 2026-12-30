@@ -17,14 +17,14 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/httpx"
-	"passify/internal/oidc"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/httpx"
+	"boatyard/internal/oidc"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
-// A gate is the protection in front of a host Passify routes: previews
+// A gate is the protection in front of a host Boatyard routes: previews
 // (previewauth.go) and protected domains (access.go) both use it. The
 // proxy asks <base>/check on the host itself before every request (forward
 // auth); a visitor without a valid cookie is sent to sign in, and
@@ -34,7 +34,7 @@ import (
 // host and must never reach apps), so the panel hands the host a one-time
 // code, and the host sets a cookie of its own.
 //
-// Everything under gatePath belongs to Passify. A request there for a host
+// Everything under gatePath belongs to Boatyard. A request there for a host
 // no gate is known for is refused, never answered: any 2xx would let the
 // visitor through.
 const gatePath = "/__passify"
@@ -100,7 +100,7 @@ func reverseProxy(up string) map[string]any {
 	return map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": up}}}
 }
 
-// gateRoute sends a host's gatePath to passifyd.
+// gateRoute sends a host's gatePath to boatyard-server.
 func gateRoute(r proxy.Route, up string) proxy.Route {
 	return proxy.Route{Host: r.Host, Paths: []string{gatePath}, TLS: r.TLS, Generated: r.Generated,
 		ServiceID: PreviewRouteID, First: true, Upstream: up, Handle: reverseProxy(up)}
@@ -192,7 +192,7 @@ func (s *Server) gateCheck(w http.ResponseWriter, r *http.Request, g gate, host 
 	}
 	panel := s.eng.PanelHost(r.Context())
 	if panel == "" {
-		http.Error(w, "This "+g.what+" is protected by Passify sign-in, but the panel has no domain to sign in at. Set one in Settings, or protect it with a password instead.", http.StatusUnauthorized)
+		http.Error(w, "This "+g.what+" is protected by Boatyard sign-in, but the panel has no domain to sign in at. Set one in Settings, or protect it with a password instead.", http.StatusUnauthorized)
 		return
 	}
 	q := url.Values{"host": {host}, "return": {uri}}

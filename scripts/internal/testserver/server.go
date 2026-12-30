@@ -1,4 +1,4 @@
-// Package testserver drives a throwaway Passify started by
+// Package testserver drives a throwaway Boatyard started by
 // scripts/e2e-fleet/fleet.sh, for the load and fault tests.
 package testserver
 
@@ -18,12 +18,12 @@ import (
 	"time"
 )
 
-// Server is a Passify started by fleet.sh, and a client of its API.
+// Server is a Boatyard started by fleet.sh, and a client of its API.
 type Server struct {
 	script string // fleet.sh
 	Name   string // FLEET
 	Nodes  int
-	Disk   int // MiB each server has for Docker and Passify; 0: no limit
+	Disk   int // MiB each server has for Docker and Boatyard; 0: no limit
 
 	URL, Token, IP string
 	HTTP           *http.Client
@@ -31,7 +31,7 @@ type Server struct {
 
 // New prepares a server that fleet.sh starts on Up; what names its containers.
 func New(script, what string, nodes int) *Server {
-	return &Server{script: script, Name: fmt.Sprintf("passify-%s-%d", what, os.Getpid()), Nodes: nodes,
+	return &Server{script: script, Name: fmt.Sprintf("boatyard-%s-%d", what, os.Getpid()), Nodes: nodes,
 		// No proxy: the server is on this machine.
 		HTTP: &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 200}}}
 }
@@ -56,7 +56,7 @@ func (s *Server) Sh(box, script string) (string, error) {
 	return s.Fleet("exec", box, "sh", "-c", script)
 }
 
-var envLine = regexp.MustCompile(`(PASSIFY_SERVER|PASSIFY_TOKEN|MAIN_IP)=(\S+)`)
+var envLine = regexp.MustCompile(`(BOATYARD_SERVER|BOATYARD_TOKEN|MAIN_IP)=(\S+)`)
 
 func (s *Server) Up(bin string, images ...string) error {
 	if _, err := s.Fleet(append([]string{"up", bin}, images...)...); err != nil {
@@ -72,9 +72,9 @@ func (s *Server) Connect() error {
 	}
 	for _, m := range envLine.FindAllStringSubmatch(out, -1) {
 		switch m[1] {
-		case "PASSIFY_SERVER":
+		case "BOATYARD_SERVER":
 			s.URL = m[2]
-		case "PASSIFY_TOKEN":
+		case "BOATYARD_TOKEN":
 			s.Token = m[2]
 		case "MAIN_IP":
 			s.IP = m[2]
@@ -180,10 +180,10 @@ func (s *Server) Ready(limit time.Duration) (time.Duration, error) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return 0, fmt.Errorf("Passify didn't answer within %s", limit)
+	return 0, fmt.Errorf("Boatyard didn't answer within %s", limit)
 }
 
-// Restart stops passifyd, starts it again and says how long it took to answer.
+// Restart stops boatyard-server, starts it again and says how long it took to answer.
 func (s *Server) Restart() (time.Duration, error) {
 	if _, err := s.Fleet("stop", "main"); err != nil {
 		return 0, err
@@ -194,7 +194,7 @@ func (s *Server) Restart() (time.Duration, error) {
 	return s.Ready(2 * time.Minute)
 }
 
-// Process is what passifyd uses, from /proc.
+// Process is what boatyard-server uses, from /proc.
 type Process struct {
 	CPU    time.Duration // since it started
 	Memory float64       // resident, MiB
@@ -221,7 +221,7 @@ func (s *Server) Process() (Process, error) {
 	return Process{CPU: time.Duration(u+k) * 10 * time.Millisecond, Memory: kb / 1024, Files: n}, nil
 }
 
-// CPUOver is the share of one core that passifyd uses while fn runs.
+// CPUOver is the share of one core that boatyard-server uses while fn runs.
 func (s *Server) CPUOver(fn func()) (float64, error) {
 	a, err := s.Process()
 	if err != nil {
@@ -283,7 +283,7 @@ func Tail(s string, n int) string {
 }
 
 // Power cuts the main server's power and turns it on again: every process
-// in it dies at once, Docker comes back, and then passifyd.
+// in it dies at once, Docker comes back, and then boatyard-server.
 func (s *Server) Power() error {
 	box := s.Name + "-main"
 	if _, err := Run("docker", "kill", "-s", "KILL", box); err != nil {

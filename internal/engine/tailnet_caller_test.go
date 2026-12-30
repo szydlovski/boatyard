@@ -101,7 +101,7 @@ func fakeContainerAPI(t *testing.T, containers []string) *client.Client {
 func TestCallerIgnoresForgedOneOffLabel(t *testing.T) {
 	e, _ := testEngine(t, Config{})
 	e.docker = fakeContainerAPI(t, []string{
-		// attacker app: Passify pinned service=svc_attacker; the image also
+		// attacker app: Boatyard pinned service=svc_attacker; the image also
 		// carries a forged oneoff=svc_victim.
 		LabelService + "=svc_attacker;" + LabelOneOff + "=svc_victim|172.18.0.5",
 		// the real victim service, which was granted device reach.

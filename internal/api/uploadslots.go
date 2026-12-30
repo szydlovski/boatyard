@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/httpx"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/httpx"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Upload slots let an agent deploy a folder without its bytes passing
@@ -98,7 +98,7 @@ func (s *Server) createUploadURL(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.checkServiceLock(r.Context(), v, "change its source in the file (passify up sends a folder together with its passify.json)", false); err != nil {
+	if err := s.checkServiceLock(r.Context(), v, "change its source in the file (boatyard up sends a folder together with its boatyard.json)", false); err != nil {
 		return err
 	}
 	var body struct {
@@ -131,7 +131,7 @@ func (s *Server) uploadBase(r *http.Request, name string, sp *spec.Service, outp
 	}
 	base := s.publicBase(r)
 	if base == "" {
-		return "", errf(409, "no_public_url", "set a panel domain in Settings first", "Passify needs a public address for upload URLs")
+		return "", errf(409, "no_public_url", "set a panel domain in Settings first", "Boatyard needs a public address for upload URLs")
 	}
 	return base, nil
 }
@@ -154,7 +154,7 @@ func (s *Server) newUploadSlot(r *http.Request, v store.Service, ctxDir, output 
 		"command":   UploadCommand(u),
 		"next": "Send the folder as a .tar.gz to url (the command above, from a shell, with <folder> filled in; up to 512 MB). " +
 			"In a git checkout it sends the files git would (tracked, plus untracked ones .gitignore doesn't exclude); in an ignored build folder or outside git, everything but .git and node_modules; never .env files. " +
-			"Where the passify CLI is signed in, passify deploy <service> --dir <folder> does the same and also honours .dockerignore. " +
+			"Where the boatyard CLI is signed in, boatyard deploy <service> --dir <folder> does the same and also honours .dockerignore. " +
 			"The answer names the deploy operation it started; follow it with get_operation. The URL works once and expires in 15 minutes.",
 	}, nil
 }
@@ -212,7 +212,7 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request) error {
 	// The environment may have started following a file since the URL
 	// was made: check again before reading the archive.
 	if v, err := s.st.Service(r.Context(), sl.ServiceID); err == nil {
-		if err := s.checkServiceLock(r.Context(), v, "change its source in the file (passify up sends a folder together with its passify.json)", false); err != nil {
+		if err := s.checkServiceLock(r.Context(), v, "change its source in the file (boatyard up sends a folder together with its boatyard.json)", false); err != nil {
 			used = true // this URL can't succeed any more
 			return err
 		}

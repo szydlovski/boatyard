@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
-// machine is one server of the Passify you're signed in to (not to be
-// confused with "servers", the Passify instances you signed in to).
+// machine is one server of the Boatyard you're signed in to (not to be
+// confused with "servers", the Boatyard instances you signed in to).
 type machine struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -50,7 +50,7 @@ func (m machine) meshState() string {
 	return "last handshake " + strconv.FormatInt(*m.Mesh.Handshake/60, 10) + " min ago"
 }
 
-// cmdMachines lists the Passify's servers and their place in the mesh.
+// cmdMachines lists the Boatyard's servers and their place in the mesh.
 func (a *app) cmdMachines(ctx context.Context, c *mcp.Client, args []string) error {
 	var list []machine
 	if err := c.JSON(ctx, "GET", "/servers", nil, nil, &list); err != nil {
@@ -94,7 +94,7 @@ func (a *app) cmdMove(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if len(pos) != 2 || (*replace && !*withData) {
-		return errors.New("usage: passify move <project.environment.name> <server|main> [--with-data [--replace]] [--yes]")
+		return errors.New("usage: boatyard move <project.environment.name> <server|main> [--with-data [--replace]] [--yes]")
 	}
 	svc := url.PathEscape(pos[0])
 	var cur struct {
@@ -194,7 +194,7 @@ func (a *app) moveWithData(ctx context.Context, c *mcp.Client, svc, name, to str
 // server's name) renames how the main server is shown.
 func (a *app) renameMachine(ctx context.Context, c *mcp.Client, list []machine, args []string) error {
 	if len(args) != 2 {
-		return errors.New("usage: passify machines rename <old> <new>")
+		return errors.New("usage: boatyard machines rename <old> <new>")
 	}
 	id := ""
 	for i, m := range list {
@@ -204,7 +204,7 @@ func (a *app) renameMachine(ctx context.Context, c *mcp.Client, list []machine, 
 		}
 	}
 	if id == "" {
-		return fmt.Errorf("no server called %s (see passify machines)", args[0])
+		return fmt.Errorf("no server called %s (see boatyard machines)", args[0])
 	}
 	var res struct {
 		Name     string `json:"name"`

@@ -58,12 +58,12 @@ type Service struct {
 	// Static: how a static site is served (KindStatic).
 	Static *Static `json:"static,omitempty"`
 
-	// Database: a database server run by Passify.
+	// Database: a database server run by Boatyard.
 	Database *DB `json:"database,omitempty"`
 	// Postgres is the pre-engine form of Database; Upgrade moves it there.
 	Postgres *DB `json:"postgres,omitempty"`
 
-	// Bucket: S3-compatible object storage run by Passify (KindBucket).
+	// Bucket: S3-compatible object storage run by Boatyard (KindBucket).
 	Bucket *Bucket `json:"bucket,omitempty"`
 
 	Env     map[string]string `json:"env,omitempty"`
@@ -82,7 +82,7 @@ type Service struct {
 	// Limits cap the CPU and memory of the service's containers.
 	Limits  *Limits  `json:"limits,omitempty"`
 	Volumes []Volume `json:"volumes,omitempty"`
-	// Files are written by Passify and mounted read-only: config files,
+	// Files are written by Boatyard and mounted read-only: config files,
 	// certificates, keys. Their content lives in the (encrypted) spec, so
 	// nothing has to be placed on the server by hand.
 	Files   []File   `json:"files,omitempty"`
@@ -108,7 +108,7 @@ type Service struct {
 	Aliases []string `json:"aliases,omitempty"`
 	// Networks are existing Docker networks the containers join besides
 	// their environment's, by name: how a service reaches, and is reached
-	// by, containers Passify doesn't run. Whoever is on them can talk to
+	// by, containers Boatyard doesn't run. Whoever is on them can talk to
 	// the service, so like host mounts they are only set in the panel or
 	// the API, never by a stack file or preview.
 	Networks []string `json:"networks,omitempty"`
@@ -149,13 +149,13 @@ func (j CronJob) JobTimeout() int {
 	return 3600
 }
 
-// Port publishes a container port as raw TCP on the server. Passify
+// Port publishes a container port as raw TCP on the server. Boatyard
 // itself listens and forwards each connection to the live container, so
 // deploys switch over without freeing and re-binding the port.
 type Port struct {
 	// Port is the port inside the container.
 	Port int `json:"port"`
-	// Public is the server port on IPv4. 0: Passify picks one from the
+	// Public is the server port on IPv4. 0: Boatyard picks one from the
 	// IPv4 port range in Settings (the container port when no range is
 	// set and it is free).
 	Public int `json:"public,omitempty"`
@@ -309,17 +309,17 @@ type DB struct {
 	// pgvector/pgvector:pg17. Version then only says which version it is.
 	CustomImage string `json:"image,omitempty"`
 	// Databases are extra databases on the same server, each with its own
-	// owner. Passify creates them (and their users) on every deploy if they
+	// owner. Boatyard creates them (and their users) on every deploy if they
 	// are missing, and keeps the passwords in step. Not for redis.
 	Databases []Database `json:"databases,omitempty"`
 	// Admin is who the dump tools log in as when it isn't the engine's
 	// usual admin (MySQL databases adopted from compose with only a user).
 	Admin string `json:"-"`
-	// Shared puts the database on the Postgres server Passify runs for the
+	// Shared puts the database on the Postgres server Boatyard runs for the
 	// whole instance instead of a container of its own: one database and
 	// one login for this service, which reach nothing else on that
 	// server. Cheap for small apps; they share its CPU, memory, version
-	// and restarts. Postgres only, fixed once created. Passify names the
+	// and restarts. Postgres only, fixed once created. Boatyard names the
 	// database and its login (Database and User) so they are unique on
 	// the server.
 	Shared bool `json:"shared,omitempty"`
@@ -369,7 +369,7 @@ func (s *Service) IsSharedBucket() bool {
 	return s != nil && s.Kind == KindBucket && s.Bucket != nil && s.Bucket.Shared
 }
 
-// OnSharedServer reports whether a service lives on a server Passify runs
+// OnSharedServer reports whether a service lives on a server Boatyard runs
 // for all of them, and has no container of its own.
 func (s *Service) OnSharedServer() bool { return s.IsShared() || s.IsSharedBucket() }
 
@@ -498,10 +498,10 @@ type File struct {
 }
 
 type Volume struct {
-	Name   string `json:"name,omitempty"`   // named volume, owned by Passify
+	Name   string `json:"name,omitempty"`   // named volume, owned by Boatyard
 	Source string `json:"source,omitempty"` // host path, for bind mounts
 	// External is an existing Docker volume, used as it is under its own
-	// name. Passify never deletes it. Only set in the panel or the API.
+	// name. Boatyard never deletes it. Only set in the panel or the API.
 	External string `json:"external,omitempty"`
 	Target   string `json:"target"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
@@ -520,7 +520,7 @@ type Domain struct {
 	// HTTPS defaults to true; set false for *.localhost and LAN names.
 	HTTPS *bool `json:"https,omitempty"`
 	// Proxied puts the domain behind Cloudflare's proxy (orange cloud)
-	// when Passify manages its DNS. Off by default: certificates are then
+	// when Boatyard manages its DNS. Off by default: certificates are then
 	// issued directly, with nothing in between.
 	Proxied bool `json:"proxied,omitempty"`
 	DomainOptions
@@ -576,7 +576,7 @@ func (s *Service) Normalize(name string) {
 	s.normalizeDomains()
 	s.normalizeTailscale()
 	if s.Kind == KindDatabase && s.Database != nil && s.Database.Shared {
-		// Passify names the database and login (store.CreateService) and
+		// Boatyard names the database and login (store.CreateService) and
 		// keeps them; the server's version is the shared one.
 		db := s.Database
 		if db.Engine == EnginePostgres {
@@ -752,7 +752,7 @@ func (s *Service) Validate() error {
 		}
 	case KindDatabase, KindPostgres:
 		if s.Database != nil && s.Database.Volume != "" && !nameRe.MatchString(s.Database.Volume) {
-			add("database.volume: Passify sets it")
+			add("database.volume: Boatyard sets it")
 		}
 		switch {
 		case s.Database == nil || s.Database.Version == "":
@@ -1014,7 +1014,7 @@ func (s *Service) Validate() error {
 		case !dockerRe.MatchString(n):
 			add("networks[%d]: %q is not a Docker network name", i, n)
 		case slices.Contains([]string{"host", "none", "bridge", "passify"}, n) || strings.HasPrefix(n, "pfy-"):
-			add("networks[%d]: %s can't be joined: it is Docker's own or belongs to Passify", i, n)
+			add("networks[%d]: %s can't be joined: it is Docker's own or belongs to Boatyard", i, n)
 		}
 	}
 	if s.Compose != nil && s.Compose.Project != "" && !composeRe.MatchString(s.Compose.Project) {

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/oidc"
-	"passify/internal/store"
+	"boatyard/internal/oidc"
+	"boatyard/internal/store"
 )
 
 // TestOIDCFlow runs start → provider → callback against a fake provider and
@@ -30,7 +30,7 @@ func TestOIDCFlow(t *testing.T) {
 		case "/token":
 			r.ParseForm()
 			gotVerifier, gotAuth = r.PostForm.Get("code_verifier"), r.Header.Get("Authorization")
-			claims, _ := json.Marshal(map[string]any{"iss": issuer, "aud": "passify", "sub": "u1", "email": "kamil@example.com",
+			claims, _ := json.Marshal(map[string]any{"iss": issuer, "aud": "boatyard", "sub": "u1", "email": "kamil@example.com",
 				"exp": time.Now().Add(time.Minute).Unix(), "nonce": nonces[r.PostForm.Get("code")], "groups": []string{"admin"}})
 			enc := base64.RawURLEncoding.EncodeToString
 			json.NewEncoder(w).Encode(map[string]any{"id_token": enc([]byte(`{}`)) + "." + enc(claims) + ".x"})
@@ -40,7 +40,7 @@ func TestOIDCFlow(t *testing.T) {
 	issuer = idp.URL
 
 	s := testServer(t)
-	cfg := &oidc.Settings{Name: "Pipeville ID", Issuer: issuer, ClientID: "passify", ClientSecret: "shh", Groups: []string{"admin"}}
+	cfg := &oidc.Settings{Name: "Pipeville ID", Issuer: issuer, ClientID: "boatyard", ClientSecret: "shh", Groups: []string{"admin"}}
 
 	// start
 	rec := httptest.NewRecorder()
@@ -74,7 +74,7 @@ func TestOIDCFlow(t *testing.T) {
 		t.Fatalf("forged state accepted: %v", rec.Header())
 	}
 	// A flow cookie rewritten to carry another state (its signature kept)
-	// is refused too: only cookies Passify signed start a session.
+	// is refused too: only cookies Boatyard signed start a session.
 	v64, sig, _ := strings.Cut(flow.Value, ".")
 	rawFlow, _ := base64.RawURLEncoding.DecodeString(v64)
 	var fl oidc.Flow

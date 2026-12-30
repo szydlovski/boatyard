@@ -1,40 +1,40 @@
 #!/usr/bin/env python3
-"""Update an older Passify, full of things people have, to a new build and
+"""Update an older Boatyard, full of things people have, to a new build and
 check that nothing was lost.
 
-  scripts/e2e-fleet/update.py <passifyd> <passify> [--from 1.6.4]
+  scripts/e2e-fleet/update.py <boatyard-server> <boatyard> [--from 1.6.4]
 
 Starts the older release on two servers (fleet.sh), fills it with an app, a
 static site, databases, a bucket, a compose stack, a service on the second
 server, variables, tokens, settings and backups, then updates with
-`passify update --file`. Afterwards everything the API showed before must
+`boatyard update --file`. Afterwards everything the API showed before must
 still be there and equal (new fields may appear), containers must not have
 restarted, sites must not have missed a request, and the old backups must
 restore. Last, the older release must still start on the updated data, since
 that is what a rollback does.
 
-Build passifyd with a release-like version (-X main.version=9.9.9), or the
+Build boatyard-server with a release-like version (-X main.version=9.9.9), or the
 second server doesn't follow the update. The release is downloaded once with
-`gh`, or taken from --old-dir (passifyd and passify). KEEP=1 leaves the
+`gh`, or taken from --old-dir (boatyard-server and boatyard). KEEP=1 leaves the
 servers running.
 """
 import argparse, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-REPO = os.environ.get("PASSIFY_REPO", "szydlovski/passify")
+REPO = os.environ.get("BOATYARD_REPO", "szydlovski/boatyard")
 IMAGES = ["nginx:alpine", "postgres:17-alpine", "redis:7-alpine", "dxflrs/garage:v2.6.0", "alpine:3"]
 PROJECT = "kept"
 STARTED = time.time()
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("passifyd")
-ap.add_argument("passify")
+ap.add_argument("server")
+ap.add_argument("boatyard")
 ap.add_argument("--from", dest="old", default="1.6.4", help="release to start from")
-ap.add_argument("--old-dir", help="folder with that release's passifyd and passify")
+ap.add_argument("--old-dir", help="folder with that release's boatyard-server and boatyard")
 args = ap.parse_args()
 
 work = pathlib.Path(tempfile.mkdtemp())
-env = dict(os.environ, FLEET=os.environ.get("FLEET", f"passify-update-{os.getpid()}"), PASSIFY_CONFIG=str(work / "cli.json"))
+env = dict(os.environ, FLEET=os.environ.get("FLEET", f"boatyard-update-{os.getpid()}"), BOATYARD_CONFIG=str(work / "cli.json"))
 failed = []
 
 
@@ -72,7 +72,7 @@ def until(seconds, fn):
 
 def api(method, path, body=None, token=None, status=False):
     cmd = ["curl", "-sS", "--noproxy", "*", "--max-time", "60", "-X", method, "-w", "\n%{http_code}",
-           "-H", f"Authorization: Bearer {token or env['PASSIFY_TOKEN']}", env["PASSIFY_SERVER"] + "/api/v1" + path]
+           "-H", f"Authorization: Bearer {token or env['BOATYARD_TOKEN']}", env["BOATYARD_SERVER"] + "/api/v1" + path]
     if body is not None:
         cmd += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
     raw, _, code = sh(*cmd, stdin=None if body is None else json.dumps(body)).rpartition("\n")
@@ -207,7 +207,7 @@ def release(version):
     d = work / "old"
     d.mkdir()
     assets = json.loads(sh("gh", "api", f"repos/{REPO}/releases/tags/v{version}"))["assets"]
-    for name in ("passifyd", "passify"):
+    for name in ("boatyard-server", "boatyard"):
         a = next(x for x in assets if x["name"] == f"{name}-linux-amd64")
         with open(d / name, "wb") as f:
             subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{REPO}/releases/assets/{a['id']}"], stdout=f, check=True)
@@ -331,24 +331,24 @@ ids, tokens = {}, {}
 code = 1
 try:
     old = release(args.old)
-    new_version = sh(args.passifyd, "--version").strip()
+    new_version = sh(args.server, "--version").strip()
     step(f"Starting {args.old} on two servers, to update to {new_version}")
-    fleet("up", old / "passifyd", *IMAGES)
+    fleet("up", old / "boatyard-server", *IMAGES)
     for k, v in re.findall(r"(\w+)=(\S+)", fleet("env").replace('"', "")):
-        if k in ("PASSIFY_SERVER", "PASSIFY_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
+        if k in ("BOATYARD_SERVER", "BOATYARD_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
             env[k] = v
     step("Filling it")
-    fill(old / "passify")
+    fill(old / "boatyard")
     for c in data_kept():
         if not c[1]:
             raise RuntimeError(f"before the update: {c}")
     before, ran = snapshot(), containers()
 
-    step(f"Updating to {new_version} with passify update --file")
+    step(f"Updating to {new_version} with boatyard update --file")
     watch = Watch("web.kept.test", "site.kept.test", "stack.kept.test")
     watch.start()
     began = int(time.time())
-    sh(args.passify, "update", "--file", args.passifyd)
+    sh(args.boatyard, "update", "--file", args.server)
     time.sleep(2)  # the watch sees the first seconds of the new version too
     bad = watch.stop()
     if tuple(map(int, args.old.split("."))) < (1, 4, 1) and len(bad) == 1 and "timed out" in bad[0]:
@@ -419,7 +419,7 @@ try:
         check(c[0] + " after deploying again", *c[1:])
 
     step(f"Going back to {args.old}, as a rollback does")
-    fleet("swap", "main", old / "passifyd")
+    fleet("swap", "main", old / "boatyard-server")
     check(f"{args.old} starts on the updated data", api("GET", "/system")["version"] == args.old)
     check("and lists every service", {s["id"] for s in api("GET", "/services")} >= set(ids.values()))
     check("and the app answers", bool(until(20, lambda: page("web.kept.test")[1].strip() == "web-two")))

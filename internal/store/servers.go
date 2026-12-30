@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Remote servers: other machines whose passifyd runs as an agent and
+// Remote servers: other machines whose boatyard-server runs as an agent and
 // reports to this one. The local server is not stored; it is always "local".
 
 const serversSchema = `

@@ -18,7 +18,7 @@ func tailscaleAPI(t *testing.T, h http.HandlerFunc) {
 	t.Cleanup(func() { srv.CloseClientConnections(); srv.Close(); apiURL, apiWait = was, wait })
 }
 
-// With an OAuth client secret Passify makes the device's key itself.
+// With an OAuth client secret Boatyard makes the device's key itself.
 func TestOAuthKey(t *testing.T) {
 	c := network(t)
 	c.RequireAuthKey = "tskey-auth-made"
@@ -46,7 +46,7 @@ func TestOAuthKey(t *testing.T) {
 			}
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			d := b.Capabilities.Devices.Create
-			if r.Header.Get("Authorization") != "Bearer t1" || d.Ephemeral || !d.Preauthorized || len(d.Tags) != 1 || d.Tags[0] != "tag:passify" {
+			if r.Header.Get("Authorization") != "Bearer t1" || d.Ephemeral || !d.Preauthorized || len(d.Tags) != 1 || d.Tags[0] != "tag:boatyard" {
 				t.Errorf("asked for %+v", d)
 			}
 			_, _ = w.Write([]byte(`{"id":"k","key":"tskey-auth-made"}`))

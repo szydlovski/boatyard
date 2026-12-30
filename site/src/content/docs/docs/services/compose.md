@@ -29,7 +29,7 @@ A domain on a compose stack names which service inside the stack gets the traffi
 
 Inside a stack, a service's name leads to that stack's own service, as in plain Compose. Two stacks in one environment can both have a `db`, and each reaches its own.
 
-From another service of the environment, use `<stack>-<service>`, such as `shop-db`. Don't use a plain name that two stacks have: it leads to either one. An app or database of Passify that is called `db` keeps the name, whatever the stacks call theirs.
+From another service of the environment, use `<stack>-<service>`, such as `shop-db`. Don't use a plain name that two stacks have: it leads to either one. An app or database of Boatyard that is called `db` keeps the name, whatever the stacks call theirs.
 
 ## When a deploy fails
 
@@ -45,7 +45,7 @@ A deploy is refused when the file reaches past its own containers, and the error
 
 ## Logs
 
-Each container of the stack keeps up to 30 MB of logs (10 MB × 3), as apps do, so a chatty one can't fill the disk. A stack that was running before Passify 2.3 gets this limit with its next deploy. For another size, set it in the compose file, and Passify leaves it alone:
+Each container of the stack keeps up to 30 MB of logs (10 MB × 3), as apps do, so a chatty one can't fill the disk. A stack that was running before Boatyard 2.3 gets this limit with its next deploy. For another size, set it in the compose file, and Boatyard leaves it alone:
 
 ```yaml
 logging:
@@ -68,6 +68,6 @@ Stacks can run on another server too: see [More servers](/docs/multi-server/).
 
 ## Taking over a running stack
 
-`compose.project` sets the compose project name. Give it the name of a stack that already runs on the server (`docker compose ls` lists them) and the first deploy replaces its containers in place and keeps its volumes. The name can't change after the first deploy, and a [stack file](/docs/stack-file/) can't set it. Until a deploy has worked, the running stack isn't Passify's: deleting the service leaves its containers, networks and volumes alone.
+`compose.project` sets the compose project name. Give it the name of a stack that already runs on the server (`docker compose ls` lists them) and the first deploy replaces its containers in place and keeps its volumes. The name can't change after the first deploy, and a [stack file](/docs/stack-file/) can't set it. Until a deploy has worked, the running stack isn't Boatyard's: deleting the service leaves its containers, networks and volumes alone.
 
-Without it the name is project, environment and service joined with dashes. Two stacks on one server can't have the same one, or Docker would give them the same containers and volumes: Passify refuses the second (`shop` / `eu-production` / `app` next to `shop-eu` / `production` / `app`). Give it another name.
+Without it the name is project, environment and service joined with dashes. Two stacks on one server can't have the same one, or Docker would give them the same containers and volumes: Boatyard refuses the second (`shop` / `eu-production` / `app` next to `shop-eu` / `production` / `app`). Give it another name.

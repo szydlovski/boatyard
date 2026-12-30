@@ -14,9 +14,9 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // watchPulls calls pull before Docker is asked for an image.

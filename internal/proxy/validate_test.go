@@ -162,7 +162,7 @@ func TestCaddyForwardAuthLive(t *testing.T) {
 		t.Errorf("with cookie: %d %q", code, body)
 	}
 	if code, body, _ := get("web.test", "/__passify/auth", false); code != 503 || body != "waking web.test" {
-		t.Errorf("passify path: %d %q", code, body)
+		t.Errorf("boatyard path: %d %q", code, body)
 	}
 	if code, body, _ := get("asleep.test", "/", false); code != 503 || body != "waking asleep.test" {
 		t.Errorf("asleep: %d %q", code, body)

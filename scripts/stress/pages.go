@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 const (
@@ -176,7 +176,7 @@ func runPanel(l *lab, r *result) error {
 	}
 	defer os.Remove(script)
 	cmd := exec.Command("node", script, l.projects[0], "app-000", "3")
-	cmd.Env = append(os.Environ(), "PASSIFY_SERVER="+l.URL, "PASSIFY_TOKEN="+l.Token)
+	cmd.Env = append(os.Environ(), "BOATYARD_SERVER="+l.URL, "BOATYARD_TOKEN="+l.Token)
 	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError

@@ -364,7 +364,7 @@ func TestSFTPSlowEnd(t *testing.T) {
 
 func TestSFTPConfig(t *testing.T) {
 	_, key := newKey(t)
-	ok := SFTPConfig{Host: "nas.example.com", Port: 22, User: "u", Password: "p", Path: "backups/passify"}
+	ok := SFTPConfig{Host: "nas.example.com", Port: 22, User: "u", Password: "p", Path: "backups/boatyard"}
 	for name, change := range map[string]func(*SFTPConfig){
 		"host":    func(c *SFTPConfig) { c.Host = "sftp://nas" },
 		"port":    func(c *SFTPConfig) { c.Port = 70000 },

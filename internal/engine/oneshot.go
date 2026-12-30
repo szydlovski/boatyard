@@ -8,7 +8,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // finished reports whether a compose container did its one job and ended

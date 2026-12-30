@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/engine"
+	"boatyard/internal/engine"
 )
 
 // reaches runs wget from inside one service's container to a host and

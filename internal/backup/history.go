@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Copy is one item in one storage location. A copy that is neither OK nor
@@ -326,7 +326,7 @@ func (m *Manager) loadKind(ctx context.Context, k Kind) error {
 			continue
 		}
 		if r.State == "running" {
-			r.Problem = "Passify was restarted while this backup ran"
+			r.Problem = "Boatyard was restarted while this backup ran"
 		}
 		r.settle()
 		r.FinishedAt = time.Now().UTC()
@@ -347,7 +347,7 @@ func (m *Manager) loadKind(ctx context.Context, k Kind) error {
 }
 
 // snapPrefix starts the names of folders with unpacked databases, made while
-// those are copied or checked. They are in Passify's own folder, not the
+// those are copied or checked. They are in Boatyard's own folder, not the
 // system's, so that what a kill left can be removed at the next start.
 const snapPrefix = ".snap-"
 

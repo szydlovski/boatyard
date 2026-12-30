@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Deploy tokens let a CI job deploy, and nothing else: each names the

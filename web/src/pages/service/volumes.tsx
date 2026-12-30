@@ -64,7 +64,7 @@ export function VolumesTab({ s, e }: { s: Service; e: Edit }) {
           <div className="card-title">Configured volumes</div>
           {editable && <button type="button" className="btn sm" onClick={() => e.set((d) => ({ ...d, volumes: [...(d.volumes ?? []), { name: "", target: "" }] }))}><Icon name="plus" size={13} /> Add volume</button>}
         </div>
-        {s.kind === "database" && <div className="muted" style={{ fontSize: 13 }}>The database keeps its data in a volume Passify creates and names for it. Deleting the service keeps it unless you choose otherwise.</div>}
+        {s.kind === "database" && <div className="muted" style={{ fontSize: 13 }}>The database keeps its data in a volume Boatyard creates and names for it. Deleting the service keeps it unless you choose otherwise.</div>}
         {s.kind === "compose" && <div className="muted" style={{ fontSize: 13 }}>Volumes come from the compose file's <span className="mono">volumes:</span> sections. Named volumes are kept across deploys.</div>}
         {editable && vols.length === 0 && <div className="muted" style={{ fontSize: 13 }}>None. Add one for anything the app must keep across deploys, such as uploads or a SQLite file.</div>}
         {editable && vols.map((v, i) => (
@@ -86,7 +86,7 @@ export function VolumesTab({ s, e }: { s: Service; e: Edit }) {
   );
 }
 
-// FilesCard edits files Passify writes and mounts read-only: certificates,
+// FilesCard edits files Boatyard writes and mounts read-only: certificates,
 // keys, small config files. Nothing has to be placed on the server by hand.
 function FilesCard({ s, e }: { s: Service; e: Edit }) {
   const files = e.draft.files ?? [];
@@ -98,7 +98,7 @@ function FilesCard({ s, e }: { s: Service; e: Edit }) {
       <div className="card-head">
         <div>
           <div className="card-title">Files</div>
-          <div className="muted" style={{ fontSize: 13 }}>Written by Passify and mounted read-only on every deploy. Stored encrypted with the service's settings.</div>
+          <div className="muted" style={{ fontSize: 13 }}>Written by Boatyard and mounted read-only on every deploy. Stored encrypted with the service's settings.</div>
         </div>
         <button type="button" className="btn sm" onClick={() => e.set((d) => ({ ...d, files: [...(d.files ?? []), { target: "", content: "" }] }))}><Icon name="plus" size={13} /> Add file</button>
       </div>

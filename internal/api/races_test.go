@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // Two people, or a person and a push, change the same thing at once.

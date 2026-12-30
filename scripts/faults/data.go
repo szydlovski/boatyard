@@ -145,7 +145,7 @@ func killBackup(l *lab) error {
 				return err
 			}
 			if !l.back(when) {
-				return fmt.Errorf("Passify doesn't start again")
+				return fmt.Errorf("Boatyard doesn't start again")
 			}
 			if err := within(5*time.Second, func() error {
 				rs, err := l.runs(kind)
@@ -340,7 +340,7 @@ func killUpgrade(l *lab) error {
 			return err
 		}
 		if !l.back(when) {
-			return fmt.Errorf("Passify doesn't start again")
+			return fmt.Errorf("Boatyard doesn't start again")
 		}
 		l.ended(when, op)
 		l.serves(when, id, 90*time.Second, l.rows(id, "kept"))

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/uptime"
+	"boatyard/internal/uptime"
 )
 
 // visit asks the proxy for a URL as a browser with a cookie jar would,
@@ -49,7 +49,7 @@ func visit(t *testing.T, jar http.CookieJar, method, raw string, form url.Values
 // TestE2EProtectedDomain: a protected app answers a stranger with a
 // sign-in page at every address it has, its generated one included; the
 // password opens it; an open path needs none; a redirect keeps path and
-// query; and when Passify is gone nobody gets in. Its uptime check gets
+// query; and when Boatyard is gone nobody gets in. Its uptime check gets
 // through, and sees a stopped container.
 func TestE2EProtectedDomain(t *testing.T) {
 	d := start(t)
@@ -169,9 +169,9 @@ func TestE2EProtectedDomain(t *testing.T) {
 	docker(t, "start", name)
 	until("back up", func() (bool, string) { r := uptime.Ask(ctx, probe); return r.OK, fmt.Sprintf("%+v", r) })
 
-	// Passify itself away: closed, not open.
+	// Boatyard itself away: closed, not open.
 	hook.Close()
 	if code, body, _ := visit(t, jar, "GET", "http://private.test/", nil); code < 500 || strings.Contains(body, page) {
-		t.Errorf("with Passify gone: %d", code)
+		t.Errorf("with Boatyard gone: %d", code)
 	}
 }

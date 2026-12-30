@@ -1,4 +1,4 @@
-// Typed client for the passifyd API. The panel has no private endpoints:
+// Typed client for the boatyard-server API. The panel has no private endpoints:
 // everything here is what the CLI and agents use too.
 
 // Each area has its own file; import everything from here.

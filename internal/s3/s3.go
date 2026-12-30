@@ -1,4 +1,4 @@
-// Package s3 is a small client for the buckets Passify runs itself: it
+// Package s3 is a small client for the buckets Boatyard runs itself: it
 // lists, reads, writes and deletes objects, path-style, signed with AWS
 // Signature V4.
 package s3

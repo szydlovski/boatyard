@@ -57,7 +57,7 @@ func (c SFTPConfig) Validate() error {
 	case c.Password == "" && c.PrivateKey == "":
 		return errors.New("a password or a private key is missing")
 	case c.Path == "" || c.Path == "/" || c.Path != path.Clean(c.Path) || strings.HasPrefix(c.Path, ".."):
-		return errors.New("the folder must be a path on that server, such as backups/passify")
+		return errors.New("the folder must be a path on that server, such as backups/boatyard")
 	}
 	if c.PrivateKey != "" {
 		if _, err := c.signer(); err != nil {
@@ -126,7 +126,7 @@ func ScanHostKey(ctx context.Context, host string, port int) (HostKey, error) {
 	}
 	var got ssh.PublicKey
 	seen := errors.New("seen")
-	conn, err := dialSSH(ctx, c.addr(), &ssh.ClientConfig{User: "passify", HostKeyAlgorithms: scanAlgorithms, HostKeyCallback: func(_ string, _ net.Addr, k ssh.PublicKey) error {
+	conn, err := dialSSH(ctx, c.addr(), &ssh.ClientConfig{User: "boatyard", HostKeyAlgorithms: scanAlgorithms, HostKeyCallback: func(_ string, _ net.Addr, k ssh.PublicKey) error {
 		got = k
 		return seen
 	}})

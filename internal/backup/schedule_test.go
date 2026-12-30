@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestMissedBackupIsMadeUpFor(t *testing.T) {

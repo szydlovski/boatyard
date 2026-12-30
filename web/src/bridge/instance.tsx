@@ -38,7 +38,7 @@ function Loaded({ x }: { x: Page }) {
           <h1>{x.name}</h1>
           <div className="muted" style={{ fontSize: 13, marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <Pill tone={st.tone}>{st.label}</Pill>
-            <span>{x.version && <>Passify {x.version}{!/^\d+\.\d+\.\d+$/.test(x.version) && ", an unreleased build"}{x.newer && ` (${x.newer} is out)`} · </>}{x.version ? "reported" : "joined"} {ago(x.version ? x.lastSeen : x.joined)}
+            <span>{x.version && <>Boatyard {x.version}{!/^\d+\.\d+\.\d+$/.test(x.version) && ", an unreleased build"}{x.newer && ` (${x.newer} is out)`} · </>}{x.version ? "reported" : "joined"} {ago(x.version ? x.lastSeen : x.joined)}
               {x.version && <> · notifications go out {x.throughBridge ? "through Bridge" : "by itself"}</>}</span>
           </div>
         </div>

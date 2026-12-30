@@ -4,7 +4,7 @@ description: Take Postgres, MySQL or MariaDB to a new major version, with a way 
 ---
 
 A new major version of Postgres, MySQL or MariaDB can't read the files of the
-old one. Passify copies the data over for you.
+old one. Boatyard copies the data over for you.
 
 1. Open the database, then **Settings → Databases → Upgrade…**
 2. Pick the version. If the database runs an image of its own, such as
@@ -15,10 +15,10 @@ old one. Passify copies the data over for you.
 Or from the command line:
 
 ```sh
-passify db upgrade acme.production.db 18 --yes
+boatyard db upgrade acme.production.db 18 --yes
 ```
 
-In an environment that follows a `passify.json`, unlink the file first, upgrade
+In an environment that follows a `boatyard.json`, unlink the file first, upgrade
 the database, set the new version in the file, and link it again.
 
 ## What happens
@@ -42,8 +42,8 @@ runs the old version on it again. What was written since the upgrade is not in
 it; that data is kept for 7 days in turn.
 
 ```sh
-passify db old acme.production.db
-passify db back acme.production.db --yes
+boatyard db old acme.production.db
+boatyard db back acme.production.db --yes
 ```
 
 ## Not copied

@@ -9,7 +9,7 @@ func TestTailscale(t *testing.T) {
 	f := newFakeAPI(t)
 	const path = "/system/tailscale"
 	f.on("GET "+path, `{"enabled":false,"device":{"state":"off"}}`)
-	contains(t, "off", mustCLI(t, "tailscale"), "passify tailscale on")
+	contains(t, "off", mustCLI(t, "tailscale"), "boatyard tailscale on")
 
 	f.on("PUT "+path, `{"enabled":true,"device":{"state":"starting"}}`)
 	f.on("GET "+path, `{"enabled":true,"device":{"state":"login","loginUrl":"https://login.example.com/a/1"}}`)
@@ -73,7 +73,7 @@ func TestTailscaleDomains(t *testing.T) {
 	if b := f.bodies["PUT "+path]; !strings.Contains(b, `"host":"cam.example.com"`) || !strings.Contains(b, `"device":"nas","host":"nas.example.com","https":true,"port":5001`) || strings.Contains(b, "wiki") {
 		t.Errorf("sent %s", b)
 	}
-	if _, _, err := cli("tailscale", "domain", "remove", "wiki.example.com"); err == nil || !strings.Contains(err.Error(), "passify domains") {
+	if _, _, err := cli("tailscale", "domain", "remove", "wiki.example.com"); err == nil || !strings.Contains(err.Error(), "boatyard domains") {
 		t.Errorf("a service's domain: %v", err)
 	}
 	mustCLI(t, "tailscale", "domain", "remove", "cam.example.com")

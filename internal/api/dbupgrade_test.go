@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // A new major version is refused as a plain change, wherever it comes

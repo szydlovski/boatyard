@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
+	"boatyard/internal/ops"
 )
 
-// fakeBin is a passifyd that names its version and touches marker when asked.
+// fakeBin is a boatyard-server that names its version and touches marker when asked.
 func fakeBin(marker string) []byte {
 	return []byte("#!/bin/sh\necho 9.9.9\ntouch " + marker + "\nexit 0\n" + strings.Repeat("#padding\n", 3<<17))
 }
@@ -23,7 +23,7 @@ func fakeBin(marker string) []byte {
 func installServer(t *testing.T) (*Server, string) {
 	s := testServer(t)
 	s.runner = ops.NewRunner(s.st, ops.NewHub(), s.log)
-	exe := filepath.Join(t.TempDir(), "passifyd")
+	exe := filepath.Join(t.TempDir(), "boatyard-server")
 	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func nothingLeft(t *testing.T, exe string) {
 	}
 }
 
-// Passify starts docker, ip and iptables all the time, also while an update
+// Boatyard starts docker, ip and iptables all the time, also while an update
 // is written.
 func TestInstallWhileForking(t *testing.T) {
 	s, exe := installServer(t)

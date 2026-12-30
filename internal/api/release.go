@@ -13,21 +13,21 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/changelog"
-	"passify/internal/github"
+	"boatyard/internal/changelog"
+	"boatyard/internal/github"
 )
 
-// Passify updates from GitHub releases: each release carries
-// passifyd-linux-<arch> and passifyd-linux-<arch>.sha256 (see
+// Boatyard updates from GitHub releases: each release carries
+// boatyard-server-linux-<arch> and boatyard-server-linux-<arch>.sha256 (see
 // .github/workflows/release.yml). The repository is a setting, so a fork
 // can publish its own; a private one is read with the GitHub App's token.
 
 const (
 	keyReleaseRepo     = "system.releaseRepo"
-	defaultReleaseRepo = "szydlovski/passify"
+	defaultReleaseRepo = "szydlovski/boatyard"
 )
 
-// ReleaseInfo answers "is there a newer Passify?".
+// ReleaseInfo answers "is there a newer Boatyard?".
 type ReleaseInfo struct {
 	Repo      string `json:"repo"`
 	Current   string `json:"current"`
@@ -73,7 +73,7 @@ func (s *Server) releaseRepo(ctx context.Context) string {
 	return defaultReleaseRepo
 }
 
-func assetName() string { return "passifyd-linux-" + runtime.GOARCH }
+func assetName() string { return "boatyard-server-linux-" + runtime.GOARCH }
 
 // checkRelease asks GitHub at most every 10 minutes unless fresh.
 func (s *Server) checkRelease(ctx context.Context, fresh bool) ReleaseInfo {
@@ -205,7 +205,7 @@ func (s *Server) releaseSource(ctx context.Context, which string) (io.ReadCloser
 
 // releaseSourceFor is releaseSource for another architecture (agents).
 func (s *Server) releaseSourceFor(ctx context.Context, which, arch string) (io.ReadCloser, string, string, error) {
-	asset := "passifyd-linux-" + arch
+	asset := "boatyard-server-linux-" + arch
 	repo := s.releaseRepo(ctx)
 	var rel github.Release
 	var err error

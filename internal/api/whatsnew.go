@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"passify"
-	"passify/internal/changelog"
+	"boatyard"
+	"boatyard/internal/changelog"
 )
 
 // After an update the panel shows each person once what changed since they
@@ -34,7 +34,7 @@ type versionRecord struct {
 var (
 	whatsNewMu sync.Mutex
 	// builtIn is the changelog of this binary (a variable for tests).
-	builtIn = func() []changelog.Section { return changelog.Parse(passify.Changelog) }
+	builtIn = func() []changelog.Section { return changelog.Parse(boatyard.Changelog) }
 )
 
 // noteVersion runs at boot and remembers which version this one replaced,

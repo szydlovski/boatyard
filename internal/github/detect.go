@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Detection is what Passify can tell about a repository before deploying
+// Detection is what Boatyard can tell about a repository before deploying
 // it: how it builds, what it is, and which port it probably listens on.
 type Detection struct {
 	Repo          string   `json:"repo"`
@@ -22,7 +22,7 @@ type Detection struct {
 	Port          int      `json:"port,omitempty"`
 	Stages        []string `json:"stages,omitempty"`
 	Standalone    bool     `json:"standalone,omitempty"` // Next.js output: "standalone"
-	// Builder is how Passify would build it: "dockerfile" when the
+	// Builder is how Boatyard would build it: "dockerfile" when the
 	// repository has one, else "railpack" (no Dockerfile needed).
 	Builder string `json:"builder"`
 	// Static: the repository looks like a static site (plain HTML, or a
@@ -33,7 +33,7 @@ type Detection struct {
 	// variables the app expects, proposed as inputs.
 	EnvFile string    `json:"envFile,omitempty"`
 	Env     []EnvHint `json:"env,omitempty"`
-	// Stack: the repository has a passify.json describing its services;
+	// Stack: the repository has a boatyard.json describing its services;
 	// linking an environment to it is better than adding them one by one.
 	Stack bool `json:"stack,omitempty"`
 }
@@ -153,7 +153,7 @@ func (c *Client) Detect(ctx context.Context, repo, branch string) (Detection, er
 		return string(b)
 	}
 
-	d.Stack = has["passify.json"]
+	d.Stack = has["boatyard.json"]
 	if has["package.json"] {
 		var pkg struct {
 			Dependencies    map[string]string `json:"dependencies"`

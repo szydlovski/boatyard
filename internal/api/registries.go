@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"passify/internal/engine"
+	"boatyard/internal/engine"
 )
 
 // Logins for private image registries (see engine/registries.go).

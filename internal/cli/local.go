@@ -23,16 +23,16 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // The local loop: a folder is linked to a project and environment (and
-// optionally a service), passify up deploys the folder as it is, and
-// passify run / env pull give local commands the service's variables.
+// optionally a service), boatyard up deploys the folder as it is, and
+// boatyard run / env pull give local commands the service's variables.
 
-const linkFile = ".passify/link.json"
+const linkFile = ".boatyard/link.json"
 
-// Link is what passify link saves in a folder.
+// Link is what boatyard link saves in a folder.
 type Link struct {
 	Server      string `json:"server,omitempty"`
 	Project     string `json:"project"`
@@ -70,7 +70,7 @@ var projectName = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // defaultProject is the stack file's name, else the folder's.
 func defaultProject(dir string) string {
-	if b, err := os.ReadFile(filepath.Join(dir, "passify.json")); err == nil {
+	if b, err := os.ReadFile(filepath.Join(dir, "boatyard.json")); err == nil {
 		var f struct {
 			Name string `json:"name"`
 		}
@@ -151,7 +151,7 @@ func (a *app) target(project, env string) (Link, string) {
 	return out, root
 }
 
-// ---------- passify up ----------
+// ---------- boatyard up ----------
 
 type applyAnswer struct {
 	Plan struct {
@@ -211,12 +211,12 @@ func (a *app) cmdUp(ctx context.Context, c *mcp.Client, args []string) error {
 		}
 	}
 	var file json.RawMessage
-	if _, err := os.Stat(filepath.Join(root, "passify.json")); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(root, "boatyard.json")); errors.Is(err, os.ErrNotExist) {
 		gen := guessStack(root, l.Project)
 		file = gen
-		fmt.Fprintln(a.err, "No passify.json here; deploying it as one service:")
+		fmt.Fprintln(a.err, "No boatyard.json here; deploying it as one service:")
 		fmt.Fprintln(a.err, string(gen))
-		fmt.Fprintln(a.err, "(Save that as passify.json to change it.)")
+		fmt.Fprintln(a.err, "(Save that as boatyard.json to change it.)")
 	}
 	if err := a.ensureProject(ctx, c, l.Project, true); err != nil {
 		return err
@@ -284,7 +284,7 @@ func (a *app) printApply(res applyAnswer, applied bool) {
 	}
 	for _, in := range res.Plan.Inputs {
 		if !in.Set && !in.Generate {
-			fmt.Fprintf(a.err, "! %s needs a value (%s): passify vars set <project> <env> %s=…\n", in.Name, firstOf(in.Description, "input"), in.Name)
+			fmt.Fprintf(a.err, "! %s needs a value (%s): boatyard vars set <project> <env> %s=…\n", in.Name, firstOf(in.Description, "input"), in.Name)
 		}
 	}
 	for svc, names := range res.Waiting {
@@ -382,7 +382,7 @@ func (a *app) printURLs(ctx context.Context, c *mcp.Client, l Link) error {
 	return nil
 }
 
-// guessStack is the stack used for a folder without passify.json: one
+// guessStack is the stack used for a folder without boatyard.json: one
 // service, built with its Dockerfile or Railpack, or served as a static
 // site when it is only files.
 func guessStack(dir, project string) json.RawMessage {
@@ -422,7 +422,7 @@ func exposedPort(file string) int {
 
 // alwaysSkip never leaves the machine: VCS data, dependencies Railpack and
 // Dockerfiles install again, and local secrets.
-var alwaysSkip = []string{".git/", ".passify/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
+var alwaysSkip = []string{".git/", ".boatyard/", "node_modules/", ".venv/", "__pycache__/", ".env", ".env.*", ".DS_Store"}
 
 type ignore struct {
 	pats []string
@@ -430,7 +430,7 @@ type ignore struct {
 
 func loadIgnore(root string) *ignore {
 	ig := &ignore{pats: append([]string{}, alwaysSkip...)}
-	for _, f := range []string{".gitignore", ".dockerignore", ".passifyignore"} {
+	for _, f := range []string{".gitignore", ".dockerignore", ".boatyardignore"} {
 		fh, err := os.Open(filepath.Join(root, f))
 		if err != nil {
 			continue
@@ -531,7 +531,7 @@ func packFolder(root string) ([]byte, int, error) {
 		}
 		n++
 		if buf.Len() > maxPack {
-			return fmt.Errorf("the folder packs to more than %s: leave build output out with a .passifyignore", sizeText(maxPack))
+			return fmt.Errorf("the folder packs to more than %s: leave build output out with a .boatyardignore", sizeText(maxPack))
 		}
 		return nil
 	})
@@ -579,7 +579,7 @@ func (a *app) serviceRef(ctx context.Context, c *mcp.Client, flagSvc string) (st
 			}
 		}
 		if len(apps) != 1 {
-			return "", fmt.Errorf("%s.%s has %d apps (%s): pick one with --service, or passify link --service",
+			return "", fmt.Errorf("%s.%s has %d apps (%s): pick one with --service, or boatyard link --service",
 				l.Project, l.Environment, len(apps), strings.Join(apps, ", "))
 		}
 		name = apps[0]
@@ -600,7 +600,7 @@ func (a *app) serviceVars(ctx context.Context, c *mcp.Client, ref string) (map[s
 // cmdRunCommand runs a local command with a service's variables.
 func (a *app) cmdRunCommand(ctx context.Context, c *mcp.Client, svcFlag string, argv []string) error {
 	if len(argv) == 0 {
-		return errors.New("usage: passify run [--service name] -- <command> [args…]")
+		return errors.New("usage: boatyard run [--service name] -- <command> [args…]")
 	}
 	ref, err := a.serviceRef(ctx, c, svcFlag)
 	if err != nil {
@@ -642,7 +642,7 @@ func sortedNames(m map[string]string) []string {
 
 func (a *app) cmdEnv(ctx context.Context, c *mcp.Client, args []string) error {
 	if len(args) == 0 || args[0] != "pull" {
-		return errors.New("usage: passify env pull [--service name] [file, default .env]")
+		return errors.New("usage: boatyard env pull [--service name] [file, default .env]")
 	}
 	fs := flag.NewFlagSet("env", flag.ContinueOnError)
 	svc := fs.String("service", "", "")
@@ -689,7 +689,7 @@ func dotenvQuote(v string) string {
 
 func (a *app) cmdStack(ctx context.Context, c *mcp.Client, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: passify stack export|plan|apply|link|status …")
+		return errors.New("usage: boatyard stack export|plan|apply|link|status …")
 	}
 	sub := args[0]
 	fs := flag.NewFlagSet("stack", flag.ContinueOnError)
@@ -697,7 +697,7 @@ func (a *app) cmdStack(ctx context.Context, c *mcp.Client, args []string) error 
 	env := fs.String("env", "", "")
 	out := fs.String("o", "", "")
 	branch := fs.String("branch", "main", "")
-	filePath := fs.String("path", "passify.json", "")
+	filePath := fs.String("path", "boatyard.json", "")
 	noDeploy := fs.Bool("no-deploy", false, "")
 	local := fs.String("file", "", "")
 	pos, err := parse(fs, args[1:])
@@ -740,12 +740,12 @@ func (a *app) cmdStack(ctx context.Context, c *mcp.Client, args []string) error 
 	case "link":
 		repo := first(pos)
 		if repo == "" {
-			return errors.New("usage: passify stack link <owner/repo> [--branch main] [--path passify.json]")
+			return errors.New("usage: boatyard stack link <owner/repo> [--branch main] [--path boatyard.json]")
 		}
 		if err := c.JSON(ctx, "PUT", at, nil, map[string]any{"repo": repo, "branch": *branch, "path": *filePath}, nil); err != nil {
 			return err
 		}
-		fmt.Fprintf(a.out, "%s.%s now follows %s in %s@%s. Apply it with passify stack apply.\n", l.Project, l.Environment, *filePath, repo, *branch)
+		fmt.Fprintf(a.out, "%s.%s now follows %s in %s@%s. Apply it with boatyard stack apply.\n", l.Project, l.Environment, *filePath, repo, *branch)
 		return nil
 	case "unlink":
 		return c.JSON(ctx, "PUT", at, nil, map[string]any{"repo": ""}, nil)
@@ -826,7 +826,7 @@ func (a *app) cmdNew(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if len(pos) < 2 {
-		return errors.New("usage: passify new <template> <project> [NAME=value…]  (passify templates lists them)")
+		return errors.New("usage: boatyard new <template> <project> [NAME=value…]  (boatyard templates lists them)")
 	}
 	values := map[string]string{}
 	for _, kv := range pos[2:] {
@@ -850,7 +850,7 @@ func (a *app) cmdNew(ctx context.Context, c *mcp.Client, args []string) error {
 	}
 	fmt.Fprintf(a.err, "Created %s in %s.%s\n", strings.Join(res.Services, ", "), res.Project, res.Environment)
 	for svc, names := range res.Waiting {
-		fmt.Fprintf(a.err, "! %s waits for %s: passify vars set %s %s NAME=…\n", svc, strings.Join(names, ", "), res.Project, res.Environment)
+		fmt.Fprintf(a.err, "! %s waits for %s: boatyard vars set %s %s NAME=…\n", svc, strings.Join(names, ", "), res.Project, res.Environment)
 	}
 	l := Link{Project: res.Project, Environment: res.Environment}
 	if !*noWait && len(res.Deploying) > 0 {

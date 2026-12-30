@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/settings"
+	"boatyard/internal/settings"
 )
 
 // Web Push: browsers that turned on notifications in the panel hand us a
@@ -318,7 +318,7 @@ func (n *Notifier) vapidSubject() string {
 	if u := n.PanelURL(); strings.HasPrefix(u, "https://") {
 		return u
 	}
-	return "https://github.com/szydlovski/passify"
+	return "https://github.com/szydlovski/boatyard"
 }
 
 // vapidJWT is an ES256 JWT for the push service at aud (RFC 8292).

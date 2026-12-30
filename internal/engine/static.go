@@ -19,10 +19,10 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Static sites are built like apps, but only the built files are kept:
@@ -40,7 +40,7 @@ const (
 	maxSiteBytes = 2 << 30
 )
 
-// SiteMeta is what Passify knows about one build of a site.
+// SiteMeta is what Boatyard knows about one build of a site.
 type SiteMeta struct {
 	SPA bool `json:"spa"` // Railpack detected a single-page app; serving follows static.spa only
 
@@ -234,7 +234,7 @@ func (e *Engine) siteImage(ctx context.Context, rep *ops.Reporter, s store.Servi
 	if err := os.WriteFile(filepath.Join(dir, "server.json"), cfg, 0o644); err != nil {
 		return "", err
 	}
-	work, err := os.MkdirTemp("", "passify-site-")
+	work, err := os.MkdirTemp("", "boatyard-site-")
 	if err != nil {
 		return "", err
 	}
@@ -388,10 +388,10 @@ func plainFiles(dir string) bool {
 	return true
 }
 
-// dropStackFiles removes Passify's own files from a site published from
+// dropStackFiles removes Boatyard's own files from a site published from
 // the top of its source: they describe the deploy, they aren't the site.
 func dropStackFiles(root string) {
-	for _, f := range []string{"passify.json", ".passifyignore"} {
+	for _, f := range []string{"boatyard.json", ".boatyardignore"} {
 		_ = os.Remove(filepath.Join(root, f))
 	}
 }

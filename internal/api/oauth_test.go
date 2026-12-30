@@ -14,8 +14,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"passify/internal/mcp"
-	"passify/internal/oidc"
+	"boatyard/internal/mcp"
+	"boatyard/internal/oidc"
 )
 
 type bearerRT struct{ token string }

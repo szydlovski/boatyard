@@ -7,9 +7,9 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // keepJobRuns is how many runs of each cron job stay in history.

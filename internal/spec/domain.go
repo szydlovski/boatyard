@@ -15,8 +15,8 @@ type DomainOptions struct {
 	// no port.
 	Redirect *Redirect `json:"redirect,omitempty"`
 	// Access is who gets in: "public" (the default), "password" or "signin"
-	// (a Passify sign-in). The password itself is never part of a spec, since
-	// specs live in repositories: Passify keeps it per service.
+	// (a Boatyard sign-in). The password itself is never part of a spec, since
+	// specs live in repositories: Boatyard keeps it per service.
 	Access string `json:"access,omitempty"`
 	// Allow limits the domain to these addresses or ranges, on top of Access.
 	Allow []string `json:"allow,omitempty"`
@@ -27,7 +27,7 @@ type DomainOptions struct {
 	Headers map[string]string `json:"headers,omitempty"`
 	// StrictHTTPS tells browsers to use HTTPS only here for a year (HSTS).
 	StrictHTTPS bool `json:"strictHttps,omitempty"`
-	// Uptime has Passify ask the domain for a page every minute.
+	// Uptime has Boatyard ask the domain for a page every minute.
 	Uptime *Uptime `json:"uptime,omitempty"`
 }
 
@@ -249,7 +249,7 @@ func ParseAllow(s string) (netip.Prefix, error) {
 	return netip.PrefixFrom(a, a.BitLen()), nil
 }
 
-// fixedHeaders belong to the connection or to Passify's own handling, so a
+// fixedHeaders belong to the connection or to Boatyard's own handling, so a
 // domain can't set them.
 var fixedHeaders = []string{"connection", "content-length", "content-encoding", "location", "set-cookie", "transfer-encoding", "upgrade", "trailer"}
 

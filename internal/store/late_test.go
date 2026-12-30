@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/spec"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
 )
 
 // noRoom makes writing to the tables fail, as on a full disk, until the

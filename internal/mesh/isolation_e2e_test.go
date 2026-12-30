@@ -16,11 +16,11 @@ import (
 )
 
 // The mesh isolation tests need root, Docker, iptables and ip netns: they
-// run where PASSIFY_E2E_MESH=1 is set (a throwaway VM or container).
+// run where BOATYARD_E2E_MESH=1 is set (a throwaway VM or container).
 func needMeshHost(t *testing.T) *client.Client {
 	t.Helper()
-	if os.Getenv("PASSIFY_E2E_MESH") == "" {
-		t.Skip("set PASSIFY_E2E_MESH=1 (root, Docker, iptables, ip netns) to run")
+	if os.Getenv("BOATYARD_E2E_MESH") == "" {
+		t.Skip("set BOATYARD_E2E_MESH=1 (root, Docker, iptables, ip netns) to run")
 	}
 	for _, bin := range []string{"docker", "iptables", "iptables-restore", "ip"} {
 		if _, err := exec.LookPath(bin); err != nil {
@@ -150,7 +150,7 @@ func TestE2EMeshRelayIsolation(t *testing.T) {
 	// as it does for the WireGuard one.
 	sh(t, "sysctl", "-qw", "net.ipv4.ip_forward=1")
 	srv := exec.CommandContext(ctx, "ip", "netns", "exec", ns, os.Args[0], "-test.run=^TestMeshHelperServe$")
-	srv.Env = append(os.Environ(), "PASSIFY_MESH_HELPER="+far+":80")
+	srv.Env = append(os.Environ(), "BOATYARD_MESH_HELPER="+far+":80")
 	if err := srv.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestE2EMeshRelayIsolation(t *testing.T) {
 // TestMeshHelperServe is the far server of TestE2EMeshRelayIsolation, run
 // inside its network namespace.
 func TestMeshHelperServe(t *testing.T) {
-	addr := os.Getenv("PASSIFY_MESH_HELPER")
+	addr := os.Getenv("BOATYARD_MESH_HELPER")
 	if addr == "" {
 		t.Skip("helper process only")
 	}

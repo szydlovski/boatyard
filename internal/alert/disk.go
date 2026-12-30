@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"passify/internal/metrics"
+	"boatyard/internal/metrics"
 )
 
 // DiskUsage reports free and total bytes of the filesystem at path.

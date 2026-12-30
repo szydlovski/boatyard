@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 type tailscaleNode struct {
@@ -60,7 +60,7 @@ type tailscaleDomain struct {
 	DNSMessage  string `json:"dnsMessage"`
 }
 
-// cmdTailscale: passify tailscale [on | off | key | panel on|off | domain … | policy | leave]
+// cmdTailscale: boatyard tailscale [on | off | key | panel on|off | domain … | policy | leave]
 func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) error {
 	fs := flag.NewFlagSet("tailscale", flag.ContinueOnError)
 	name := fs.String("name", "", "")
@@ -122,7 +122,7 @@ func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) er
 		for _, d := range v.Domains {
 			switch {
 			case strings.EqualFold(d.Host, pos[2]) && d.Service != "":
-				return fmt.Errorf("%s belongs to %s: change it with passify domains", d.Host, d.Service)
+				return fmt.Errorf("%s belongs to %s: change it with boatyard domains", d.Host, d.Service)
 			case strings.EqualFold(d.Host, pos[2]):
 				found = true
 			case d.Service == "":
@@ -170,7 +170,7 @@ func (a *app) cmdTailscale(ctx context.Context, c *mcp.Client, args []string) er
 		}
 		return do("DELETE", nil)
 	}
-	return errors.New("usage: passify tailscale [on [--name passify] | off | key [--tags tag:passify] [--remove] | panel on|off | domain add <host> <device:port> [--https] | domain remove <host> | policy | leave]")
+	return errors.New("usage: boatyard tailscale [on [--name boatyard] | off | key [--tags tag:boatyard] [--remove] | panel on|off | domain add <host> <device:port> [--https] | domain remove <host> | policy | leave]")
 }
 
 // bodyOrNil keeps a nil map from being sent as "null".
@@ -183,7 +183,7 @@ func bodyOrNil(b map[string]any) any {
 
 func (a *app) printTailscale(v tailscaleInfo) error {
 	if !v.Enabled {
-		fmt.Fprintln(a.out, "Not on a Tailscale network. To join yours: passify tailscale on")
+		fmt.Fprintln(a.out, "Not on a Tailscale network. To join yours: boatyard tailscale on")
 		return nil
 	}
 	say := func(n tailscaleNode, what string) {

@@ -29,14 +29,14 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/dns"
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/tcpfwd"
-	"passify/internal/usage"
+	"boatyard/internal/dns"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/tcpfwd"
+	"boatyard/internal/usage"
 )
 
 const (
@@ -73,10 +73,10 @@ type Config struct {
 	// Drain is how long the old container keeps its in-flight requests
 	// after traffic moves to the new one (0: 2 s).
 	Drain time.Duration
-	// Listen is passifyd's own address (PASSIFY_LISTEN), for the panel's
+	// Listen is boatyard-server's own address (BOATYARD_LISTEN), for the panel's
 	// optional domain.
 	Listen string
-	// ProxyListen is the extra address passifyd listens on for the proxy
+	// ProxyListen is the extra address boatyard-server listens on for the proxy
 	// container (on the Docker bridge), when Listen is loopback only.
 	ProxyListen string
 }
@@ -102,7 +102,7 @@ type Engine struct {
 // HoldRoutes keeps the proxy as it is until ReleaseRoutes: routes made before
 // Boot knows which containers are live would leave out this server's
 // services, and ones made before SetRouteHook would differ for a moment. A
-// proxy that gets the routes it has doesn't reload, so a restart of Passify
+// proxy that gets the routes it has doesn't reload, so a restart of Boatyard
 // costs nobody a connection.
 func (e *Engine) HoldRoutes() { e.held.Store(true) }
 
@@ -263,7 +263,7 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 	if c, err := e.docker.ContainerInspect(ctx, CaddyName, client.ContainerInspectOptions{}); err == nil &&
 		(!publishes(c.Container.HostConfig, e.cfg.HTTPPort, e.cfg.HTTPSPort) || !hasHostGateway(c.Container.HostConfig) || !hasMount(c.Container.HostConfig, SitesMount) ||
 			hasMount(c.Container.HostConfig, proxy.AdminSocketMount) != socket) {
-		// Made by an older Passify, for other ports, or with the admin API
+		// Made by an older Boatyard, for other ports, or with the admin API
 		// on TCP instead of the socket: recreate it. Its data volume stays,
 		// so certificates are kept.
 		e.log.Info("recreating the proxy (its ports or mounts changed)")
@@ -409,10 +409,10 @@ func (e *Engine) recordLive(edit func(map[string]string)) {
 }
 
 // discoverLive rebuilds the live map from Docker: the container noted as a
-// service's live one, if it is still there. Otherwise (an older Passify
+// service's live one, if it is still there. Otherwise (an older Boatyard
 // noted none) the newest running one wins. A stopped service has none, so the
 // newest one up to its deployed revision counts too: without it the service
-// couldn't be started again after Passify itself restarts.
+// couldn't be started again after Boatyard itself restarts.
 func (e *Engine) discoverLive(ctx context.Context) error {
 	res, err := e.docker.ContainerList(ctx, client.ContainerListOptions{
 		All: true, Filters: make(client.Filters).Add("label", LabelService),
@@ -628,7 +628,7 @@ func (e *Engine) syncRoutes(ctx context.Context, forceDNS bool) ([]dns.Change, e
 
 // dnsWants is every domain of every deployed service, running or stopped.
 // It follows saved specs, not container state, so a crashed container never
-// makes Passify delete a record.
+// makes Boatyard delete a record.
 func (e *Engine) dnsWants(ctx context.Context) ([]dns.Want, error) {
 	svcs, err := e.st.AllDeployed(ctx)
 	if err != nil {
@@ -659,7 +659,7 @@ func (e *Engine) dnsWants(ctx context.Context) ([]dns.Want, error) {
 	if platform != "" {
 		// Through the tunnel when it serves the zone (a proxied CNAME, so
 		// Cloudflare's certificate must cover the wildcard), else DNS-only
-		// records at this server, where Caddy serves Passify's own wildcard.
+		// records at this server, where Caddy serves Boatyard's own wildcard.
 		w := dns.Want{Host: "*." + platform, ServiceID: PlatformServiceID, Wildcard: true}
 		if routes, err := e.Routes(ctx); err == nil {
 			seen := map[string]bool{}
@@ -798,7 +798,7 @@ func labels(s store.Service, rev int) map[string]string {
 // standalone container has no other. Docker itself ignores it outside swarm.
 const LabelSwarmService = "com.docker.swarm.service.name"
 
-// containerLabels are an app container's labels: Passify's, plus a name
+// containerLabels are an app container's labels: Boatyard's, plus a name
 // that stays the same across deploys (the container's own name does not).
 // Compose containers keep compose's project and service labels instead.
 func containerLabels(s store.Service, rev int) map[string]string {
@@ -828,8 +828,8 @@ func runTo(ctx context.Context, stdout, stderr io.Writer, dir string, env []stri
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	if name == "docker" && len(args) > 0 && args[0] == "compose" {
-		// A compose file fills ${…} from the environment: passifyd's own
-		// (PASSIFY_TOKEN, …) must not be part of it.
+		// A compose file fills ${…} from the environment: boatyard-server's own
+		// (BOATYARD_TOKEN, …) must not be part of it.
 		cmd.Env = composeEnv(env)
 	}
 	cmd.Stdout, cmd.Stderr = stdout, stderr

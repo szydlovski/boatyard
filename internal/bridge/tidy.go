@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"passify/internal/report"
+	"boatyard/internal/report"
 )
 
 // What Bridge keeps of a report at most. An instance is someone's server: if
@@ -84,7 +84,7 @@ func tidy(r *report.Report, now time.Time) {
 	i := &r.Instance
 	i.Name, i.Version, i.Newer = line(i.Name, 80), line(i.Version, 40), line(i.Newer, 40)
 	if i.Name == "" {
-		i.Name = "Passify"
+		i.Name = "Boatyard"
 	}
 	i.Panel = strings.TrimSuffix(link(i.Panel), "/")
 

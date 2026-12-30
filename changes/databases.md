@@ -3,18 +3,18 @@
 **New**
 
 - Upgrade a dedicated Postgres, MySQL or MariaDB to a new major version, with
-  its data: **Upgrade…** under Databases, `passify db upgrade`, or
-  `services.database.upgrade` over MCP. Passify first checks that the new
+  its data: **Upgrade…** under Databases, `boatyard db upgrade`, or
+  `services.database.upgrade` over MCP. Boatyard first checks that the new
   version starts and has the extensions the data needs, and that there is
   disk space. Then it copies everything, compares both copies (every table's
   row count), and switches.
-- If anything fails, or Passify is stopped halfway, the old version starts
+- If anything fails, or Boatyard is stopped halfway, the old version starts
   again on its own data.
 - The old data stays for 7 days. Go back to it or delete it under Databases.
 - Move a Postgres, MySQL or MariaDB out of a compose stack into a database
   service of its own, with its data: **Move out…** on the stack's Compose
-  page, `passify db move`, or `services.databases.move` over MCP. Passify
-  shows the changed compose file first. A file kept in Passify is changed and
+  page, `boatyard db move`, or `services.databases.move` over MCP. Boatyard
+  shows the changed compose file first. A file kept in Boatyard is changed and
   deployed for you; a file in Git is yours to change, and the stack stays
   stopped until you deploy it or cancel.
 
@@ -39,7 +39,7 @@
 
 **Changed**
 
-- A database whose environment follows a `passify.json` can't be upgraded, or go
+- A database whose environment follows a `boatyard.json` can't be upgraded, or go
   back to old data, until the file is unlinked. Before, the unchanged file was
   refused from then on.
 
@@ -74,7 +74,7 @@
   starts with a dash, as about one in 64 generated ones did. They work now, and
   new passwords never start with one.
 - Deleting an old copy of a service's data right after an upgrade was cancelled
-  could fail with "volume is in use". Passify tries again for a few seconds.
+  could fail with "volume is in use". Boatyard tries again for a few seconds.
 
 **Not tested**
 

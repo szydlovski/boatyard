@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // signedIn goes through the panel with a secret and returns the host's cookie.
@@ -28,7 +28,7 @@ func (f *full) signedIn(id, host, secret string, header map[string]string) []*ht
 	return res.Cookies()
 }
 
-// A Passify sign-in on a domain lasts as long as the panel sign-in behind it.
+// A Boatyard sign-in on a domain lasts as long as the panel sign-in behind it.
 func TestSigninEndsWithThePanelSignin(t *testing.T) {
 	f := fullServer(t)
 	ctx := context.Background()
@@ -137,7 +137,7 @@ func TestPreviewSigninEndsWithThePassword(t *testing.T) {
 	}
 	set("signin", "")
 	if check() == 204 {
-		t.Error("a password's sign-in counts as a Passify sign-in")
+		t.Error("a password's sign-in counts as a Boatyard sign-in")
 	}
 }
 

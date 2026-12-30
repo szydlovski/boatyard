@@ -15,9 +15,9 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // The platform domain gives every routed service an address with no DNS
@@ -249,7 +249,7 @@ func domainHost(d spec.Domain, s store.Service, platform string) string {
 
 // ---- the wildcard certificate ----
 
-// PlatformCert is the wildcard certificate Passify obtained for the
+// PlatformCert is the wildcard certificate Boatyard obtained for the
 // platform domain (DNS-01 through the connected DNS provider).
 type PlatformCert struct {
 	Domain   string    `json:"domain"`
@@ -324,7 +324,7 @@ func (e *Engine) publicCerts(ctx context.Context, svcs []store.Service) []proxy.
 	})
 }
 
-// allCerts is every certificate Passify got itself: those got through DNS
+// allCerts is every certificate Boatyard got itself: those got through DNS
 // for single hosts, and the wildcard when it still matches the platform
 // domain. Expired ones are left out, so Caddy gets its own.
 func (e *Engine) allCerts(ctx context.Context, domain string) []proxy.PEMCert {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/traffic"
+	"boatyard/internal/traffic"
 )
 
 func TestReadAccess(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func TestMoveWarning(t *testing.T) {

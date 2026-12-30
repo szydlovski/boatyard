@@ -37,7 +37,7 @@ func TestRenderHeaders(t *testing.T) {
 	}
 }
 
-// A guarded route whose check is missing (Passify can't be reached by the
+// A guarded route whose check is missing (Boatyard can't be reached by the
 // proxy, or the hook didn't run) is shut, whatever it would serve.
 func TestGuardWithoutACheckRefuses(t *testing.T) {
 	for name, r := range map[string]Route{
@@ -131,7 +131,7 @@ func TestNameBeforeWildcard(t *testing.T) {
 	}
 }
 
-// Headers for the app stay off Passify's own answers: a cached redirect to
+// Headers for the app stay off Boatyard's own answers: a cached redirect to
 // the sign-in page would lock people out.
 func TestHeadersComeAfterTheCheck(t *testing.T) {
 	r := Route{Host: "a.dev", Upstream: "web:80", Guard: &Guard{Mode: "password"}, Headers: map[string]string{"Cache-Control": "max-age=60"}}

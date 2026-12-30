@@ -11,9 +11,9 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // TestE2ECaddyAdminIsPrivate: Caddy's admin API can rewrite every route,
@@ -43,7 +43,7 @@ func TestE2ECaddyAdminIsPrivate(t *testing.T) {
 	if err := e.ensureNetwork(ctx, EdgeNetwork); err != nil {
 		t.Fatal(err)
 	}
-	// First as an older Passify ran it: admin on TCP, saved by --resume.
+	// First as an older Boatyard ran it: admin on TCP, saved by --resume.
 	e.cfg.AdminDir, e.cfg.AdminPort = "", 12019
 	e.caddy = proxy.New(proxy.Config{AdminURL: "http://127.0.0.1:12019", HTTPPort: 18480, HTTPSPort: 18443})
 	if err := e.ensureCaddy(ctx); err != nil {
@@ -79,7 +79,7 @@ func TestE2ECaddyAdminIsPrivate(t *testing.T) {
 	}
 }
 
-// TestE2EEdgeNetworkSync: syncEdge takes containers an older Passify put
+// TestE2EEdgeNetworkSync: syncEdge takes containers an older Boatyard put
 // on the shared edge network off it, on a live Docker.
 func TestE2EEdgeNetworkSync(t *testing.T) {
 	e := dockerEngine(t)
@@ -110,7 +110,7 @@ func TestE2EEdgeNetworkSync(t *testing.T) {
 	}
 	dbID, webID := "e2eedgedb"+suffix(), "e2eedgeweb"+suffix()
 	dbC, webC := run(dbID, true), run(webID, true)
-	// A compose target an older Passify deployed: its proxy alias was on
+	// A compose target an older Boatyard deployed: its proxy alias was on
 	// the edge network, not on its environment's.
 	stackID := "e2eedgestack" + suffix()
 	frontC := run(stackID, true, "--label", composeServiceLabel+"=front")

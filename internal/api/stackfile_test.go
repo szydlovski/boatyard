@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 type obj = map[string]any
@@ -28,7 +28,7 @@ func TestApplyChecksTheFileAsAWhole(t *testing.T) {
 		t.Fatalf("a refused file created %d services", len(all))
 	}
 
-	// Ports left to Passify differ, and stay on the next apply.
+	// Ports left to Boatyard differ, and stay on the next apply.
 	auto := obj{"a": obj{"image": "nginx", "ports": port(0)}, "b": obj{"image": "nginx", "ports": port(0)}}
 	public := func(name string) int {
 		v, err := f.s.loadService(t.Context(), "acme.production."+name)
@@ -40,7 +40,7 @@ func TestApplyChecksTheFileAsAWhole(t *testing.T) {
 	f.apply(200, auto)
 	a, b := public("a"), public("b")
 	if a == b || a == 0 || b == 0 {
-		t.Errorf("Passify picked %d and %d", a, b)
+		t.Errorf("Boatyard picked %d and %d", a, b)
 	}
 	if f.apply(200, auto); public("a") != a || public("b") != b {
 		t.Errorf("the ports moved from %d, %d to %d, %d", a, b, public("a"), public("b"))
@@ -81,7 +81,7 @@ func TestExportWithHostAccessApplies(t *testing.T) {
 		Notes []string
 	}
 	f.want(200, "GET", "/api/v1/projects/acme/environments/production/stack/export", nil, &exp)
-	if !strings.Contains(strings.Join(exp.Notes, "\n"), "st: host access stays in Passify") {
+	if !strings.Contains(strings.Join(exp.Notes, "\n"), "st: host access stays in Boatyard") {
 		t.Errorf("notes: %q", exp.Notes)
 	}
 	f.want(200, "POST", "/api/v1/projects/acme/environments/production/stack/apply", obj{"file": exp.Text, "deploy": false}, nil)

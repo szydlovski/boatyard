@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 // An operation that ends while the disk is full has ended: for whoever asks,

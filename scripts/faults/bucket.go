@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// killBucket kills passifyd while shared buckets are made, stopped, started
+// killBucket kills boatyard-server while shared buckets are made, stopped, started
 // and deleted. A bucket next to them serves its files all along.
 func killBucket(l *lab) error {
 	if err := l.project(); err != nil {
@@ -53,7 +53,7 @@ func killBucket(l *lab) error {
 				return err
 			}
 			if !l.back(when) {
-				return fmt.Errorf("Passify doesn't start again")
+				return fmt.Errorf("Boatyard doesn't start again")
 			}
 			l.ended(when, op)
 			if err := within(20*time.Second, kept); err != nil {
@@ -123,7 +123,7 @@ func killBucket(l *lab) error {
 					return err
 				}
 				if err := kept(); (s.Status.State == "running") != (err == nil) {
-					return fmt.Errorf("Passify shows it as %s, and reading a file gives: %v", s.Status.State, err)
+					return fmt.Errorf("Boatyard shows it as %s, and reading a file gives: %v", s.Status.State, err)
 				}
 				return nil
 			}); err != nil {

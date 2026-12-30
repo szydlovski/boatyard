@@ -1,6 +1,6 @@
 package api
 
-// systemRoutes: sign-in, access tokens, appearance, log history and Passify itself.
+// systemRoutes: sign-in, access tokens, appearance, log history and Boatyard itself.
 func (s *Server) systemRoutes(h handle) {
 	h("GET /api/v1/auth/sessions", s.listSessions)
 	h("DELETE /api/v1/auth/sessions/{id}", s.revokeSession)

@@ -14,15 +14,15 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // A server can be out of reach when a service on it is deleted or moved
-// away. Passify then lets go of the service at once and writes down what
+// away. Boatyard then lets go of the service at once and writes down what
 // it left there; when the server answers again, exactly that is removed.
-// Nothing is ever removed because Passify doesn't recognize it.
+// Nothing is ever removed because Boatyard doesn't recognize it.
 
 // Leftover is a service's containers on a server that couldn't be reached.
 type Leftover struct {
@@ -276,7 +276,7 @@ func leftover(s store.Service, sp *spec.Service, serverID string, purge bool) Le
 }
 
 // namedProject: the owner chose the compose project, which may be a stack
-// that ran on the server before Passify.
+// that ran on the server before Boatyard.
 func namedProject(sp *spec.Service) bool {
 	return sp != nil && sp.Kind == spec.KindCompose && sp.Compose != nil && sp.Compose.Project != ""
 }
@@ -317,7 +317,7 @@ func (e *Engine) asDeployed(ctx context.Context, s store.Service, sp *spec.Servi
 }
 
 // Unreachable says why a service's server can't be driven now, or nil. A
-// server that was removed from Passify counts as reachable: there is
+// server that was removed from Boatyard counts as reachable: there is
 // nothing left to wait for.
 func (e *Engine) Unreachable(ctx context.Context, serviceID string) error {
 	id := e.Placement(serviceID)
@@ -329,7 +329,7 @@ func (e *Engine) Unreachable(ctx context.Context, serviceID string) error {
 }
 
 // DeployMustWait tells whether the server a service is to run on doesn't
-// answer now. It asks the server: after a start of Passify nothing is known
+// answer now. It asks the server: after a start of Boatyard nothing is known
 // of it yet.
 func (e *Engine) DeployMustWait(ctx context.Context, s store.Service) bool {
 	id, err := e.ServerID(ctx, s.Spec.Server)
@@ -370,7 +370,7 @@ func (e *Engine) ServicesOn(serverID string) []string {
 func (e *Engine) letGo(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, purge bool, cause error) error {
 	id := e.Placement(s.ID)
 	if e.serverGone(ctx, id) {
-		rep.Logf("the server it ran on was removed from Passify: nothing is cleaned up there")
+		rep.Logf("the server it ran on was removed from Boatyard: nothing is cleaned up there")
 	} else {
 		l := leftover(s, sp, id, purge)
 		if s.DeployedRevision > 0 && s.DeployedRevision != s.Revision {

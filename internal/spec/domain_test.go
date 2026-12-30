@@ -53,7 +53,7 @@ func TestDomainOptionsValidate(t *testing.T) {
 
 		{"headers", []Domain{with(DomainOptions{Headers: map[string]string{"X-Robots-Tag": "noindex"}, StrictHTTPS: true})}, ""},
 		{"header with a line break", []Domain{with(DomainOptions{Headers: map[string]string{"X-A": "a\r\nSet-Cookie: b"}})}, "one line"},
-		{"header Passify needs", []Domain{with(DomainOptions{Headers: map[string]string{"Set-Cookie": "a=b"}})}, "can't be set"},
+		{"header Boatyard needs", []Domain{with(DomainOptions{Headers: map[string]string{"Set-Cookie": "a=b"}})}, "can't be set"},
 		{"strict https over http", []Domain{{Host: "a.dev", Port: 80, HTTPS: new(bool), DomainOptions: DomainOptions{StrictHTTPS: true}}}, "needs https"},
 
 		{"uptime", []Domain{with(DomainOptions{Uptime: &Uptime{Path: "/health", Status: 204}})}, ""},

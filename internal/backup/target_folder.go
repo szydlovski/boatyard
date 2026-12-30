@@ -19,7 +19,7 @@ import (
 // share its owner mounted (SMB, NFS, sshfs).
 //
 // A dead network mount can block a program forever, inside the kernel, where
-// not even a kill reaches it. So Passify itself never touches the folder:
+// not even a kill reaches it. So Boatyard itself never touches the folder:
 // each action runs in a short-lived copy of this program (HelperCommand)
 // that is given up on when it stops making progress. While one is still
 // stuck, further actions on that folder fail at once instead of piling up.
@@ -29,7 +29,7 @@ type FolderConfig struct {
 	Path string `json:"path"`
 	// SameDisk allows a folder on the server's own disk, which protects
 	// against mistakes but not against losing the server. Without it,
-	// Passify refuses to write there: the share must be mounted.
+	// Boatyard refuses to write there: the share must be mounted.
 	SameDisk bool `json:"sameDisk,omitempty"`
 }
 
@@ -38,7 +38,7 @@ func (c FolderConfig) Validate() error {
 	case c.Path == "":
 		return errors.New("the folder is missing")
 	case !filepath.IsAbs(c.Path):
-		return errors.New("the folder must be a full path, such as /mnt/nas/passify")
+		return errors.New("the folder must be a full path, such as /mnt/nas/boatyard")
 	case c.Path != filepath.Clean(c.Path) || c.Path == "/" || strings.ContainsRune(c.Path, 0):
 		return errors.New("that is not a folder backups can go to")
 	}

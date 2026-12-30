@@ -1,5 +1,5 @@
 // What Bridge itself answers. Sign-in, notifications and the look have the
-// same paths and shapes as in Passify, so those come from ../api.
+// same paths and shapes as in Boatyard, so those come from ../api.
 import { call } from "../api/client";
 import type { VersionNote } from "../api";
 

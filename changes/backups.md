@@ -51,7 +51,7 @@
 - `restore-data -force` replaces files only once the whole archive is checked. It
   needs room for both.
 - Backup settings saved at the same time no longer overwrite each other.
-- Files removed while Passify backs itself up no longer fail that backup.
+- Files removed while Boatyard backs itself up no longer fail that backup.
 - The assistants' backups tool no longer fails while a backup runs.
 
 **To do by hand:** if a service on another server uses an external volume, press

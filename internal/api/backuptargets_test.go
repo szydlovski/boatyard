@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/backup"
+	"boatyard/internal/backup"
 )
 
 // Folder and SFTP locations through the API: checked before they are saved,

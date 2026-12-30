@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/routetest"
-	"passify/internal/store"
+	"boatyard/internal/routetest"
+	"boatyard/internal/store"
 )
 
 // The preview password door: the proxy asks /__passify/check on every
-// request to a protected preview; only a cookie Passify signed for that
+// request to a protected preview; only a cookie Boatyard signed for that
 // preview, and not yet expired, lets it through.
 func TestPreviewPasswordDoor(t *testing.T) {
 	f := fullServer(t)
@@ -71,10 +71,10 @@ func TestPreviewPasswordDoor(t *testing.T) {
 	}
 	good := res.Cookies()[0].Value
 	if code := check(good); code != 204 {
-		t.Fatalf("the cookie Passify set: %d", code)
+		t.Fatalf("the cookie Boatyard set: %d", code)
 	}
 
-	// Cookies Passify didn't sign, or signed for something else, are
+	// Cookies Boatyard didn't sign, or signed for something else, are
 	// sent to the password page like no cookie at all.
 	future := strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10)
 	p64, sig, _ := strings.Cut(good, ".")
@@ -120,7 +120,7 @@ func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 }
 
 // GitHub webhooks act only when signed with the GitHub App's webhook
-// secret (or PASSIFY_WEBHOOK_SECRET): anything else is refused before it
+// secret (or BOATYARD_WEBHOOK_SECRET): anything else is refused before it
 // opens a preview or deploys a push.
 func TestWebhookSignatureRequired(t *testing.T) {
 	f := fullServer(t)
@@ -224,7 +224,7 @@ func TestReadOnlySeesNoSecrets(t *testing.T) {
 	f.want(200, "POST", "/api/v1/storage", map[string]any{"name": "Main", "endpoint": endpoint, "region": "us-east-1", "bucket": "b",
 		"accessKeyId": "key", "secretAccessKey": c + "-s3"}, &loc)
 
-	// Secrets Passify made up: the database password and the backup key.
+	// Secrets Boatyard made up: the database password and the backup key.
 	var dbv ServiceView
 	f.want(200, "GET", "/api/v1/services/"+db.Service.ID, nil, &dbv)
 	u, err := url.Parse(dbv.Connection)

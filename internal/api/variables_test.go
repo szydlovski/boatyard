@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func varsServer(t *testing.T) (*Server, store.Project) {

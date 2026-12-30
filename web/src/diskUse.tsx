@@ -10,7 +10,7 @@ type Row = { key: string; name: string; what?: ReactNode; bytes: number };
 const SHOWN = 10;
 
 const IMAGE_STATE: Record<DiskImage["state"], string> = {
-  used: "in use", kept: "not running, but needed by a service, a rollback or Passify", removable: "goes with the next cleanup", other: "unused, but Passify didn't bring it: it stays",
+  used: "in use", kept: "not running, but needed by a service, a rollback or Boatyard", removable: "goes with the next cleanup", other: "unused, but Boatyard didn't bring it: it stays",
 };
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -28,7 +28,7 @@ function groups(u: DiskUse): { key: string; title: string; bytes: number; note?:
     { key: "containers", title: "Containers and logs", bytes: u.containers.bytes, note: count(u.containers.items.length, "container"),
       rows: u.containers.items.map((c) => ({ key: c.name, name: c.service || c.name, bytes: c.bytes + Math.max(c.logs, 0),
         what: c.logs >= 0 ? `logs ${bytes(c.logs)}, files ${bytes(c.bytes)}` : "without its logs" })) },
-    ...(u.passify ? [{ key: "passify", title: "Passify's own files", bytes: u.passify.bytes, note: u.passify.path,
+    ...(u.passify ? [{ key: "boatyard", title: "Boatyard's own files", bytes: u.passify.bytes, note: u.passify.path,
       rows: u.passify.items.map((p) => ({ key: p.name, name: p.name, bytes: p.bytes })) }] : []),
     ...(u.total ? [{ key: "other", title: "Everything else", bytes: u.other, note: "the system and other programs", rows: [] }] : []),
   ];
@@ -99,7 +99,7 @@ function CleanupButton() {
   const qc = useQueryClient();
   const run = () => ask({
     title: "Clean up images and build cache?", confirmLabel: "Clean up", busyLabel: "Cleaning up",
-    body: <>On every server, this removes images that nothing uses, except the two before the running one of each service, and build cache that is old or over its limit. Volumes stay, and so do images that Passify didn't build or download. It also runs by itself every day.</>,
+    body: <>On every server, this removes images that nothing uses, except the two before the running one of each service, and build cache that is old or over its limit. Volumes stay, and so do images that Boatyard didn't build or download. It also runs by itself every day.</>,
     run: async () => {
       const r = await api.pruneImages();
       const n = r.imagesRemoved.length;

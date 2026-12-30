@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // Copying everything a database server holds into another one of the same
@@ -632,7 +632,7 @@ exec "$bin" -uroot -h 127.0.0.1 --default-character-set=utf8mb4 --single-transac
 			return fmt.Errorf("copy the accounts' rights: %w", unquoted(err))
 		}
 	}
-	// Last, and through the socket: one of them may be how Passify logs in.
+	// Last, and through the socket: one of them may be how Boatyard logs in.
 	if drop := without(rootsAre, rootsWere); len(drop) > 0 {
 		q := "DROP USER " + strings.Join(drop, ", ") + ";"
 		err := to.exec(ctx, mysqlEnv(to.d), strings.NewReader(q), io.Discard, "exec "+strings.Replace(mysqlClient, "-h 127.0.0.1", "-h localhost", 1))

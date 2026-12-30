@@ -11,14 +11,14 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"passify/internal/metrics"
-	"passify/internal/store"
-	"passify/internal/traffic"
-	"passify/scripts/internal/testserver"
+	"boatyard/internal/metrics"
+	"boatyard/internal/store"
+	"boatyard/internal/traffic"
+	"boatyard/scripts/internal/testserver"
 )
 
 // writeHistory puts n finished operations with their logs, and as many
-// metrics and as much traffic as Passify ever keeps, into the database of a
+// metrics and as much traffic as Boatyard ever keeps, into the database of a
 // stopped server.
 func (l *lab) writeHistory(n int) error {
 	dir, err := os.MkdirTemp("", "stress-db")

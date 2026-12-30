@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 func TestAttentionServices(t *testing.T) {

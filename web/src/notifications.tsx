@@ -7,7 +7,7 @@ import { Waiting } from "./loading";
 import { appName, inBridge } from "./app";
 
 // Notifications: this panel is a PWA, and each browser that turns them on
-// gets alerts as Web Push notifications (phones too, once Passify is added
+// gets alerts as Web Push notifications (phones too, once Boatyard is added
 // to the home screen). Email (SMTP or Resend) and a webhook are the others.
 
 type PushState =
@@ -65,7 +65,7 @@ function Results({ r }: { r: AlertTest | null }) {
   );
 }
 
-const channelName = { push: "Notification", email: "Email", webhook: "Webhook", discord: "Discord", telegram: "Telegram", bridge: "Passify Bridge" } as const;
+const channelName = { push: "Notification", email: "Email", webhook: "Webhook", discord: "Discord", telegram: "Telegram", bridge: "Boatyard Bridge" } as const;
 
 function ResultLine({ x }: { x: AlertResult }) {
   return (
@@ -353,7 +353,7 @@ function ChannelsForm({ a, onDirty }: { a: Alerts; onDirty: (dirty: boolean) => 
         {provider && (
           <>
             <label className="field" style={{ flex: "1 1 200px" }}><span>From</span>
-              <input className="input mono" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Passify <alerts@example.com>" /></label>
+              <input className="input mono" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Boatyard <alerts@example.com>" /></label>
             <label className="field" style={{ flex: "1 1 200px" }}><span>To</span>
               <input className="input mono" value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@example.com, …" /></label>
           </>

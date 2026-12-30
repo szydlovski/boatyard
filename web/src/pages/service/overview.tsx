@@ -75,7 +75,7 @@ export function Overview({ s }: { s: Service }) {
           <div className="card card-pad" style={{ gap: 8, fontSize: 13 }}>
             {sp.git && (
               <div><span className="muted">Auto-deploy </span>
-                {sp.autoDeploy ? (hooks ? `on push to ${sp.git.branch}` : <>on push to {sp.git.branch} <Help>GitHub can't reach this Passify yet, so pushes don't arrive. Set a public URL under <Link to="/settings/integrations">Settings → Integrations</Link>.</Help></>) : <Link to={`${base}/settings`}>off</Link>}
+                {sp.autoDeploy ? (hooks ? `on push to ${sp.git.branch}` : <>on push to {sp.git.branch} <Help>GitHub can't reach this Boatyard yet, so pushes don't arrive. Set a public URL under <Link to="/settings/integrations">Settings → Integrations</Link>.</Help></>) : <Link to={`${base}/settings`}>off</Link>}
               </div>
             )}
             {next && <div><span className="muted">Next cron run </span><Link to={`${base}/cron`}>{next.name}</Link> · {new Date(next.next!).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</div>}

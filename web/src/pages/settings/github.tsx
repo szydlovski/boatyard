@@ -7,7 +7,7 @@ import { Waiting } from "../../loading";
 
 export function Connect() {
   const toast = useToast();
-  const [name, setName] = useState("Passify");
+  const [name, setName] = useState("Boatyard");
   const [org, setOrg] = useState("");
   const [publicUrl, setPublicUrl] = useState("");
   const [shared, setShared] = useState(false);
@@ -43,7 +43,7 @@ export function Connect() {
         <span className="pill idle">Not connected</span>
       </div>
       <div style={{ fontSize: 14, lineHeight: 1.6, color: "var(--text-2)" }}>
-        Connect GitHub to deploy private repositories and pick repositories from a list. Passify creates a
+        Connect GitHub to deploy private repositories and pick repositories from a list. Boatyard creates a
         GitHub App that you own. You choose which repositories it can read, and it gets read-only access to
         their code. There are no personal tokens to copy or rotate.
       </div>
@@ -59,10 +59,10 @@ export function Connect() {
         </label>
       </div>
       <label className="field">
-        <span>Public URL of this Passify <span className="faint">(optional, for deploy on push)</span></span>
-        <input className="input mono" value={publicUrl} placeholder="https://passify.example.com" onChange={(e) => setPublicUrl(e.target.value)} />
+        <span>Public URL of this Boatyard <span className="faint">(optional, for deploy on push)</span></span>
+        <input className="input mono" value={publicUrl} placeholder="https://boatyard.example.com" onChange={(e) => setPublicUrl(e.target.value)} />
         <small>
-          GitHub sends push events here. {local ? "This Passify runs on your computer, which GitHub can't reach, so leave it empty: you can still deploy private repositories by hand." : "Leave it empty to deploy by hand."}
+          GitHub sends push events here. {local ? "This Boatyard runs on your computer, which GitHub can't reach, so leave it empty: you can still deploy private repositories by hand." : "Leave it empty to deploy by hand."}
         </small>
       </label>
       <label className="check"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
@@ -93,7 +93,7 @@ export function Connected({ info }: { info: GitHubInfo }) {
   const disconnect = async () => {
     const ok = await ask({
       title: "Disconnect GitHub?", danger: true, confirmLabel: "Disconnect", busyLabel: "Disconnecting",
-      body: <>Passify forgets the App <b>{info.name}</b>. Private repositories stop deploying, and pushes stop triggering deploys, until you connect again.</>,
+      body: <>Boatyard forgets the App <b>{info.name}</b>. Private repositories stop deploying, and pushes stop triggering deploys, until you connect again.</>,
       run: async () => { await api.githubDisconnect(); await qc.invalidateQueries({ queryKey: ["github"] }); },
     });
     if (ok) toast({ title: "GitHub disconnected", body: "Delete the App on GitHub too if you don't plan to reconnect it." });
@@ -114,7 +114,7 @@ export function Connected({ info }: { info: GitHubInfo }) {
       {none ? (
         <div className="notice" style={{ margin: 0 }}>
           <div className="notice-title">One more step: choose what it can read</div>
-          <div style={{ fontSize: 13 }}>Install the App on your account or an organization and pick the repositories Passify may deploy.</div>
+          <div style={{ fontSize: 13 }}>Install the App on your account or an organization and pick the repositories Boatyard may deploy.</div>
           <div><a className="btn warn sm" href={info.installUrl}>Install on GitHub <Icon name="external" size={13} /></a></div>
         </div>
       ) : (
@@ -188,7 +188,7 @@ function DeployOnPush({ info }: { info: GitHubInfo }) {
         panel ? (
           <>
             <div className="muted" style={{ fontSize: 13 }}>GitHub can send pushes to <code>{want}</code>, through this panel's domain. Services with auto-deploy then deploy on every push to their branch.</div>
-            <div><button type="button" className="btn sm primary" disabled={!!busy} onClick={point}>{busy === "set" ? <><span className="spinner" /> Setting…</> : "Send pushes to this Passify"}</button></div>
+            <div><button type="button" className="btn sm primary" disabled={!!busy} onClick={point}>{busy === "set" ? <><span className="spinner" /> Setting…</> : "Send pushes to this Boatyard"}</button></div>
           </>
         ) : (
           <div className="muted" style={{ fontSize: 13 }}>GitHub needs a public address to send pushes to. Set a <b>Panel domain</b> below, then come back here. Until then, deploy changes by hand.</div>
@@ -233,7 +233,7 @@ function RepoCount() {
   const priv = repos.data.filter((r) => r.private).length;
   return (
     <div className="muted" style={{ fontSize: 13 }}>
-      Passify can read {repos.data.length} repositor{repos.data.length === 1 ? "y" : "ies"} ({priv} private). Pick one under <b>New service</b> in a project.
+      Boatyard can read {repos.data.length} repositor{repos.data.length === 1 ? "y" : "ies"} ({priv} private). Pick one under <b>New service</b> in a project.
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Passify",
-  "short_name": "Passify",
-  "description": "Your Passify server: deploys, services, backups and alerts.",
+  "name": "Boatyard",
+  "short_name": "Boatyard",
+  "description": "Your Boatyard server: deploys, services, backups and alerts.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

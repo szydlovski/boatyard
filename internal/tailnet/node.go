@@ -31,10 +31,10 @@ const (
 	StateLogin    = "login"    // someone has to open LoginURL
 	StateApproval = "approval" // signed in, waits for an admin's approval
 	StateRunning  = "running"
-	StateError    = "error" // Passify keeps trying
+	StateError    = "error" // Boatyard keeps trying
 )
 
-// NodeStatus is one device Passify runs.
+// NodeStatus is one device Boatyard runs.
 type NodeStatus struct {
 	// ServiceID is empty for this server's own device.
 	ServiceID string `json:"serviceId,omitempty"`
@@ -207,7 +207,7 @@ func (n *node) session(ctx context.Context, useKey bool) error {
 	if err := os.MkdirAll(n.dir, 0o700); err != nil {
 		return err
 	}
-	srv := &tsnet.Server{Dir: n.dir, Hostname: n.want.hostname, ControlURL: os.Getenv("PASSIFY_TAILSCALE_CONTROL"),
+	srv := &tsnet.Server{Dir: n.dir, Hostname: n.want.hostname, ControlURL: os.Getenv("BOATYARD_TAILSCALE_CONTROL"),
 		UserLogf: func(f string, a ...any) { n.log.Debug("tailscale: " + fmt.Sprintf(f, a...)) },
 		Logf:     func(string, ...any) {}}
 	if useKey {

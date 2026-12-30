@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strconv"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // domainOptions puts what a domain sets besides its port on its route:
@@ -39,7 +39,7 @@ func domainOptions(r proxy.Route, s store.Service, d spec.Domain) proxy.Route {
 }
 
 // shutPreviews keeps previews closed until the API, which knows how they
-// are protected, has its hook in place: Passify loads routes once before
+// are protected, has its hook in place: Boatyard loads routes once before
 // that when it starts.
 func (e *Engine) shutPreviews(ctx context.Context, svcs []store.Service, routes []proxy.Route) []proxy.Route {
 	envs, err := e.st.Previews(ctx)

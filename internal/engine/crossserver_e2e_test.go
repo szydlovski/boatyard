@@ -16,14 +16,14 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // useCaddy lets e start a proxy, and removes what it left: a container that
-// couldn't start makes the tests after it think a Passify runs here.
+// couldn't start makes the tests after it think a Boatyard runs here.
 func useCaddy(t *testing.T, e *Engine) {
 	e.cfg.CaddyImage = "caddy:2"
 	if exec.Command("docker", "container", "inspect", CaddyName).Run() == nil {

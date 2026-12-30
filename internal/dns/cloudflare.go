@@ -13,7 +13,7 @@ import (
 )
 
 // cloudflare talks to the Cloudflare API with one API token. The token
-// needs Zone:Read and DNS:Edit on the zones Passify should manage.
+// needs Zone:Read and DNS:Edit on the zones Boatyard should manage.
 type cloudflare struct {
 	token string
 	base  string

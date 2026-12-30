@@ -12,8 +12,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/secret"
-	"passify/internal/spec"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
 )
 
 // Restore drills prove that backups come back: each dump is loaded into a

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // PublishedPort is one published TCP port, for Settings → Server.

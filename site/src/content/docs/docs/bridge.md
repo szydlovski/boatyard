@@ -1,13 +1,13 @@
 ---
-title: Passify Bridge
-description: One place to watch several Passify instances, which tells you when one of them goes quiet.
+title: Boatyard Bridge
+description: One place to watch several Boatyard instances, which tells you when one of them goes quiet.
 ---
 
-Passify Bridge is a separate app for people who run more than one Passify. It shows all of them on one screen and tells you when one stops reporting, which an instance can't do about itself.
+Boatyard Bridge is a separate app for people who run more than one Boatyard. It shows all of them on one screen and tells you when one stops reporting, which an instance can't do about itself.
 
 It only looks. The instances report to Bridge; Bridge holds no keys to them and can't deploy, restart or change anything.
 
-You need Passify 2.2 or newer on the instances, and a small Linux server for Bridge.
+You need Boatyard 2.2 or newer on the instances, and a small Linux server for Bridge.
 
 ## Where to run it
 
@@ -20,12 +20,12 @@ Your instances must be able to reach it over HTTPS, and you need to open it in a
 On Ubuntu, Debian, Alpine or any other Linux with systemd or OpenRC:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/szydlovski/passify/main/scripts/install-bridge.sh | sudo BRIDGE_URL=https://bridge.example.com sh
+curl -fsSL https://raw.githubusercontent.com/szydlovski/boatyard/main/scripts/install-bridge.sh | sudo BRIDGE_URL=https://bridge.example.com sh
 ```
 
 Without `curl`, use `wget -qO-`. As root without `sudo`, put the settings right before `sh`. At the end it prints the token to sign in with.
 
-This sets up `/usr/local/bin/passify-bridge`, a service named `passify-bridge` with a user of its own, its settings in `/etc/passify-bridge.env` and its data in `/var/lib/passify-bridge`.
+This sets up `/usr/local/bin/boatyard-bridge`, a service named `boatyard-bridge` with a user of its own, its settings in `/etc/boatyard-bridge.env` and its data in `/var/lib/boatyard-bridge`.
 
 ### HTTPS
 
@@ -36,15 +36,15 @@ Bridge listens on `127.0.0.1:7272` until you choose one of these:
 
   ```sh
   BRIDGE_LISTEN=[::]:8443
-  BRIDGE_TLS_CERT=/etc/passify-bridge/cert.pem
-  BRIDGE_TLS_KEY=/etc/passify-bridge/key.pem
+  BRIDGE_TLS_CERT=/etc/boatyard-bridge/cert.pem
+  BRIDGE_TLS_KEY=/etc/boatyard-bridge/key.pem
   ```
 
-  The user `passify-bridge` must be able to read both files. With OpenRC, use a port above 1023.
+  The user `boatyard-bridge` must be able to read both files. With OpenRC, use a port above 1023.
 
 ### Settings
 
-They are in `/etc/passify-bridge.env`. Restart the service after a change (`systemctl restart passify-bridge` or `rc-service passify-bridge restart`).
+They are in `/etc/boatyard-bridge.env`. Restart the service after a change (`systemctl restart boatyard-bridge` or `rc-service boatyard-bridge restart`).
 
 | Setting | Default | |
 |---|---|---|
@@ -52,15 +52,15 @@ They are in `/etc/passify-bridge.env`. Restart the service after a change (`syst
 | `BRIDGE_LISTEN` | `127.0.0.1:7272` | Address and port |
 | `BRIDGE_TLS_CERT`, `BRIDGE_TLS_KEY` | | Certificate and key files, to serve HTTPS itself |
 | `BRIDGE_TRUSTED_PROXIES` | | Addresses of proxies in front of it, with commas |
-| `BRIDGE_REPO` | `szydlovski/passify` | GitHub repository that updates come from |
-| `BRIDGE_DATA` | `/var/lib/passify-bridge` | Where everything is kept |
+| `BRIDGE_REPO` | `szydlovski/boatyard` | GitHub repository that updates come from |
+| `BRIDGE_DATA` | `/var/lib/boatyard-bridge` | Where everything is kept |
 
 ## Add an instance
 
 1. In Bridge, press **Add instance** and copy the join code. It works once, for an hour.
-2. In that Passify, open **Settings → Passify Bridge** and paste it. Passify shows what it is going to send before it connects.
+2. In that Boatyard, open **Settings → Boatyard Bridge** and paste it. Boatyard shows what it is going to send before it connects.
 
-Or in a terminal: `passify bridge join <code>`.
+Or in a terminal: `boatyard bridge join <code>`.
 
 Each instance reports with a token of its own. **Disconnect** in the instance, or **Remove** in Bridge, ends it and deletes what Bridge has about that instance.
 
@@ -74,15 +74,15 @@ Only the main server of an instance reports. Its [other servers](/docs/multi-ser
 
 ## Notifications
 
-Add at least one place under **Settings → Notifications** in Bridge: Web Push, email, Discord, Telegram or a webhook. They work as [in Passify](/docs/alerts/#where-they-go). Web Push needs HTTPS.
+Add at least one place under **Settings → Notifications** in Bridge: Web Push, email, Discord, Telegram or a webhook. They work as [in Boatyard](/docs/alerts/#where-they-go). Web Push needs HTTPS.
 
 **An instance goes quiet.** Bridge tells you when one hasn't reported for two minutes, once a day while that lasts, and when it is back. If all of them go quiet at once, you get one alert, since the likely cause is Bridge's own connection.
 
-**The instances' own alerts**, such as a failed deploy, are listed in Bridge but still sent by each instance. To have Bridge send them, tick **Send notifications through Bridge** in that Passify, under **Settings → Passify Bridge**. Keep a channel in the instance too: an alert that Bridge hasn't taken within two minutes goes out from there, and so do all of them while Bridge has nowhere to send them.
+**The instances' own alerts**, such as a failed deploy, are listed in Bridge but still sent by each instance. To have Bridge send them, tick **Send notifications through Bridge** in that Boatyard, under **Settings → Boatyard Bridge**. Keep a channel in the instance too: an alert that Bridge hasn't taken within two minutes goes out from there, and so do all of them while Bridge has nowhere to send them.
 
 ## Sign in
 
-The token always works. Print it on the server with `sudo cat /var/lib/passify-bridge/access-token`. To replace it, delete that file and restart the service.
+The token always works. Print it on the server with `sudo cat /var/lib/boatyard-bridge/access-token`. To replace it, delete that file and restart the service.
 
 Under **Settings → Sign-in** you can add your own provider (OpenID Connect), with groups that may only look. Its redirect address is `https://bridge.example.com/api/v1/auth/oidc/callback`.
 
@@ -90,20 +90,20 @@ Under **Settings → Sign-in** you can add your own provider (OpenID Connect), w
 
 Bridge looks for a new version once a day. **Settings → Update** shows what changed and has a button to install it. That takes a few seconds and works from a phone. If the new version doesn't start, the one before it comes back with its data, and the page says why.
 
-The button doesn't need root: the new version goes to `/var/lib/passify-bridge/update`, and the installed `/usr/local/bin/passify-bridge` starts it from there. So `passify-bridge version` in a terminal still names the installed one.
+The button doesn't need root: the new version goes to `/var/lib/boatyard-bridge/update`, and the installed `/usr/local/bin/boatyard-bridge` starts it from there. So `boatyard-bridge version` in a terminal still names the installed one.
 
 You can also run the install command again. It checks the download, keeps your settings and data, and puts the old version back if the new one doesn't start. `BRIDGE_VERSION=0.1.0` picks a version. Do this when the release notes ask for it, since the button doesn't change the service itself.
 
 ## Back up
 
-Copy `/var/lib/passify-bridge` while the service is stopped. Without a copy you lose the history and the settings; the instances have to join again with new codes.
+Copy `/var/lib/boatyard-bridge` while the service is stopped. Without a copy you lose the history and the settings; the instances have to join again with new codes.
 
 ## Remove
 
 ```sh
-sudo systemctl disable --now passify-bridge   # Alpine: rc-service passify-bridge stop; rc-update del passify-bridge
-sudo rm -r /usr/local/bin/passify-bridge* /etc/passify-bridge.env /var/lib/passify-bridge
-sudo rm -f /etc/systemd/system/passify-bridge.service /etc/init.d/passify-bridge
+sudo systemctl disable --now boatyard-bridge   # Alpine: rc-service boatyard-bridge stop; rc-update del boatyard-bridge
+sudo rm -r /usr/local/bin/boatyard-bridge* /etc/boatyard-bridge.env /var/lib/boatyard-bridge
+sudo rm -f /etc/systemd/system/boatyard-bridge.service /etc/init.d/boatyard-bridge
 ```
 
 Disconnect the instances first, or they say after ten minutes that Bridge doesn't answer.

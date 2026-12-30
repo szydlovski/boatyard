@@ -9,13 +9,13 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // A service can use things that were on the server before it: a Docker
 // volume under its own name, other Docker networks, a compose project that
-// already runs. That is how Passify takes services over from elsewhere
+// already runs. That is how Boatyard takes services over from elsewhere
 // without copying their data.
 
 // checkExternal fails, before anything stops, when a volume or network the

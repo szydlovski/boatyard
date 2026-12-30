@@ -36,7 +36,7 @@ func TestUpdateUploadsAndWaits(t *testing.T) {
 		w.WriteHeader(202)
 		_, _ = io.WriteString(w, `{"from":"1.4.0","to":"1.5.0","state":"restarting"}`)
 	})
-	bin := filepath.Join(t.TempDir(), "passifyd")
+	bin := filepath.Join(t.TempDir(), "boatyard-server")
 	if err := os.WriteFile(bin, []byte(strings.Repeat("x", 4096)), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +47,8 @@ func TestUpdateUploadsAndWaits(t *testing.T) {
 	if gotType != "application/octet-stream" || gotLen != 4096 {
 		t.Errorf("upload sent %q, %d bytes", gotType, gotLen)
 	}
-	contains(t, "stderr", stderr, "Installing Passify 1.5.0 (was 1.4.0)")
-	contains(t, "stdout", out, "Passify 1.5.0 is running.")
+	contains(t, "stderr", stderr, "Installing Boatyard 1.5.0 (was 1.4.0)")
+	contains(t, "stdout", out, "Boatyard 1.5.0 is running.")
 
 	// A release by version, and a rollback is an error.
 	mu.Lock()
@@ -72,7 +72,7 @@ func TestUpdateUploadsAndWaits(t *testing.T) {
 	f.handle("POST /system/update", func(w http.ResponseWriter, r *http.Request) {
 		if asked = r.URL.Query().Get("older"); asked != "1" {
 			w.WriteHeader(409)
-			_, _ = io.WriteString(w, `{"error":{"code":"older_version","message":"Open to everyone: staff.example.com","hint":"passify update --older"}}`)
+			_, _ = io.WriteString(w, `{"error":{"code":"older_version","message":"Open to everyone: staff.example.com","hint":"boatyard update --older"}}`)
 			return
 		}
 		_, _ = io.WriteString(w, `{"from":"2.0.0","to":"1.6.4"}`)
@@ -122,7 +122,7 @@ func TestUpdatePrintsNotes(t *testing.T) {
 		t.Error("updating to 1.7.0 doesn't bring 2.0.0")
 	}
 
-	bin := filepath.Join(t.TempDir(), "passifyd")
+	bin := filepath.Join(t.TempDir(), "boatyard-server")
 	if err := os.WriteFile(bin, []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}

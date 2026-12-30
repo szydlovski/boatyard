@@ -13,11 +13,11 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	"passify/internal/mesh"
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // testEngine is an engine without Docker: enough for everything that only

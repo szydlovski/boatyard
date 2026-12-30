@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Moves services with their data between two servers on this machine (see
 # fleet.sh, which does the servers): an app, a Postgres and a compose stack
-# there and back, a start that fails on the new server, and passifyd killed
+# there and back, a start that fails on the new server, and boatyard-server killed
 # in the middle. Every check runs even when an earlier one failed.
 #
-# Usage: scripts/e2e-fleet/move.sh <passifyd> <passify CLI>
+# Usage: scripts/e2e-fleet/move.sh <boatyard-server> <boatyard CLI>
 #
 #   KEEP=1     leave the servers running afterwards (fleet.sh env, fleet.sh down)
 #   FLEET      name prefix (default passify-move-<pid>)
@@ -18,7 +18,7 @@ CLI="$(realpath "$2")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export FLEET="${FLEET:-passify-move-$$}"
 WORK="$(mktemp -d)"
-export PASSIFY_CONFIG="$WORK/cli.json"
+export BOATYARD_CONFIG="$WORK/cli.json"
 START=$SECONDS
 FAILED=()
 
@@ -124,7 +124,7 @@ check "the move fails" refused move once node2
 check "it runs on main again, and only there" within 30 only once main
 check "it answers again" within 30 says once nginx
 check "its settings say main" server once main
-# The same, with passifyd killed while the service goes back.
+# The same, with boatyard-server killed while the service goes back.
 within 60 quiet
 p move acme.production.once node2 --with-data --yes --replace --no-wait >/dev/null
 back() { fleet exec main docker ps -q --filter "label=dev.passify.service=$(field once .id)" | grep -q .; }
@@ -153,7 +153,7 @@ fleet mesh-up 90
 check "what the move left on node2 is removed" within 90 only web main
 move web node2 --replace
 
-step "Killing passifyd during a move"
+step "Killing boatyard-server during a move"
 BIG="$(in_ctr node2 web "sha256sum /d/big")"
 idle() { [ "$(field web '.activeOperationId // ""')" = "" ] && [ "$(field web .status.state)" = running ]; }
 to=main

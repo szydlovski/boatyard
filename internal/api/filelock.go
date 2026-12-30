@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
-	"passify/internal/engine"
-	"passify/internal/github"
-	"passify/internal/spec"
-	"passify/internal/stack"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/github"
+	"boatyard/internal/spec"
+	"boatyard/internal/stack"
+	"boatyard/internal/store"
 )
 
-// An environment that follows a stack file (passify.json) is managed by
+// An environment that follows a stack file (boatyard.json) is managed by
 // it: the file is the only place its services' settings change. The
 // panel, the MCP server and the CLI can still deploy, restart, stop,
 // start, roll back, read logs, run backups and set project variables
@@ -35,7 +35,7 @@ const fileLockCode = "managed_by_file"
 func fileSource(st *store.Stack) string {
 	path := firstNonEmpty(st.Path, stack.FileName)
 	if _, ok := engine.UploadID(st.Repo); ok {
-		return path + " (uploaded with passify up)"
+		return path + " (uploaded with boatyard up)"
 	}
 	if st.Branch != "" {
 		return fmt.Sprintf("%s in %s@%s", path, st.Repo, st.Branch)
@@ -46,7 +46,7 @@ func fileSource(st *store.Stack) string {
 func fileHint(st *store.Stack) string {
 	how := "commit the change to the file and push (or review and apply it in the panel)"
 	if _, ok := engine.UploadID(st.Repo); ok {
-		how = "edit the file and run passify up again"
+		how = "edit the file and run boatyard up again"
 	}
 	return how + "; deploys, restarts, rollbacks, logs, backups and project variables still work here. " +
 		"To edit services by hand instead, stop following the file (PUT /api/v1/projects/{project}/environments/{env}/stack with repo \"\", or the panel's stack file settings)"
@@ -122,7 +122,7 @@ func (s *Server) checkServiceLock(ctx context.Context, v store.Service, what str
 }
 
 // repoStackFile reports whether a Git service's repository has a
-// passify.json at its root on the branch. Errors count as no: this only
+// boatyard.json at its root on the branch. Errors count as no: this only
 // steers people towards the file.
 func (s *Server) repoStackFile(ctx context.Context, g *spec.Git) bool {
 	if s.gh == nil || g == nil || g.Repo == "" || g.Repo == engine.UploadWaiting || strings.HasPrefix(g.Repo, engine.UploadPrefix) {

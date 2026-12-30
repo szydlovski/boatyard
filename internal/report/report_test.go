@@ -14,8 +14,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/settings"
+	"boatyard/internal/alert"
+	"boatyard/internal/settings"
 )
 
 type memory struct {
@@ -286,12 +286,12 @@ func TestAlertsWhileBridgeIsAway(t *testing.T) {
 			t.Errorf("after 2 minutes: %q", got)
 		}
 		time.Sleep(time.Hour)
-		if got := w.ownTitles(); got != "A, Passify Bridge can't be reached" {
+		if got := w.ownTitles(); got != "A, Boatyard Bridge can't be reached" {
 			t.Errorf("after an hour: %q", got)
 		}
 		w.set_(func() { w.bridge, w.got = nil, nil })
 		time.Sleep(time.Minute)
-		if got := w.ownTitles(); got != "A, Passify Bridge can't be reached, Passify Bridge is reachable again" {
+		if got := w.ownTitles(); got != "A, Boatyard Bridge can't be reached, Boatyard Bridge is reachable again" {
 			t.Errorf("when it is back: %q", got)
 		}
 		titles := map[string]bool{}
@@ -404,7 +404,7 @@ func TestBridgeWithoutChannels(t *testing.T) {
 	})
 }
 
-// Alerts survive a restart of Passify, and Leave leaves none behind.
+// Alerts survive a restart of Boatyard, and Leave leaves none behind.
 func TestOutboxSurvivesAndLeave(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newWorld(t)

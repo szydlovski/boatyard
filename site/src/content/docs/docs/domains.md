@@ -20,7 +20,7 @@ description: Hosts, path routing, automatic certificates, Cloudflare DNS and the
 | `target` | Compose only: which service of the stack gets the traffic |
 | `https` | `true` by default. Set `false` for `*.localhost` and LAN names |
 | `redirect`, `access`, `allow`, `open`, `headers`, `strictHttps`, `uptime` | See [Domain options](/docs/domain-options/) |
-| `proxied` | Put the record behind Cloudflare's proxy when Passify manages its DNS. Off by default |
+| `proxied` | Put the record behind Cloudflare's proxy when Boatyard manages its DNS. Off by default |
 
 A domain works once its DNS points at the server. Caddy gets a Let's Encrypt certificate on its own and renews it.
 
@@ -29,10 +29,10 @@ A domain works once its DNS points at the server. Caddy gets a Let's Encrypt cer
 Caddy can only get a certificate once the domain points at the server, so a domain that is live elsewhere would have a short HTTPS gap when it moves. When the domain's zone is [connected](#cloudflare-dns), get the certificate first: **Get certificate now** on the service's Domains tab, or
 
 ```sh
-passify domains cert shop.example.com
+boatyard domains cert shop.example.com
 ```
 
-Passify proves the domain is yours with a DNS record, so nothing changes for visitors. It renews the certificate 30 days before it expires for as long as a service routes the domain.
+Boatyard proves the domain is yours with a DNS record, so nothing changes for visitors. It renews the certificate 30 days before it expires for as long as a service routes the domain.
 
 ## The Domains page
 
@@ -40,9 +40,9 @@ Passify proves the domain is yours with a DNS record, so nothing changes for vis
 
 ## Cloudflare DNS
 
-Connect Cloudflare in **Settings → Network** with an API token, and Passify writes and removes `A`/`AAAA` records for your domains. See [GitHub and Cloudflare](/docs/integrations/#cloudflare).
+Connect Cloudflare in **Settings → Network** with an API token, and Boatyard writes and removes `A`/`AAAA` records for your domains. See [GitHub and Cloudflare](/docs/integrations/#cloudflare).
 
-With the **Cloudflare Tunnel** on, domains get a proxied CNAME to the tunnel instead. Cloudflare routes a tunnel only to zones in the Cloudflare account it was made in. One API token can see zones from several accounts, but a domain from another account can't use the tunnel: a CNAME to it gives Cloudflare **error 1033**. Passify doesn't write that CNAME. It marks the domain **other account** and says so when you add it. Move the zone into the tunnel's account, use a domain from that account, or set the server's public IP so Passify can write `A` records instead.
+With the **Cloudflare Tunnel** on, domains get a proxied CNAME to the tunnel instead. Cloudflare routes a tunnel only to zones in the Cloudflare account it was made in. One API token can see zones from several accounts, but a domain from another account can't use the tunnel: a CNAME to it gives Cloudflare **error 1033**. Boatyard doesn't write that CNAME. It marks the domain **other account** and says so when you add it. Move the zone into the tunnel's account, use a domain from that account, or set the server's public IP so Boatyard can write `A` records instead.
 
 ## Platform domain
 
@@ -62,11 +62,11 @@ with no DNS work per service. Which services get this automatic address:
 | App, worker, database, bucket or compose stack with no domains | No (add a domain with no host to give it one) |
 | Anything, when no platform domain is set | No |
 
-The service page, `passify` CLI and the MCP `overview`/`get_service` list the addresses a service answers at. Passify keeps one `*.apps.example.com` record in the connected Cloudflare zone and gets one wildcard certificate from Let's Encrypt through a DNS challenge, renewed 30 days before it expires.
+The service page, `boatyard` CLI and the MCP `overview`/`get_service` list the addresses a service answers at. Boatyard keeps one `*.apps.example.com` record in the connected Cloudflare zone and gets one wildcard certificate from Let's Encrypt through a DNS challenge, renewed 30 days before it expires.
 
-- Without the Cloudflare Tunnel the record is DNS only and points at this server; Passify serves HTTPS with its wildcard certificate.
+- Without the Cloudflare Tunnel the record is DNS only and points at this server; Boatyard serves HTTPS with its wildcard certificate.
 - With the tunnel on for that zone the record is a proxied CNAME to the tunnel and Cloudflare serves HTTPS. Cloudflare's free certificate covers only one level (`*.example.com`), so either use the zone itself as the platform domain or add an Advanced Certificate for `*.apps.example.com`.
-- Custom domains under the platform domain keep their own records. If a record Passify didn't make already uses a generated name, the wildcard never reaches it; **Settings → Domains** lists those as shadowed.
+- Custom domains under the platform domain keep their own records. If a record Boatyard didn't make already uses a generated name, the wildcard never reaches it; **Settings → Domains** lists those as shadowed.
 
 A service can use only its platform address: **Domains → Add platform address**, or a domain with an empty `host`. [Environment copies and previews](/docs/previews/) get their addresses here.
 

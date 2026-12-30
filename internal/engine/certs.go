@@ -22,7 +22,7 @@ type Certificate struct {
 	NotBefore time.Time `json:"notBefore"`
 	NotAfter  time.Time `json:"notAfter"`
 	Staging   bool      `json:"staging,omitempty"`
-	// DNS: Passify got it through the host's DNS zone (see hostcerts.go),
+	// DNS: Boatyard got it through the host's DNS zone (see hostcerts.go),
 	// not Caddy. State and Message then say when the last attempt is still
 	// running ("issuing") or failed ("error"); without a NotAfter there is
 	// no certificate yet.
@@ -38,7 +38,7 @@ var certCache struct {
 }
 
 // Certificates lists the certificate of every host that has one, keyed by
-// host: those Passify got through DNS, which the proxy serves first, and
+// host: those Boatyard got through DNS, which the proxy serves first, and
 // the ones Caddy has obtained.
 func (e *Engine) Certificates(ctx context.Context) (map[string]Certificate, error) {
 	caddy, err := e.caddyCertificates(ctx)

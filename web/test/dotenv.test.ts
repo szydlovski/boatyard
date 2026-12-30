@@ -33,6 +33,6 @@ test("an ordinary .env keeps its meaning", () => {
   });
 });
 
-test("what passify env pull writes is read back", () => {
+test("what boatyard env pull writes is read back", () => {
   assert.deepEqual(parseEnv('A="a\\"b\\\\c\\$d\\ne"\nB=x\n'), { A: 'a"b\\c$d\ne', B: "x" });
 });

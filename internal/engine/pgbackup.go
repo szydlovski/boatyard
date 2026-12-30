@@ -23,7 +23,7 @@ var pgNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$-]{0,62}$`)
 func ValidPGName(name string) bool { return pgNameRe.MatchString(name) }
 
 // dumpable reports whether the dump tools take a database name as it is,
-// also one that an app gave and Passify wouldn't.
+// also one that an app gave and Boatyard wouldn't.
 func dumpable(name string) bool {
 	return name != "" && len(name) <= 64 && utf8.ValidString(name) && name[0] != '-' && !strings.ContainsFunc(name, func(r rune) bool {
 		return r < ' ' || r == 0x7f || strings.ContainsRune(`=/\\"'`+"`", r)

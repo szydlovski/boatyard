@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/fleet"
-	"passify/internal/store"
+	"boatyard/internal/fleet"
+	"boatyard/internal/store"
 )
 
 // deadServer adds a server to f that takes connections over the mesh and
@@ -162,7 +162,7 @@ func TestRemoveServerWithLiveDeployment(t *testing.T) {
 	if body := f.want(409, "DELETE", "/api/v1/servers/"+srv.ID, nil, nil); !strings.Contains(body, "acme.production.far") {
 		t.Errorf("remove: %s", body)
 	}
-	// Left by an older Passify: the server is gone, the service still
+	// Left by an older Boatyard: the server is gone, the service still
 	// placed on it. It can be deleted.
 	if err := f.st.DeleteServer(context.Background(), srv.ID); err != nil {
 		t.Fatal(err)

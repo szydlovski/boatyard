@@ -14,26 +14,26 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("PASSIFY_SCRIPT_CHILD") == "1" {
+	if os.Getenv("BOATYARD_SCRIPT_CHILD") == "1" {
 		ServeScriptChild()
 		os.Exit(0)
 	}
 	scriptCommand = func(ctx context.Context) (*exec.Cmd, error) {
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$")
-		cmd.Env = []string{"PASSIFY_SCRIPT_CHILD=1"}
+		cmd.Env = []string{"BOATYARD_SCRIPT_CHILD=1"}
 		return cmd, nil
 	}
 	os.Exit(m.Run())
 }
 
-// setupIsolated is setup with scripts in a child process, as passifyd runs
+// setupIsolated is setup with scripts in a child process, as boatyard-server runs
 // them.
 func setupIsolated(t *testing.T, isolate bool) (*sdk.ClientSession, *fakeAPI) {
 	t.Helper()
 	api := &fakeAPI{}
 	hs := httptest.NewServer(api)
 	t.Cleanup(hs.Close)
-	srv := sdk.NewServer(&sdk.Implementation{Name: "passify", Version: Version}, nil)
+	srv := sdk.NewServer(&sdk.Implementation{Name: "boatyard", Version: Version}, nil)
 	(&tools{c: &Client{BaseURL: hs.URL, Token: "test-token"}, poll: 5 * time.Millisecond, isolate: isolate}).register(srv)
 	st, ct := sdk.NewInMemoryTransports()
 	ctx := context.Background()
@@ -81,7 +81,7 @@ func TestRunScriptIsolated(t *testing.T) {
 }
 
 // TestScriptMemoryIsBounded (security audit 2026-12-13, M1): a script
-// that allocates without end stops with a memory error, and passifyd's
+// that allocates without end stops with a memory error, and boatyard-server's
 // own heap doesn't grow with it.
 func TestScriptMemoryIsBounded(t *testing.T) {
 	cs, _ := setupIsolated(t, true)
@@ -113,7 +113,7 @@ func TestScriptMemoryIsBounded(t *testing.T) {
 			t.Errorf("%s: want a memory error, got %v %s", script, isErr, out)
 		}
 		if grew := int64(peak.Load()) - int64(before); grew > 128<<20 {
-			t.Errorf("%s: passifyd's heap grew by %d MB", script, grew>>20)
+			t.Errorf("%s: boatyard-server's heap grew by %d MB", script, grew>>20)
 		}
 	}
 }

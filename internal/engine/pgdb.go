@@ -10,8 +10,8 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // ensureDatabases creates each extra database and its owner if missing and

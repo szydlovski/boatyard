@@ -1,4 +1,4 @@
-import { test, expect, dialog, visit, type Api } from "./passify";
+import { test, expect, dialog, visit, type Api } from "./boatyard";
 import type { Page } from "@playwright/test";
 
 type Service = { id: string; revision: number; spec: Record<string, unknown> };
@@ -255,7 +255,7 @@ test("an action that fails says so", async ({ signedIn: page, allowed }) => {
   await page.getByRole("checkbox", { name: "On", exact: true }).click();
   await expect(page.getByText("Traffic is broken")).toBeVisible();
 
-  const release = { current: "99.0.0", latest: "99.0.0", available: false, repo: "someone/passify", checkedAt: new Date().toISOString() };
+  const release = { current: "99.0.0", latest: "99.0.0", available: false, repo: "someone/boatyard", checkedAt: new Date().toISOString() };
   await page.route("**/api/v1/system/release**", (r) => (/fresh=1/.test(r.request().url()) || r.request().method() !== "GET"
     ? r.fulfill({ status: 500, json: { error: { code: "x", message: `${r.request().method()} is broken` } } }) : r.fulfill({ json: release })));
   await page.goto("/update");

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 // ---- large data ----
@@ -63,7 +63,7 @@ func (l *lab) sql(id, q string) (string, error) {
 }
 
 // runLarge backs up and restores both. The data must be the same afterwards,
-// and passifyd's memory may not grow with the size of it.
+// and boatyard-server's memory may not grow with the size of it.
 func runLarge(l *lab, r *result) error {
 	db, files := l.ids[0], l.ids[1]
 	sum, err := l.sql(db, "select count(*), sum(hashtext(v)) from big")
@@ -146,7 +146,7 @@ func runLarge(l *lab, r *result) error {
 	return nil
 }
 
-// peak runs fn and notes how long it takes and how much memory passifyd
+// peak runs fn and notes how long it takes and how much memory boatyard-server
 // needs meanwhile, which may not grow with the size of the data.
 func (l *lab) peak(r *result, what string, fn func() error) error {
 	start, err := l.Process()
@@ -177,7 +177,7 @@ func (l *lab) peak(r *result, what string, fn func() error) error {
 	r.set(what+", seconds", took.Seconds())
 	r.set(what+", most memory, MiB", most)
 	if most > start.Memory+200 {
-		r.problem("%s: passifyd's memory went from %.0f to %.0f MiB", what, start.Memory, most)
+		r.problem("%s: boatyard-server's memory went from %.0f to %.0f MiB", what, start.Memory, most)
 	}
 	return err
 }

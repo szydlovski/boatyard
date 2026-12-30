@@ -1,4 +1,4 @@
-// Package report is what a Passify instance tells Passify Bridge, and both
+// Package report is what a Boatyard instance tells Boatyard Bridge, and both
 // ends of telling it. The types below are the whole of what leaves an
 // instance: every field is filled in one by one, never copied from a spec,
 // a setting or a log.
@@ -19,7 +19,7 @@ const Format = 1
 // except for Alerts and Stats, which are added to what Bridge has.
 type Report struct {
 	Format int       `json:"format"`
-	Boot   string    `json:"boot"` // changes with every start of Passify
+	Boot   string    `json:"boot"` // changes with every start of Boatyard
 	At     time.Time `json:"at"`
 	// ThroughBridge: Bridge sends this instance's alerts.
 	ThroughBridge bool `json:"throughBridge"`
@@ -44,7 +44,7 @@ type Instance struct {
 	Panel string `json:"panel,omitempty"`
 }
 
-// Main is the ID of the server Passify itself runs on.
+// Main is the ID of the server Boatyard itself runs on.
 const Main = "local"
 
 type Server struct {
@@ -108,9 +108,9 @@ type Backups struct {
 	Warnings []string    `json:"warnings,omitempty"`
 }
 
-// BackupJob is one thing that is backed up: Passify itself, or a service.
+// BackupJob is one thing that is backed up: Boatyard itself, or a service.
 type BackupJob struct {
-	What        string    `json:"what"` // "Passify", or project.environment.name
+	What        string    `json:"what"` // "Boatyard", or project.environment.name
 	Service     string    `json:"service,omitempty"`
 	LastSuccess time.Time `json:"lastSuccess,omitzero"`
 	LastFailure time.Time `json:"lastFailure,omitzero"`

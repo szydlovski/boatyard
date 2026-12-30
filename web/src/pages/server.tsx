@@ -37,7 +37,7 @@ export function ServerPage() {
       </div>
       {s.remote && (
         <div className="notice quiet"><span className="muted" style={{ fontSize: 13 }}>
-          {s.status === "waiting" ? "Waiting for its agent to report for the first time." : <>Runs as an agent{s.hostname ? <> on <span className="mono">{s.hostname}</span></> : ""}{s.version ? `, Passify ${s.version}` : ""}{s.lastSeen ? `, last report ${ago(s.lastSeen)}` : ""}.</>}
+          {s.status === "waiting" ? "Waiting for its agent to report for the first time." : <>Runs as an agent{s.hostname ? <> on <span className="mono">{s.hostname}</span></> : ""}{s.version ? `, Boatyard ${s.version}` : ""}{s.lastSeen ? `, last report ${ago(s.lastSeen)}` : ""}.</>}
           {" "}{s.services ? `${s.services} service${s.services === 1 ? "" : "s"} run here.` : "No services run here yet: pick this server under a service's Settings → Server."}
         </span></div>
       )}
@@ -55,40 +55,40 @@ export function ServerPage() {
       {(!s.remote || s.status === "online") && <DiskCard id={s.id} />}
       <ServerHistory id={s.id} sharedHost={s.sharedHost} />
       {!s.remote && (
-        <div className="muted" style={{ fontSize: 13 }}><Link to="/update">Update Passify</Link> · version and other servers: <Link to="/settings/servers">Settings → Servers & updates</Link>.</div>
+        <div className="muted" style={{ fontSize: 13 }}><Link to="/update">Update Boatyard</Link> · version and other servers: <Link to="/settings/servers">Settings → Servers & updates</Link>.</div>
       )}
     </>
   );
 }
 
-// ServersSettings is Settings → Servers & updates: which Passify runs here,
+// ServersSettings is Settings → Servers & updates: which Boatyard runs here,
 // updating it, and the servers joined to it.
 export function ServersSettings() {
   const servers = useQuery({ queryKey: ["servers"], queryFn: api.servers });
   return (
     <>
-      <PassifyCard />
+      <BoatyardCard />
       {servers.data ? <OtherServers servers={servers.data.filter((x) => x.remote)} /> : <Waiting q={servers} what="the servers" />}
     </>
   );
 }
 
-// PassifyCard shows which Passify runs here and links to the update
+// BoatyardCard shows which Boatyard runs here and links to the update
 // screen, which holds everything about updating it.
-function PassifyCard() {
+function BoatyardCard() {
   const sys = useQuery({ queryKey: ["system"], queryFn: api.system });
   const tunnel = useQuery({ queryKey: ["tunnel"], queryFn: api.tunnel });
   const rel = useQuery({ queryKey: ["release"], queryFn: () => api.release(), staleTime: 10 * 60_000, retry: false, meta: { quiet: true }, enabled: !!sys.data?.canUpdate });
   const i = sys.data;
-  if (!i) return <Waiting q={sys} what="the Passify version" />;
+  if (!i) return <Waiting q={sys} what="the Boatyard version" />;
   const r = rel.data;
   return (
     <div className="card card-pad">
-      <div className="card-head"><div className="card-title">Passify</div></div>
+      <div className="card-head"><div className="card-title">Boatyard</div></div>
       <Link to="/update" className={"update-link" + (r?.available ? " available" : "")}>
         <span>
           {!i.canUpdate ? <>Updates: {i.why ?? "not available here"}</>
-            : r?.available ? <><b>Passify {r.latest} is available.</b> You're on {r.current}.</>
+            : r?.available ? <><b>Boatyard {r.latest} is available.</b> You're on {r.current}.</>
             : r?.error ? <>Can't check for updates right now.</>
             : r?.devBuild ? <>Unreleased build. The latest release is {r.latest}.</>
             : r ? <>Up to date: {r.current} is the latest release.</>
@@ -111,7 +111,7 @@ function PassifyCard() {
 
 const STATUS: Record<string, string> = { online: "Online", offline: "Offline", waiting: "Waiting", unreachable: "Unreachable" };
 
-// OtherServers lists remote servers and adds one: its passifyd runs as an
+// OtherServers lists remote servers and adds one: its boatyard-server runs as an
 // agent and reports here.
 function OtherServers({ servers }: { servers: ServerInfo[] }) {
   const [adding, setAdding] = useState(false);
@@ -171,13 +171,13 @@ function AddServer({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <div className="muted" style={{ fontSize: 13 }}>
-            On the new server (Ubuntu or Debian with Docker), run this as root. It installs the same Passify release as an agent under systemd.
+            On the new server (Ubuntu or Debian with Docker), run this as root. It installs the same Boatyard release as an agent under systemd.
             The token is shown only now.
           </div>
           <pre className="diff code" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: 0 }}>{install}</pre>
           <button type="button" className="btn sm" onClick={() => { copyText(install).then(() => toast({ title: "Copied" })); }}>Copy install command</button>
           <div className="muted" style={{ fontSize: 13 }}>
-            Or, with <span className="mono">passifyd</span> already there: <span className="mono" style={{ wordBreak: "break-all" }}>{cmd}</span>
+            Or, with <span className="mono">boatyard-server</span> already there: <span className="mono" style={{ wordBreak: "break-all" }}>{cmd}</span>
           </div>
           <div className="muted" style={{ fontSize: 13 }}>
             The servers connect over WireGuard on UDP port {MESH_PORT}. Open it on both sides (or at least on one: a server behind NAT calls out and stays connected).
@@ -228,7 +228,7 @@ function RenameServer({ s }: { s: ServerInfo }) {
             <input className={"input" + (s.remote ? " mono" : "")} value={name} autoFocus onChange={(e) => setName(clean(e.target.value))}
               onKeyDown={(e) => e.key === "Enter" && save()} placeholder={s.remote ? "node2" : "its host name"} />
             <small>{s.remote
-              ? "Services that run there follow the new name in every revision; nothing moves or redeploys. A stack file (passify.json) that names it needs the new name too."
+              ? "Services that run there follow the new name in every revision; nothing moves or redeploys. A stack file (boatyard.json) that names it needs the new name too."
               : "How the main server is shown. Empty: its host name."}</small></label>
           {err && <div className="error-box">{err}</div>}
         </Dialog>
@@ -244,7 +244,7 @@ function RemoveServer({ s }: { s: ServerInfo }) {
   const remove = async (force: boolean) => { await api.removeServer(s.id, force); await qc.invalidateQueries({ queryKey: ["servers"] }); nav("/servers/local"); };
   const run = () => ask({
     title: `Remove ${s.name}?`, danger: true, confirmLabel: "Remove", busyLabel: "Removing",
-    body: <>Its agent token stops working, it leaves the mesh and its metrics are deleted. Services must move off it first. Stop <span className="mono">passifyd agent</span> on that server too.</>,
+    body: <>Its agent token stops working, it leaves the mesh and its metrics are deleted. Services must move off it first. Stop <span className="mono">boatyard-server agent</span> on that server too.</>,
     run: async () => {
       try {
         await remove(false);
@@ -253,7 +253,7 @@ function RemoveServer({ s }: { s: ServerInfo }) {
         const why = e.message;
         setTimeout(() => ask({
           title: `Remove ${s.name} anyway?`, danger: true, confirmLabel: "Remove anyway", busyLabel: "Removing",
-          body: <>{why}. Passify removes them when the server answers again. If you remove the server now, they stay there until you clean them up by hand.</>,
+          body: <>{why}. Boatyard removes them when the server answers again. If you remove the server now, they stay there until you clean them up by hand.</>,
           run: () => remove(true),
         }));
       }
@@ -309,13 +309,13 @@ function MeshCard({ s }: { s: ServerInfo }) {
       <div className="card-head">
         <div>
           <div className="card-title">Mesh {state}</div>
-          <div className="muted" style={{ fontSize: 13 }}>WireGuard between this Passify's servers{m.mode ? ` (${m.mode === "kernel" ? "kernel" : "built into passifyd"})` : ""}.</div>
+          <div className="muted" style={{ fontSize: 13 }}>WireGuard between this Boatyard's servers{m.mode ? ` (${m.mode === "kernel" ? "kernel" : "built into boatyard-server"})` : ""}.</div>
         </div>
         {!edit && <button type="button" className="btn sm" onClick={() => setEdit({ ...m.settings })}>Edit</button>}
       </div>
       {m.error && <div className="error-box" style={{ marginBottom: 12 }}>{m.error}</div>}
       {s.remote && !m.joined && <div className="muted" style={{ fontSize: 13, marginBottom: 12 }}>
-        Its agent doesn't take part in the mesh: update it to this Passify's version, run it as root, and without <span className="mono">-no-mesh</span>.
+        Its agent doesn't take part in the mesh: update it to this Boatyard's version, run it as root, and without <span className="mono">-no-mesh</span>.
       </div>}
       {s.remote && m.joined && (m.handshake === undefined || m.handshake < 0) && <div className="muted" style={{ fontSize: 13, marginBottom: 12 }}>
         The servers haven't reached each other yet. Check that UDP {port} is open on this server (or on the main server), and that the addresses below are right; behind NAT, set the forwarded port.

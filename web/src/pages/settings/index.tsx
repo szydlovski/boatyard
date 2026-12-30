@@ -37,7 +37,7 @@ const sections = [
   { id: "backups", label: "Backups", icon: "backups" },
   { id: "integrations", label: "Integrations", icon: "plug" },
   { id: "alerts", label: "Alerts", icon: "bell" },
-  { id: "bridge", label: "Passify Bridge", icon: "eye" },
+  { id: "bridge", label: "Boatyard Bridge", icon: "eye" },
   { id: "servers", label: "Servers & updates", icon: "server" },
 ] as const;
 

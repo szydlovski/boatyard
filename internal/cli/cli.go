@@ -1,4 +1,4 @@
-// Package cli is the passify command. Its commands come in three layers,
+// Package cli is the boatyard command. Its commands come in three layers,
 // like the MCP server's tools: task commands for everyday work, "op" for
 // any operation in the API catalog, and "run" for a script. "api" is the
 // escape hatch for a raw request.
@@ -22,8 +22,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"passify/internal/catalog"
-	"passify/internal/mcp"
+	"boatyard/internal/catalog"
+	"boatyard/internal/mcp"
 )
 
 type app struct {
@@ -38,7 +38,7 @@ type app struct {
 	poll     time.Duration
 }
 
-const usage = `passify: deploy and run services on a Passify server.
+const usage = `boatyard: deploy and run services on a Boatyard server.
 
 Sign in:
   login <server>             sign in through the browser (OAuth); saves a token
@@ -60,7 +60,7 @@ Everyday:
   restart|stop|start <service>
   rollback <service>         redeploy the revision before (--to N); no rebuild
                              while its build is still on the server
-  machines                   the Passify's servers and their WireGuard mesh
+  machines                   the Boatyard's servers and their WireGuard mesh
   machines rename <old> <new>
                              rename a server; services that run there follow
   disk [server]              what fills a server's disk (without a name: the
@@ -121,17 +121,17 @@ Everyday:
   domains remove <service> <host> [--path /api]
   domains cert <host>        get its certificate through the connected DNS zone
                              now, before the domain points at the server
-  bridge                     the connection to Passify Bridge, the app that
-                             watches several Passifys
+  bridge                     the connection to Boatyard Bridge, the app that
+                             watches several Boatyards
   bridge join <code>         report to a Bridge: shows what is sent first,
                              --yes connects
   bridge alerts on|off       send notifications through Bridge, or not
   bridge leave               disconnect (needs --yes)
   tailscale                  your Tailscale network: this server and private
                              services on it, and the devices it sees
-  tailscale on [--name passify] | off
+  tailscale on [--name boatyard] | off
                              join it (then open the link it shows), or pause
-  tailscale key [--tags tag:passify]
+  tailscale key [--tags tag:boatyard]
                              sign in with an OAuth client or auth key instead,
                              read from stdin (--remove forgets it)
   tailscale panel on|off     open the panel at its private address too
@@ -154,7 +154,7 @@ Everyday:
   vars set <project> <env> NAME=value…
   vars unset <project> <env> NAME…
   vars generate <project> <env> NAME[=format[:length]]…
-                             random values Passify makes and never shows
+                             random values Boatyard makes and never shows
                              (format token, hex, base64, alphanumeric; e.g.
                              IMGPROXY_KEY=hex:64; or a key pair: ed25519, p256,
                              rsa → NAME and NAME_PUBLIC); names with a value
@@ -163,15 +163,15 @@ Everyday:
 
 Folders and stack files:
   link [project]             link this folder to a project (--env, --service, --create)
-  up [folder]                deploy this folder: upload it, apply its passify.json
+  up [folder]                deploy this folder: upload it, apply its boatyard.json
                              (or one service guessed from it), follow the deploys
                              (--project, --env, --plan, --no-wait). --plan
                              uploads the folder too, then only shows the plan
   run -- <command>           run a local command with a service's variables
                              (--service name; the linked or only app by default)
   env pull [file]            write a service's variables to .env (or -)
-  stack export [-o file]     write passify.json from what an environment runs
-  stack link <owner/repo>    make the environment follow the repo's passify.json
+  stack export [-o file]     write boatyard.json from what an environment runs
+  stack link <owner/repo>    make the environment follow the repo's boatyard.json
   stack plan|apply [file]    show or apply the linked (or a local) stack file;
                              plan fails when the file can't be applied
   templates                  templates to start from
@@ -179,8 +179,8 @@ Folders and stack files:
                              start a project from a template
 
 Everything else:
-  update [version]           update Passify on the server (the latest release by
-                             default; --file <passifyd> uploads a build) and wait
+  update [version]           update Boatyard on the server (the latest release by
+                             default; --file <boatyard-server> uploads a build) and wait
                              until it runs again. Prints what changes first;
                              --check only prints that and installs nothing
   op --list [words]          find an operation in the API catalog
@@ -189,12 +189,12 @@ Everything else:
   api <METHOD> <path>        raw request (--body JSON or @file)
 
 A service is project.environment.name, e.g. acme.production.api.
-Flags before the command: --server <url>, --json. PASSIFY_SERVER and
-PASSIFY_TOKEN (an API or deploy token) work without login, e.g. in CI.
+Flags before the command: --server <url>, --json. BOATYARD_SERVER and
+BOATYARD_TOKEN (an API or deploy token) work without login, e.g. in CI.
 `
 
-// serverVersion says which Passify the server runs, and whether a newer
-// release is out: "Passify 0.8.0 at https://… (1.0.0 is out)".
+// serverVersion says which Boatyard the server runs, and whether a newer
+// release is out: "Boatyard 0.8.0 at https://… (1.0.0 is out)".
 func (a *app) serverVersion(ctx context.Context, c *mcp.Client) string {
 	var rel struct {
 		Current   string `json:"current"`
@@ -205,7 +205,7 @@ func (a *app) serverVersion(ctx context.Context, c *mcp.Client) string {
 	if err := c.JSON(ctx, "GET", "/system/release", nil, nil, &rel); err != nil || rel.Current == "" {
 		return ""
 	}
-	out := "Passify " + rel.Current + " at " + c.BaseURL
+	out := "Boatyard " + rel.Current + " at " + c.BaseURL
 	if rel.DevBuild {
 		out += ", an unreleased build"
 	}
@@ -215,7 +215,7 @@ func (a *app) serverVersion(ctx context.Context, c *mcp.Client) string {
 	return out
 }
 
-// Main runs the passify command and returns its exit code.
+// Main runs the boatyard command and returns its exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	a := &app{out: stdout, err: stderr, in: stdin, env: os.Getenv, hc: &http.Client{Timeout: 2 * time.Minute}, poll: time.Second, open: openBrowser}
 	if err := a.main(context.Background(), args); err != nil {
@@ -223,10 +223,10 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if errors.As(err, &ee) {
 			return ee.code
 		}
-		fmt.Fprintln(stderr, "passify:", err)
+		fmt.Fprintln(stderr, "boatyard:", err)
 		var ae *mcp.APIError
 		if errors.As(err, &ae) && ae.Status == 401 && a.cfg != nil {
-			fmt.Fprintln(stderr, "Sign in again: passify login", a.cfg.Current)
+			fmt.Fprintln(stderr, "Sign in again: boatyard login", a.cfg.Current)
 		}
 		return 1
 	}
@@ -234,7 +234,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func (a *app) main(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("passify", flag.ContinueOnError)
+	fs := flag.NewFlagSet("boatyard", flag.ContinueOnError)
 	fs.SetOutput(a.err)
 	fs.StringVar(&a.server, "server", "", "server URL")
 	fs.BoolVar(&a.json, "json", false, "print JSON")
@@ -260,7 +260,7 @@ func (a *app) main(ctx context.Context, args []string) error {
 		fmt.Fprint(a.out, usage)
 		return nil
 	case "version":
-		fmt.Fprintln(a.out, "passify", mcp.Version)
+		fmt.Fprintln(a.out, "boatyard", mcp.Version)
 		if c, err := a.client(ctx); err == nil {
 			if v := a.serverVersion(ctx, c); v != "" {
 				fmt.Fprintln(a.out, v)
@@ -342,7 +342,7 @@ func (a *app) main(ctx context.Context, args []string) error {
 	case "update":
 		return a.cmdUpdate(ctx, c, rest)
 	}
-	return fmt.Errorf("unknown command %q; see passify help", cmd)
+	return fmt.Errorf("unknown command %q; see boatyard help", cmd)
 }
 
 // parse parses a command's flags wherever they appear among its arguments.
@@ -385,7 +385,7 @@ func (a *app) cmdLogin(ctx context.Context, args []string) error {
 	}
 	base := normalizeURL(firstOf(first(pos), a.server))
 	if base == "" {
-		return errors.New("usage: passify login <server>")
+		return errors.New("usage: boatyard login <server>")
 	}
 	if !*useToken {
 		if err := a.login(ctx, base, *readOnly); err != nil {
@@ -463,7 +463,7 @@ func (a *app) cmdServers() error {
 	}
 	sort.Strings(keys)
 	if len(keys) == 0 {
-		fmt.Fprintln(a.out, "No servers. Sign in with passify login <server>.")
+		fmt.Fprintln(a.out, "No servers. Sign in with boatyard login <server>.")
 		return nil
 	}
 	w := a.table()
@@ -483,7 +483,7 @@ func (a *app) cmdServers() error {
 func (a *app) cmdUse(args []string) error {
 	base := normalizeURL(first(args))
 	if a.cfg.Servers[base] == nil {
-		return fmt.Errorf("not signed in to %s: run passify login %s", base, base)
+		return fmt.Errorf("not signed in to %s: run boatyard login %s", base, base)
 	}
 	a.cfg.Current = base
 	return a.cfg.save()
@@ -695,7 +695,7 @@ func (a *app) startOp(ctx context.Context, c *mcp.Client, path string, q url.Val
 
 func needService(pos []string, cmd string) (string, error) {
 	if len(pos) != 1 {
-		return "", fmt.Errorf("usage: passify %s <project.environment.name>", cmd)
+		return "", fmt.Errorf("usage: boatyard %s <project.environment.name>", cmd)
 	}
 	return url.PathEscape(pos[0]), nil
 }
@@ -821,7 +821,7 @@ func (a *app) cmdJobs(ctx context.Context, c *mcp.Client, args []string) error {
 	}
 	if len(pos) > 0 && pos[0] == "run" {
 		if len(pos) != 3 {
-			return errors.New("usage: passify jobs run <service> <job>")
+			return errors.New("usage: boatyard jobs run <service> <job>")
 		}
 		return a.startOp(ctx, c, "/services/"+pos[1]+"/jobs/"+url.PathEscape(pos[2])+"/run", nil, nil, !*noWait)
 	}
@@ -903,12 +903,12 @@ func ago(iso string) string {
 
 func (a *app) cmdVars(ctx context.Context, c *mcp.Client, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: passify vars <project> | vars set|unset|generate|require …")
+		return errors.New("usage: boatyard vars <project> | vars set|unset|generate|require …")
 	}
 	switch args[0] {
 	case "set", "unset", "generate":
 		if len(args) < 4 {
-			return fmt.Errorf("usage: passify vars %s <project> <env> NAME…", args[0])
+			return fmt.Errorf("usage: boatyard vars %s <project> <env> NAME…", args[0])
 		}
 		project, env := args[1], args[2]
 		body := map[string]any{}
@@ -946,7 +946,7 @@ func (a *app) cmdVars(ctx context.Context, c *mcp.Client, args []string) error {
 		return nil
 	case "require":
 		if len(args) != 4 {
-			return errors.New(`usage: passify vars require <project> NAME "where the value comes from"`)
+			return errors.New(`usage: boatyard vars require <project> NAME "where the value comes from"`)
 		}
 		if err := c.JSON(ctx, "PUT", "/projects/"+url.PathEscape(args[1])+"/inputs/"+url.PathEscape(args[2]), nil,
 			map[string]string{"description": args[3]}, nil); err != nil {
@@ -1062,10 +1062,10 @@ func (a *app) cmdOp(ctx context.Context, c *mcp.Client, args []string) error {
 	}
 	r, ok := catalog.ByName(pos[0])
 	if !ok {
-		return fmt.Errorf("no operation %q; try passify op --list %s", pos[0], pos[0])
+		return fmt.Errorf("no operation %q; try boatyard op --list %s", pos[0], pos[0])
 	}
 	if r.Stream() {
-		return fmt.Errorf("%s is a stream; use passify logs or the panel", r.Name)
+		return fmt.Errorf("%s is a stream; use boatyard logs or the panel", r.Name)
 	}
 	if r.Destructive && !*yes {
 		return fmt.Errorf("%s is destructive: add --yes to run it", r.Name)
@@ -1125,7 +1125,7 @@ func (a *app) cmdAPI(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if len(pos) != 2 {
-		return errors.New("usage: passify api <METHOD> <path> [--body JSON|@file|-]")
+		return errors.New("usage: boatyard api <METHOD> <path> [--body JSON|@file|-]")
 	}
 	u, err := url.Parse(pos[1])
 	if err != nil {
@@ -1139,8 +1139,8 @@ func (a *app) cmdAPI(ctx context.Context, c *mcp.Client, args []string) error {
 }
 
 func (a *app) cmdRun(ctx context.Context, c *mcp.Client, args []string) error {
-	// passify run [--service x] -- cmd … runs a local command with a
-	// service's variables; passify run script.js runs a script.
+	// boatyard run [--service x] -- cmd … runs a local command with a
+	// service's variables; boatyard run script.js runs a script.
 	script := false
 	for i, arg := range args {
 		if arg == "--" {
@@ -1166,7 +1166,7 @@ func (a *app) cmdRun(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if len(pos) != 1 {
-		return errors.New("usage: passify run <script.js|-> [--timeout 60] [--allow-destructive]")
+		return errors.New("usage: boatyard run <script.js|-> [--timeout 60] [--allow-destructive]")
 	}
 	var src []byte
 	if pos[0] == "-" {

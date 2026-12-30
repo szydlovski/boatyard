@@ -14,7 +14,7 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/secret"
+	"boatyard/internal/secret"
 )
 
 // otherDocker is a second server with a Docker of its own.
@@ -31,7 +31,7 @@ func startOtherDocker(t *testing.T) *otherDocker {
 	t.Helper()
 	const img = "docker:29-dind"
 	image(t, img)
-	name := "passify-test-" + strings.ToLower(secret.Token(6))
+	name := "boatyard-test-" + strings.ToLower(secret.Token(6))
 	if out, err := exec.Command("docker", "run", "-d", "--privileged", "--name", name, "-e", "DOCKER_TLS_CERTDIR=", img).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}

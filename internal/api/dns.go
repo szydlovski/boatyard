@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"passify/internal/dns"
-	"passify/internal/store"
+	"boatyard/internal/dns"
+	"boatyard/internal/store"
 )
 
 func (s *Server) dnsOverview(ctx context.Context) (map[string]any, error) {

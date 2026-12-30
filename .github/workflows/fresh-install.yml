@@ -46,15 +46,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Build passifyd (panel inside) and the CLI
+      - name: Build boatyard-server (panel inside) and the CLI
         run: |
           (cd web && pnpm install --frozen-lockfile && pnpm run build)
           mkdir -p dist
-          # Newer than any release: Passify refuses to go back without being told.
+          # Newer than any release: Boatyard refuses to go back without being told.
           VERSION="999.0.0-e2e.${GITHUB_SHA::7}"
-          CGO_ENABLED=0 go build -trimpath -tags embedpanel -ldflags "-s -w -X main.version=$VERSION -X passify/internal/mcp.Version=$VERSION" \
-            -o dist/passifyd-linux-amd64 ./cmd/passifyd
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X passify/internal/mcp.Version=$VERSION" -o dist/passify-linux-amd64 ./cmd/passify
+          CGO_ENABLED=0 go build -trimpath -tags embedpanel -ldflags "-s -w -X main.version=$VERSION -X boatyard/internal/mcp.Version=$VERSION" \
+            -o dist/boatyard-server-linux-amd64 ./cmd/boatyard-server
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X boatyard/internal/mcp.Version=$VERSION" -o dist/boatyard-linux-amd64 ./cmd/boatyard
 
       - name: Set up Incus
         run: sudo bash scripts/e2e-fresh/setup-host.sh "$USER"
@@ -64,4 +64,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FROM_VERSION: ${{ inputs.from_version }}
         # sg: this shell is from before the user could use Incus.
-        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/passifyd-linux-amd64 dist/passify-linux-amd64"
+        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64"

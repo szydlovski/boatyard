@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
 // Before the API says how previews are protected they are closed, and when

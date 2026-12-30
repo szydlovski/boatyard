@@ -1,4 +1,4 @@
-import { test, expect, dialog, onServer, saveAndDeploy, sql, visit } from "./passify";
+import { test, expect, dialog, onServer, saveAndDeploy, sql, visit } from "./boatyard";
 
 test("a domain redirects, asks for a password and has an uptime check", async ({ signedIn: page, another, api, request, allowed }) => {
   allowed.push(/status of 401/, /favicon/); // the closed page itself
@@ -32,7 +32,7 @@ test("a domain redirects, asks for a password and has an uptime check", async ({
   await visitor.getByRole("button", { name: "Continue" }).click();
   await expect(visitor.getByRole("heading", { name: "Welcome to nginx!" })).toBeVisible();
 
-  // Checks begin three minutes after Passify starts, too long to wait for here;
+  // Checks begin three minutes after Boatyard starts, too long to wait for here;
   // internal/uptime has tests of their results.
   await page.goto("/p/doors/production/web/observe");
   await expect(page.locator(".uptime-head")).toContainText("doors.test/");

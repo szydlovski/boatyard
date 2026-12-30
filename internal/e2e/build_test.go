@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // gitRepo makes a local repository with files on main and returns its
@@ -170,7 +170,7 @@ COPY VERSION /usr/share/nginx/html/version.txt
 	// Files as they are, from a subfolder; stack files stay out.
 	site("asis", map[string]string{
 		"public/index.html": "<p>as is</p>",
-		"passify.json":      `{"services":{}}`,
+		"boatyard.json":     `{"services":{}}`,
 		"README.md":         "not published",
 	}, map[string]any{"builder": "none"}, map[string]any{"output": "public"})
 	eventually(t, "asis.e2e.localhost", 200, "as is")
@@ -179,9 +179,9 @@ COPY VERSION /usr/share/nginx/html/version.txt
 	}
 
 	// A folder of finished files needs no builder at all.
-	plain := site("plain", map[string]string{"index.html": "<p>plain</p>", "passify.json": "{}", "css/site.css": "body{}"}, nil, nil)
+	plain := site("plain", map[string]string{"index.html": "<p>plain</p>", "boatyard.json": "{}", "css/site.css": "body{}"}, nil, nil)
 	eventually(t, "plain.e2e.localhost", 200, "plain")
-	if code, _ := getPath(t, "plain.e2e.localhost", "/passify.json"); code == 200 {
+	if code, _ := getPath(t, "plain.e2e.localhost", "/boatyard.json"); code == 200 {
 		t.Error("the stack file is published")
 	}
 

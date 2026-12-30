@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/secret"
-	"passify/internal/settings"
+	"boatyard/internal/alert"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
 )
 
 const (
@@ -127,7 +127,7 @@ func (s *Sender) init(ctx context.Context) {
 			s.link = &l
 		}
 	} else if !errors.Is(err, settings.ErrNotFound) {
-		s.Log.Warn("read the connection to Passify Bridge", "err", err)
+		s.Log.Warn("read the connection to Boatyard Bridge", "err", err)
 		return // and try again
 	}
 	if b, err := s.Settings.Setting(ctx, keyOutbox); err == nil {
@@ -157,7 +157,7 @@ func (s *Sender) Link(ctx context.Context) (*Link, State) {
 func (s *Sender) save(ctx context.Context, key string, v any) {
 	b, _ := json.Marshal(v)
 	if err := s.Settings.SetSetting(context.WithoutCancel(ctx), key, b); err != nil {
-		s.Log.Warn("save the state of Passify Bridge", "key", key, "err", err)
+		s.Log.Warn("save the state of Boatyard Bridge", "key", key, "err", err)
 	}
 }
 
@@ -165,7 +165,7 @@ func (s *Sender) save(ctx context.Context, key string, v any) {
 func (s *Sender) Join(ctx context.Context, c Code) error {
 	s.init(ctx)
 	if l, _ := s.Link(ctx); l != nil && !l.Removed {
-		return fmt.Errorf("this Passify already reports to %s: disconnect it first", l.Host())
+		return fmt.Errorf("this Boatyard already reports to %s: disconnect it first", l.Host())
 	}
 	r, err := s.Build(ctx)
 	if err != nil {
@@ -196,7 +196,7 @@ func (s *Sender) SetAlerts(ctx context.Context, on bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.link == nil || s.link.Removed {
-		return errors.New("connect Passify Bridge first")
+		return errors.New("connect Boatyard Bridge first")
 	}
 	l := *s.link
 	l.Alerts = on
@@ -238,7 +238,7 @@ func (s *Sender) Leave(ctx context.Context) error {
 		defer cancel()
 		var r Reply
 		if err := call(lctx, l.URL, LeavePath, l.Token, s.Version, struct{}{}, &r); err != nil {
-			s.Log.Warn("tell Passify Bridge about the disconnect", "err", err)
+			s.Log.Warn("tell Boatyard Bridge about the disconnect", "err", err)
 		}
 	}
 	return nil
@@ -405,7 +405,7 @@ func (s *Sender) send(ctx context.Context) (more bool) {
 	r, err := s.Build(bctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			s.Log.Warn("make the report for Passify Bridge", "err", err)
+			s.Log.Warn("make the report for Boatyard Bridge", "err", err)
 		}
 		return false
 	}
@@ -415,7 +415,7 @@ func (s *Sender) send(ctx context.Context) (more bool) {
 		r.Alerts = append(r.Alerts, wire(q))
 	}
 	if r.Stats, err = s.Stats(bctx, told, now.Add(-Backlog)); err != nil {
-		s.Log.Warn("read the history for Passify Bridge", "err", err)
+		s.Log.Warn("read the history for Boatyard Bridge", "err", err)
 	}
 	if len(r.Stats) > maxStats {
 		r.Stats, more = r.Stats[:maxStats], true
@@ -424,10 +424,10 @@ func (s *Sender) send(ctx context.Context) (more bool) {
 	var ans Reply
 	err = call(ctx, link.URL, ReportPath, link.Token, s.Version, r, &ans)
 	if err == nil && !ans.Accepted {
-		err = errors.New("something else than Passify Bridge answers there")
+		err = errors.New("something else than Boatyard Bridge answers there")
 	}
 	if ctx.Err() != nil {
-		return false // Passify is ending
+		return false // Boatyard is ending
 	}
 	s.mu.Lock()
 	if s.link == nil || s.link.Token != link.Token { // left meanwhile
@@ -449,7 +449,7 @@ func (s *Sender) send(ctx context.Context) (more bool) {
 // accepted: s.mu is held.
 func (s *Sender) accepted(ctx context.Context, r Report, ans Reply, box []queued, now time.Time) {
 	if !s.state.FailingSince.IsZero() {
-		s.Log.Info("Passify Bridge accepts reports again")
+		s.Log.Info("Boatyard Bridge accepts reports again")
 	}
 	s.state = State{LastAccepted: now, NoChannels: ans.NoChannels}
 	if len(box) > 0 {
@@ -480,7 +480,7 @@ func (s *Sender) accepted(ctx context.Context, r Report, ans Reply, box []queued
 // failed: s.mu is held.
 func (s *Sender) failed(ctx context.Context, err error, now time.Time) {
 	if errors.Is(err, ErrRemoved) {
-		s.Log.Warn("Passify Bridge has removed this instance")
+		s.Log.Warn("Boatyard Bridge has removed this instance")
 		l := *s.link
 		l.Removed, l.Alerts = true, false
 		s.link, s.state = &l, State{LastAccepted: s.state.LastAccepted}
@@ -490,7 +490,7 @@ func (s *Sender) failed(ctx context.Context, err error, now time.Time) {
 	}
 	if s.state.FailingSince.IsZero() {
 		s.state.FailingSince = now
-		s.Log.Warn("report to Passify Bridge", "err", err)
+		s.Log.Warn("report to Boatyard Bridge", "err", err)
 	}
 	s.state.Error = Text(err.Error())
 }
@@ -504,11 +504,11 @@ func (s *Sender) tell(ctx context.Context, l Link, st State, now time.Time) {
 			return
 		}
 		go s.Alerts.Raise(ctx, problem, st.FailingSince, alert.Alert{Own: true, Kind: "bridge_unreachable", Severity: "warning",
-			Title:   "Passify Bridge can't be reached",
+			Title:   "Boatyard Bridge can't be reached",
 			Message: fmt.Sprintf("%s hasn't accepted a report since %s: %s. Until it does, this instance sends its alerts itself.", l.Host(), st.FailingSince.Format("2 Jan 15:04 UTC"), st.Error)})
 	case l.Alerts:
 		s.Alerts.Resolve(ctx, problem, func(time.Time) alert.Alert {
-			return alert.Alert{Own: true, Kind: "bridge_reachable", Severity: "info", Title: "Passify Bridge is reachable again", Message: "It sends this instance's alerts again."}
+			return alert.Alert{Own: true, Kind: "bridge_reachable", Severity: "info", Title: "Boatyard Bridge is reachable again", Message: "It sends this instance's alerts again."}
 		})
 	default:
 		s.Alerts.Resolve(ctx, problem, nil)

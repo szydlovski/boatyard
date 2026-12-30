@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 const sample = `{

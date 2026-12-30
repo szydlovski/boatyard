@@ -12,7 +12,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"passify/internal/proxy"
+	"boatyard/internal/proxy"
 )
 
 func newCollector(t *testing.T) *Collector {

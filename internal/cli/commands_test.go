@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// fakeAPI is a scripted Passify API: each "METHOD /path" answers with a
+// fakeAPI is a scripted Boatyard API: each "METHOD /path" answers with a
 // handler, and every request is recorded.
 type fakeAPI struct {
 	t      *testing.T
@@ -52,9 +52,9 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		h(w, r)
 	}))
 	t.Cleanup(f.srv.Close)
-	t.Setenv("PASSIFY_CONFIG", filepath.Join(t.TempDir(), "cli.json"))
-	t.Setenv("PASSIFY_SERVER", f.srv.URL)
-	t.Setenv("PASSIFY_TOKEN", "tok_fake")
+	t.Setenv("BOATYARD_CONFIG", filepath.Join(t.TempDir(), "cli.json"))
+	t.Setenv("BOATYARD_SERVER", f.srv.URL)
+	t.Setenv("BOATYARD_TOKEN", "tok_fake")
 	return f
 }
 
@@ -132,7 +132,7 @@ func mustCLI(t *testing.T, args ...string) string {
 	t.Helper()
 	out, stderr, err := cli(args...)
 	if err != nil {
-		t.Fatalf("passify %s: %v\n%s%s", strings.Join(args, " "), err, out, stderr)
+		t.Fatalf("boatyard %s: %v\n%s%s", strings.Join(args, " "), err, out, stderr)
 	}
 	return out
 }
@@ -177,15 +177,15 @@ func TestStatusAndVersion(t *testing.T) {
 	if strings.Index(out, "acme.production.cache") > strings.Index(out, "acme.production.web") {
 		t.Error("services not sorted")
 	}
-	contains(t, "stderr", stderr, "Passify 1.4.0 at "+f.srv.URL+" (1.5.0 is out)")
+	contains(t, "stderr", stderr, "Boatyard 1.4.0 at "+f.srv.URL+" (1.5.0 is out)")
 	if out := mustCLI(t, "--json", "status"); !strings.Contains(out, `"name": "web"`) {
 		t.Errorf("json status %s", out)
 	}
-	if out := mustCLI(t, "version"); !strings.Contains(out, "Passify 1.4.0 at") {
+	if out := mustCLI(t, "version"); !strings.Contains(out, "Boatyard 1.4.0 at") {
 		t.Errorf("version %q", out)
 	}
 	for _, help := range [][]string{nil, {"help"}} {
-		if out := mustCLI(t, help...); !strings.Contains(out, "passify login") && !strings.Contains(out, "op --list") {
+		if out := mustCLI(t, help...); !strings.Contains(out, "boatyard login") && !strings.Contains(out, "op --list") {
 			t.Errorf("help %q", out)
 		}
 	}
@@ -341,7 +341,7 @@ func TestDomainsCommand(t *testing.T) {
 	}
 	f.on("GET /services/acme.production.web", `{"revision":7,"urls":[],"spec":{"kind":"app","domains":[
 	 {"host":"web.acme.dev","port":80,"access":"signin","allow":["10.0.0.1"],"headers":{"x-a":"1"},"uptime":{}},{"host":"www.acme.dev","redirect":{"to":"web.acme.dev"}}]}}`)
-	contains(t, "options listed", mustCLI(t, "domains", "acme.production.web"), "Passify sign-in · 1 allowed address · 1 header · uptime check", "redirects to web.acme.dev")
+	contains(t, "options listed", mustCLI(t, "domains", "acme.production.web"), "Boatyard sign-in · 1 allowed address · 1 header · uptime check", "redirects to web.acme.dev")
 	mustCLI(t, "domains", "set", "acme.production.web", "web.acme.dev", "--access", "", "--allow", "", "--header", "X-A:", "--no-check")
 	if got, want := fmt.Sprint(sent()[0]), "map[host:web.acme.dev port:80]"; got != want {
 		t.Errorf("cleared sent %s, want %s", got, want)
@@ -420,8 +420,8 @@ func TestDisk(t *testing.T) {
 	f.on("GET /servers/local/disk", use)
 	out := mustCLI(t, "disk")
 	contains(t, "disk", out, "30.0 GB of 40.0 GB used (75%)", "Build cache", "leaves at most 4.0 GB", "acme.production.db", "no container has it",
-		"goes with the next cleanup", "logs", "up to 200.0 MB: passify disk clean")
-	if strings.Contains(out, "unknown") || strings.Contains(out, "Passify's own") {
+		"goes with the next cleanup", "logs", "up to 200.0 MB: boatyard disk clean")
+	if strings.Contains(out, "unknown") || strings.Contains(out, "Boatyard's own") {
 		t.Errorf("lists what nobody knows: %s", out)
 	}
 	f.on("GET /servers", `[{"id":"srv_main","name":"vps"},{"id":"srv_2","name":"node2","remote":true}]`)
@@ -667,7 +667,7 @@ func TestMainExitCodes(t *testing.T) {
 		t.Errorf("status: %d %q %q", code, out.String(), errOut.String())
 	}
 	errOut.Reset()
-	if code := Main([]string{"nope"}, strings.NewReader(""), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "passify: unknown command") {
+	if code := Main([]string{"nope"}, strings.NewReader(""), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "boatyard: unknown command") {
 		t.Errorf("unknown: %d %q", code, errOut.String())
 	}
 	f.on("GET /backups/drills", `{"drills":[{"id":"d","state":"failed","checks":[]}],"gate":{"ok":true}}`)
@@ -682,8 +682,8 @@ func TestMainExitCodes(t *testing.T) {
 	}
 
 	// A sign-in the server no longer accepts.
-	t.Setenv("PASSIFY_TOKEN", "")
-	t.Setenv("PASSIFY_SERVER", "")
+	t.Setenv("BOATYARD_TOKEN", "")
+	t.Setenv("BOATYARD_SERVER", "")
 	cfg, _ := loadConfig()
 	cfg.Servers[f.srv.URL] = &Server{URL: f.srv.URL, Token: "tok_revoked"}
 	cfg.Current = f.srv.URL
@@ -691,7 +691,7 @@ func TestMainExitCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	errOut.Reset()
-	if code := Main([]string{"status"}, strings.NewReader(""), io.Discard, &errOut); code != 1 || !strings.Contains(errOut.String(), "Sign in again: passify login "+f.srv.URL) {
+	if code := Main([]string{"status"}, strings.NewReader(""), io.Discard, &errOut); code != 1 || !strings.Contains(errOut.String(), "Sign in again: boatyard login "+f.srv.URL) {
 		t.Errorf("revoked: %d %q", code, errOut.String())
 	}
 	// use switches between saved sign-ins.
@@ -708,8 +708,8 @@ func TestMainExitCodes(t *testing.T) {
 	if out := mustCLI(t, "servers"); !strings.Contains(out, "* "+other) || !strings.Contains(out, "API token") {
 		t.Errorf("servers %q", out)
 	}
-	t.Setenv("PASSIFY_TOKEN", "tok_fake")
-	if _, _, err := cli("status"); err == nil || !strings.Contains(err.Error(), "PASSIFY_SERVER") {
+	t.Setenv("BOATYARD_TOKEN", "tok_fake")
+	if _, _, err := cli("status"); err == nil || !strings.Contains(err.Error(), "BOATYARD_SERVER") {
 		t.Errorf("token without a server: %v", err)
 	}
 }
@@ -824,7 +824,7 @@ func TestStackPlanFailsForABadFile(t *testing.T) {
 	}
 
 	folder := t.TempDir()
-	if err := os.WriteFile(filepath.Join(folder, "passify.json"), []byte(`{"services":{}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, "boatyard.json"), []byte(`{"services":{}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	f.on("GET /projects/acme", `{"name":"acme","environments":[{"name":"production"}]}`)

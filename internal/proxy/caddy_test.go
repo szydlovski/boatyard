@@ -84,6 +84,6 @@ func TestAdminIsASocketByDefault(t *testing.T) {
 	}
 	tcp := New(Config{AdminSocket: "/x", AdminURL: "http://127.0.0.1:2019"})
 	if tcp.UsesSocket() || tcp.Render(nil)["admin"].(map[string]any)["listen"] != "0.0.0.0:2019" {
-		t.Fatal("PASSIFY_CADDY_ADMIN must keep the TCP listener")
+		t.Fatal("BOATYARD_CADDY_ADMIN must keep the TCP listener")
 	}
 }

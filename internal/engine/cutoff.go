@@ -13,15 +13,15 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // CleanUpKind is the kind of the operation that runs CleanUp.
 const CleanUpKind = "clean up"
 
-// CutOff lists the services whose last operation ended with Passify itself
+// CutOff lists the services whose last operation ended with Boatyard itself
 // (a crash, a reboot) or lost its server, or whose CleanUp failed, and that
 // can be put right now.
 func (e *Engine) CutOff(ctx context.Context) []string {

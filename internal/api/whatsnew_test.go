@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/changelog"
+	"boatyard/internal/changelog"
 )
 
 // fakeReleases is GitHub with three published versions after 1.4.0 and some
 // that don't count. list=false makes listing them fail.
 func fakeReleases(t *testing.T, list *bool) *httptest.Server {
 	rel := func(v, notes string, extra map[string]any) map[string]any {
-		r := map[string]any{"tag_name": "v" + v, "name": "Passify " + v, "html_url": "https://github.com/o/passify/releases/v" + v, "body": notes,
+		r := map[string]any{"tag_name": "v" + v, "name": "Boatyard " + v, "html_url": "https://github.com/o/boatyard/releases/v" + v, "body": notes,
 			"assets": []map[string]any{{"id": 1, "name": assetName(), "size": 6}}}
 		for k, x := range extra {
 			r[k] = x
@@ -34,7 +34,7 @@ func fakeReleases(t *testing.T, list *bool) *httptest.Server {
 			_ = json.NewEncoder(w).Encode([]any{
 				rel("2.1.0", "- Not out yet.", map[string]any{"draft": true}), rel("2.0.1", "- Preview.", map[string]any{"prerelease": true}),
 				rel("1.5.0", "- Five.\r\n", nil), latest, // listed by date, not by version
-				rel("1.10.0", "**Full Changelog**: https://github.com/o/passify/compare/x", nil),
+				rel("1.10.0", "**Full Changelog**: https://github.com/o/boatyard/compare/x", nil),
 				rel("1.4.0", "- Installed.", nil), rel("1.3.0", "- Old.", nil),
 			})
 		default:

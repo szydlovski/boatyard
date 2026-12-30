@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // renameOpPrefix marks the operation a rename starts; Activity lists them.

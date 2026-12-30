@@ -285,7 +285,7 @@ function VariableSheet({ project, vars, row, services, onClose }: { project: str
             <button type="button" className="btn" disabled={busy} onClick={() => generate(unsetEnvs)}>
               Generate in {unsetEnvs.length === 1 ? unsetEnvs[0] : `${unsetEnvs.length} environments`}</button>
           </div>
-          <small className="muted">Passify makes the value and never shows it; each environment gets its own.</small>
+          <small className="muted">Boatyard makes the value and never shows it; each environment gets its own.</small>
         </div>
       )}
 

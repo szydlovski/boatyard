@@ -15,12 +15,12 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // Docker can't change the health check of a container, so a shared Postgres
-// server made by an older Passify gets the current one by being replaced:
+// server made by an older Boatyard gets the current one by being replaced:
 // everything is prepared next to it, then it stops and the new container
 // starts on the same data volume. All databases on it are away for those few
 // seconds, so the API does it at a quiet hour (api/sharedpg.go), not when a
@@ -60,7 +60,7 @@ func (e *Engine) sharedPGStale(c container.InspectResponse) bool {
 }
 
 // SharedPGOutdated says whether the shared server runs in a container that an
-// older Passify made and that should be replaced.
+// older Boatyard made and that should be replaced.
 func (e *Engine) SharedPGOutdated(ctx context.Context) bool {
 	e = e.main
 	c, err := e.docker.ContainerInspect(ctx, SharedPGName, client.ContainerInspectOptions{})

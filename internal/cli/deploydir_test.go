@@ -54,9 +54,9 @@ func TestDeployFolderAndGenerate(t *testing.T) {
 		}
 	}))
 	t.Cleanup(hs.Close)
-	t.Setenv("PASSIFY_CONFIG", filepath.Join(t.TempDir(), "cli.json"))
-	t.Setenv("PASSIFY_SERVER", hs.URL)
-	t.Setenv("PASSIFY_TOKEN", "tok_123")
+	t.Setenv("BOATYARD_CONFIG", filepath.Join(t.TempDir(), "cli.json"))
+	t.Setenv("BOATYARD_SERVER", hs.URL)
+	t.Setenv("BOATYARD_TOKEN", "tok_123")
 
 	folder := t.TempDir()
 	os.WriteFile(filepath.Join(folder, "index.html"), []byte("<h1>hi</h1>"), 0o644)

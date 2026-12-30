@@ -22,11 +22,11 @@ import (
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/tailnet"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
 )
 
 // TestE2ETailscale: a network of the owner's with a NAS and a laptop. An app
@@ -44,7 +44,7 @@ func TestE2ETailscale(t *testing.T) {
 		image(t, img)
 	}
 	if exec.Command("docker", "container", "inspect", CaddyName).Run() == nil {
-		t.Skip("a Passify runs on this Docker; not touching it")
+		t.Skip("a Boatyard runs on this Docker; not touching it")
 	}
 	useCaddy(t, e)
 	e.log = slog.New(slog.NewTextHandler(t.Output(), nil))
@@ -68,7 +68,7 @@ func TestE2ETailscale(t *testing.T) {
 	c.HTTPTestServer = httptest.NewUnstartedServer(c)
 	c.HTTPTestServer.Start()
 	t.Cleanup(c.HTTPTestServer.Close)
-	t.Setenv("PASSIFY_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
+	t.Setenv("BOATYARD_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
 	device := func(name string) *tsnet.Server {
 		s := &tsnet.Server{Dir: t.TempDir(), Hostname: name, ControlURL: c.HTTPTestServer.URL, Logf: quiet, UserLogf: quiet}
 		t.Cleanup(func() { s.Close() })
@@ -99,7 +99,7 @@ func TestE2ETailscale(t *testing.T) {
 		_ = e.syncReach(context.Background(), nil) // takes the addresses off again
 	})
 	tn.Start()
-	if err := tn.Save(ctx, tailnet.Config{Enabled: true, Hostname: "passify"}); err != nil {
+	if err := tn.Save(ctx, tailnet.Config{Enabled: true, Hostname: "boatyard"}); err != nil {
 		t.Fatal(err)
 	}
 	until := func(what string, ok func() bool) {
@@ -234,7 +234,7 @@ func TestE2ETailscale(t *testing.T) {
 	deploy("wiki", &spec.Service{Kind: spec.KindApp, Image: "nginx:alpine", Tailscale: &spec.Tailscale{Domains: []spec.PrivateDomain{{Host: "wiki.example.com", Port: 80}}}})
 	deploy("wikiapi", &spec.Service{Kind: spec.KindCompose, Compose: &spec.Compose{Inline: "services:\n  web:\n    image: caddy:2\n    command: caddy respond --listen :8080 api\n"},
 		Tailscale: &spec.Tailscale{Domains: []spec.PrivateDomain{{Host: "wiki.example.com", Paths: []string{"/api"}, Port: 8080, Target: "web"}}}})
-	if err := tn.Save(ctx, tailnet.Config{Enabled: true, Hostname: "passify", Domains: []tailnet.DeviceDomain{{Host: "nas.example.com", Device: "nas", Port: 9000}}}); err != nil {
+	if err := tn.Save(ctx, tailnet.Config{Enabled: true, Hostname: "boatyard", Domains: []tailnet.DeviceDomain{{Host: "nas.example.com", Device: "nas", Port: 9000}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.SyncRoutes(ctx); err != nil {
@@ -256,7 +256,7 @@ func TestE2ETailscale(t *testing.T) {
 		})
 	}
 	// The public port doesn't know them, nor does it for an app that asks the
-	// proxy directly and claims to be Passify.
+	// proxy directly and claims to be Boatyard.
 	for _, host := range []string{"wiki.example.com", "nas.example.com"} {
 		req, _ := http.NewRequest("GET", "http://127.0.0.1/", nil)
 		req.Host = host
@@ -280,7 +280,7 @@ func TestE2ETailscale(t *testing.T) {
 	}
 
 	// Switched off, the way to the NAS is shut.
-	if err := tn.Save(ctx, tailnet.Config{Hostname: "passify"}); err != nil {
+	if err := tn.Save(ctx, tailnet.Config{Hostname: "boatyard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.SyncRoutes(ctx); err != nil {

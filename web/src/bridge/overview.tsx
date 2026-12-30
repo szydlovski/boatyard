@@ -33,7 +33,7 @@ export function OverviewPage() {
       </div>
       {!q.data ? <Waiting q={q} what="the instances" skel={<SkelCards n={3} />} /> : all.length === 0 ? (
         <Empty title="No instances yet" action={add}>
-          Bridge shows what each Passify instance reports to it. Make a join code here and paste it in that Passify under Settings → Passify Bridge.
+          Bridge shows what each Boatyard instance reports to it. Make a join code here and paste it in that Boatyard under Settings → Boatyard Bridge.
         </Empty>
       ) : <>
         <Needs d={q.data} />
@@ -67,7 +67,7 @@ function Needs({ d }: { d: Overview }) {
         <Line tone="bad" title={<b>Every instance is quiet</b>}>They all stopped reporting at once, so most likely it is Bridge's own connection.</Line>
       ) : quiet.map((x) => (
         <Line key={x.id} tone="bad" title={<Link to={`/instances/${x.id}`} className="attention-what">{x.name}</Link>} label="Quiet">
-          Last heard {ago(x.lastSeen)}. Its server or Passify may be down, or its connection.
+          Last heard {ago(x.lastSeen)}. Its server or Boatyard may be down, or its connection.
         </Line>
       ))}
       {twice.map((x) => (
@@ -103,7 +103,7 @@ function Card({ x }: { x: Instance }) {
         </dl>
         {x.disk && <Share label={c.servers > 1 ? `Fullest disk (${x.disk.server})` : "Disk"} used={x.disk.used} total={x.disk.total} detail={ofBytes(x.disk.used, x.disk.total)} />}
         <div className="faint" style={{ fontSize: 12, display: "flex", justifyContent: "space-between", gap: 8 }}>
-          <span>Passify {x.version}{x.newer && <span style={{ color: "var(--ok)" }}> · {x.newer} is out</span>}</span>
+          <span>Boatyard {x.version}{x.newer && <span style={{ color: "var(--ok)" }}> · {x.newer} is out</span>}</span>
           <span>reported {ago(x.lastSeen)}</span>
         </div>
       </> : <div className="muted" style={{ fontSize: 13 }}>It joined {ago(x.joined)}.</div>}

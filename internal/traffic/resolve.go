@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/proxy"
+	"boatyard/internal/proxy"
 )
 
 // NewResolver matches requests to services the way the proxy routes

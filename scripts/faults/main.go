@@ -1,4 +1,4 @@
-// Command faults breaks a Passify server of its own in the middle of its
+// Command faults breaks a Boatyard server of its own in the middle of its
 // work and checks what is left; see run.sh.
 package main
 
@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
-// kase is one thing Passify does, and how to tell that it survived.
+// kase is one thing Boatyard does, and how to tell that it survived.
 type kase struct {
 	name, about string
 	nodes       int
@@ -32,18 +32,18 @@ var cases = []kase{
 	{"compose-deploy", "kill during a deploy of a compose stack", 1, []string{appImage}, killCompose, 0},
 	{"stop-start", "kill during stop, start and restart", 1, []string{appImage}, killLifecycle, 0},
 	{"delete", "kill while a service is deleted with its data", 1, []string{appImage}, killDelete, 0},
-	{"backup", "kill during a backup of a database and a volume, and of Passify itself", 1, []string{appImage, dbImage, "alpine:3"}, killBackup, 0},
+	{"backup", "kill during a backup of a database and a volume, and of Boatyard itself", 1, []string{appImage, dbImage, "alpine:3"}, killBackup, 0},
 	{"restore", "kill during the restore of a database and of a volume", 1, []string{appImage, dbImage, "alpine:3"}, killRestore, 0},
 	{"upgrade", "kill during a database upgrade to a new major version", 1, []string{appImage, dbImage, newDBImage, "alpine:3"}, killUpgrade, 0},
 	{"shared-bucket", "kill while shared buckets are made, deleted, stopped and started", 1, []string{appImage, "dxflrs/garage:v2.6.0", "alpine:3"}, killBucket, 0},
-	{"update", "kill while Passify replaces its own binary and starts the new one", 1, []string{appImage}, killUpdate, 0},
+	{"update", "kill while Boatyard replaces its own binary and starts the new one", 1, []string{appImage}, killUpdate, 0},
 	{"compose-move", "kill while a database moves out of a compose stack", 1, []string{appImage, dbImage, "alpine:3"}, killConvert, 0},
 	{"move", "kill, and cut the link, while a database and an app move to another server with their data", 2, []string{appImage, dbImage, "alpine:3"}, killMove, 0},
 	{"second-server", "lose the second server for a while (--lost) during deploys to it", 2, []string{appImage}, lostServer, 0},
 	{"docker", "make Docker hang for half a minute, and cut the power during deploys", 1, []string{appImage, dbImage}, dockerGone, 0},
-	{"disk", "fill the disk Passify's data is on", 1, []string{appImage}, diskFull, 0},
+	{"disk", "fill the disk Boatyard's data is on", 1, []string{appImage}, diskFull, 0},
 	{"disk-deploy", "fill the server's whole disk around deploys of an app, a database and a site", 1, []string{appImage, dbImage}, fullDeploy, 4000},
-	{"disk-backup", "fill the server's whole disk around backups of an app, a database and Passify itself", 1, []string{appImage, dbImage, "alpine:3"}, fullBackup, 4000},
+	{"disk-backup", "fill the server's whole disk around backups of an app, a database and Boatyard itself", 1, []string{appImage, dbImage, "alpine:3"}, fullBackup, 4000},
 	{"disk-upgrade", "fill the server's whole disk around database upgrades", 1, []string{appImage, dbImage, newDBImage, "alpine:3"}, fullUpgrade, 4000},
 	{"disk-ship", "fill either server's disk while a site is sent to the second one", 2, []string{appImage}, fullShip, 9000},
 	{"proxy", "remove the proxy container", 1, []string{appImage}, proxyRemoved, 0},
@@ -53,14 +53,14 @@ var cases = []kase{
 type lab struct {
 	*testserver.Server
 	name  string
-	bin   string // the passifyd under test
-	cli   string // the passify command
+	bin   string // the boatyard-server under test
+	cli   string // the boatyard command
 	lost  time.Duration
 	stuck map[string]bool // operations already reported as running for ever
 
 	mu       sync.Mutex
 	problems []string // something is lost, stuck, or shown wrongly
-	outages  []string // down, though Passify says so
+	outages  []string // down, though Boatyard says so
 	kills    int
 	missed   int // kills after the operation had ended
 	log      strings.Builder
@@ -87,12 +87,12 @@ func (l *lab) say(format string, a ...any) {
 
 func main() {
 	fleet := flag.String("fleet", "", "fleet.sh (run.sh sets it)")
-	cli := flag.String("cli", "", "the passify command (run.sh sets it)")
+	cli := flag.String("cli", "", "the boatyard command (run.sh sets it)")
 	jobs := flag.Int("jobs", 3, "cases that run side by side")
 	lost := flag.Duration("lost", time.Minute, "how long the second server is away; over 5m only its link is cut")
 	keep := flag.Bool("keep", false, "leave the servers of failed cases running")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "run.sh [flags] <passifyd> [case…]\n\nCases:")
+		fmt.Fprintln(os.Stderr, "run.sh [flags] <boatyard-server> [case…]\n\nCases:")
 		for _, c := range cases {
 			fmt.Fprintf(os.Stderr, "  %-16s %s\n", c.name, c.about)
 		}

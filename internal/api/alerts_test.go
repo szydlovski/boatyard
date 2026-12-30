@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/alert"
+	"boatyard/internal/alert"
 )
 
 func TestNotificationsAPI(t *testing.T) {

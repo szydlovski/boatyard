@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/ops"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
 )
 
 func TestAutoUpdateWaitsForDrill(t *testing.T) {
@@ -70,7 +70,7 @@ func TestUpdateRequest(t *testing.T) {
 		{"application/json", "", "latest", ""},
 		{"application/json", "{}", "latest", ""},
 		{"application/json", `{"release":"v1.2.0"}`, "v1.2.0", ""},
-		{"application/json", `{"url":"https://x/passifyd"}`, "", "https://x/passifyd"},
+		{"application/json", `{"url":"https://x/boatyard-server"}`, "", "https://x/boatyard-server"},
 	} {
 		r := httptest.NewRequest("POST", "/api/v1/system/update", strings.NewReader(tc.body))
 		if tc.ctype != "" {
@@ -128,7 +128,7 @@ func TestSharedPostgresReplacedAtQuietHour(t *testing.T) {
 		t.Fatal("replaced it during a deploy")
 	}
 	s.saveAutoUpdateStatus(ctx, AutoUpdateStatus{Day: "2026-12-29", State: "installing"})
-	tick(at, 0, "Passify is being updated")
+	tick(at, 0, "Boatyard is being updated")
 	s.saveAutoUpdateStatus(ctx, AutoUpdateStatus{})
 	result = engine.ErrSharedPGBusy
 	tick(at, 1, "the quiet hour")

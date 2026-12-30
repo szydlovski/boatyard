@@ -76,7 +76,7 @@ function LogSheet({ d, onClose }: { d: LogsIntegration; onClose: () => void }) {
       <button type="button" className="btn primary" disabled={busy || (where !== "here" && !url.trim())} onClick={save}>{busy ? <><span className="spinner" /> Deploying…</> : d.configured ? "Save and redeploy" : "Set up"}</button>
     </>}>
       <div className="muted" style={{ fontSize: 13 }}>
-        Passify deploys Vector, and VictoriaLogs unless you use your own store, as services of the <span className="mono">{d.project}</span> project. Vector reads the Docker logs of every Passify service; history starts from now.
+        Boatyard deploys Vector, and VictoriaLogs unless you use your own store, as services of the <span className="mono">{d.project}</span> project. Vector reads the Docker logs of every Boatyard service; history starts from now.
       </div>
       <div className="preset-grid">
         {([["here", "VictoriaLogs here", "Runs on this server, in a volume"], ["victorialogs", "Your VictoriaLogs", "Ship to a server you run"], ["loki", "Your Loki", "Ship to Loki or Grafana Cloud"]] as const).map(([id, t, sub]) => (

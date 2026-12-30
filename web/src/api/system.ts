@@ -74,13 +74,13 @@ export type AutoUpdate = {
   gate: { ok: boolean; why?: string };
 };
 
-// The connection to Passify Bridge, the app that watches several instances.
+// The connection to Boatyard Bridge, the app that watches several instances.
 export interface BridgeLink {
   connected: boolean; url?: string; joinedAt?: string; alerts: boolean; removed?: boolean;
   lastAccepted?: string; failingSince?: string; error?: string; noChannels?: boolean;
 }
 
-// The owner's Tailscale network, which Passify can join as a device.
+// The owner's Tailscale network, which Boatyard can join as a device.
 export interface TailscaleNode {
   hostname: string; state: "off" | "starting" | "login" | "approval" | "running" | "error"; loginUrl?: string; name?: string; ips?: string[];
   https: boolean; httpsOff?: boolean; certError?: string; tags?: string[]; keyExpiry?: string; error?: string;

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Release is a published GitHub release, as Passify's updater reads it.
+// Release is a published GitHub release, as Boatyard's updater reads it.
 type Release struct {
 	Tag         string  `json:"tag"`
 	Name        string  `json:"name"`
@@ -92,7 +92,7 @@ func (c *Client) release(ctx context.Context, repo, which string) (Release, erro
 	if err := c.do(ctx, "GET", "/repos/"+repo+"/releases/"+which, c.repoAuth(ctx, repo), nil, &raw); err != nil {
 		var ae *APIError
 		if errors.As(err, &ae) && ae.Status == 404 {
-			return Release{}, fmt.Errorf("%s has no published release (or Passify can't see the repository: install the GitHub App on it)", repo)
+			return Release{}, fmt.Errorf("%s has no published release (or Boatyard can't see the repository: install the GitHub App on it)", repo)
 		}
 		return Release{}, err
 	}
@@ -107,7 +107,7 @@ func (c *Client) DownloadAsset(ctx context.Context, repo string, id int64) (io.R
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/octet-stream")
-	req.Header.Set("User-Agent", "passify")
+	req.Header.Set("User-Agent", "boatyard")
 	if a := c.repoAuth(ctx, repo); a != "" {
 		req.Header.Set("Authorization", a)
 	}

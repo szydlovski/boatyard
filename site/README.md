@@ -1,4 +1,4 @@
-# Passify website
+# Boatyard website
 
 The landing page (`src/pages/index.astro`) and the docs (`src/content/docs/docs/`, served at `/docs`), built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build). Plain static output in `dist/`.
 
@@ -12,26 +12,26 @@ pnpm build      # dist/
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` builds it after each release, or when started by hand, and publishes it at https://szydlovski.github.io/passify/. To serve from a sub-path, build with `SITE_URL` and `BASE_PATH` (e.g. `BASE_PATH=/passify`); without them the site lives at the root. Root links in the docs (`/docs/...`) get the base added after the build.
+`.github/workflows/pages.yml` builds it after each release, or when started by hand, and publishes it at https://szydlovski.github.io/boatyard/. To serve from a sub-path, build with `SITE_URL` and `BASE_PATH` (e.g. `BASE_PATH=/boatyard`); without them the site lives at the root. Root links in the docs (`/docs/...`) get the base added after the build.
 
-## Deploying it with Passify
+## Deploying it with Boatyard
 
-It's a static site, so Passify serves it straight from the proxy:
+It's a static site, so Boatyard serves it straight from the proxy:
 
 ```json
 {
   "kind": "static",
-  "git": { "repo": "szydlovski/passify", "branch": "main", "watchPaths": ["site/**"] },
+  "git": { "repo": "szydlovski/boatyard", "branch": "main", "watchPaths": ["site/**"] },
   "build": { "builder": "railpack", "context": "site" },
   "static": { "output": "dist" },
-  "domains": [{ "host": "passify.example.com" }],
+  "domains": [{ "host": "boatyard.example.com" }],
   "autoDeploy": true
 }
 ```
 
 ## Screenshots
 
-`src/assets/shots/` are real panel screenshots from a local passifyd with demo data (project `acme`). Retake them after panel changes; keep the names.
+`src/assets/shots/` are real panel screenshots from a local boatyard-server with demo data (project `acme`). Retake them after panel changes; keep the names.
 
 ## Editing docs
 

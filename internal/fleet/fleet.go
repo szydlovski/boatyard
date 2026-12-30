@@ -27,10 +27,10 @@ import (
 	"github.com/moby/moby/client"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	"passify/internal/agent"
-	"passify/internal/dns"
-	"passify/internal/mesh"
-	"passify/internal/store"
+	"boatyard/internal/agent"
+	"boatyard/internal/dns"
+	"boatyard/internal/mesh"
+	"boatyard/internal/store"
 )
 
 // Link is the main server's WireGuard interface (mesh.Link).

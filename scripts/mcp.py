@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Calls Passify MCP tools from a shell, over the same stdio protocol an
+"""Calls Boatyard MCP tools from a shell, over the same stdio protocol an
 agent uses, so scripted setup goes through exactly the MCP surface.
 
-  python scripts/mcp.py --url http://VM:7171 --token-file data/vm/passify-dev.token list
+  python scripts/mcp.py --url http://VM:7171 --token-file data/vm/boatyard-dev.token list
   python scripts/mcp.py ... call list_projects '{}'
   python scripts/mcp.py ... call create_service @spec.json     # args from a file
 
@@ -22,7 +22,7 @@ class Session:
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True, encoding="utf-8")
         self.n = 0
         self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                "clientInfo": {"name": "passify-mcp.py", "version": "1"}})
+                                "clientInfo": {"name": "boatyard-mcp.py", "version": "1"}})
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def send(self, msg):
@@ -35,7 +35,7 @@ class Session:
         while True:
             line = self.p.stdout.readline()
             if not line:
-                raise SystemExit("passify-mcp exited")
+                raise SystemExit("boatyard-mcp exited")
             msg = json.loads(line)
             if msg.get("id") == self.n:
                 if "error" in msg:
@@ -61,10 +61,10 @@ def load(arg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default=os.environ.get("PASSIFY_URL", "http://127.0.0.1:7171"))
-    ap.add_argument("--token-file", default=os.environ.get("PASSIFY_TOKEN_FILE", os.path.join(ROOT, "data", "api-token")))
+    ap.add_argument("--url", default=os.environ.get("BOATYARD_URL", "http://127.0.0.1:7171"))
+    ap.add_argument("--token-file", default=os.environ.get("BOATYARD_TOKEN_FILE", os.path.join(ROOT, "data", "api-token")))
     ap.add_argument("--actor", default="claude (mcp)")
-    ap.add_argument("--exe", default=os.path.join(ROOT, "passify-mcp.exe" if os.name == "nt" else "passify-mcp"))
+    ap.add_argument("--exe", default=os.path.join(ROOT, "boatyard-mcp.exe" if os.name == "nt" else "boatyard-mcp"))
     ap.add_argument("cmd", choices=["list", "call", "batch"])
     ap.add_argument("rest", nargs="*")
     a = ap.parse_args()

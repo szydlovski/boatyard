@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/spec"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
 )
 
 func open(t *testing.T) (*Store, string) {

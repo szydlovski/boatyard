@@ -20,13 +20,13 @@ Rules and thresholds are in **Settings → Alerts**. These have a switch of thei
 | Server offline, server online | A server hasn't reported, or couldn't be reached, for two minutes, with the services that run there; and when it's back | By default |
 | Certificates | Once a day: a certificate that runs out within 14 days (or in the last quarter of a short-lived one), or was never issued, with the reason when it's known | When you tick it |
 
-A problem that lasts is repeated once a day, also across a restart of Passify. Nothing is raised in the first three minutes after a start, when everything looks late.
+A problem that lasts is repeated once a day, also across a restart of Boatyard. Nothing is raised in the first three minutes after a start, when everything looks late.
 
-Passify can't tell you that its own main server is down: use a check from outside for that, or [Passify Bridge](/docs/bridge/), which can also send this server's alerts.
+Boatyard can't tell you that its own main server is down: use a check from outside for that, or [Boatyard Bridge](/docs/bridge/), which can also send this server's alerts.
 
 ## Where they go
 
-**Web Push.** The panel is a PWA. In each browser where you press **Turn on notifications**, alerts arrive as push notifications, encrypted for that browser and signed with the server's own VAPID key. No account with a notification service is needed. On iPhone, add Passify to the Home Screen first. Push needs the panel on HTTPS (its domain) or `localhost` (the SSH tunnel).
+**Web Push.** The panel is a PWA. In each browser where you press **Turn on notifications**, alerts arrive as push notifications, encrypted for that browser and signed with the server's own VAPID key. No account with a notification service is needed. On iPhone, add Boatyard to the Home Screen first. Push needs the panel on HTTPS (its domain) or `localhost` (the SSH tunnel).
 
 **Email**, through an SMTP server or Resend. With [several instances](/docs/appearance/), the subject starts with the instance's name.
 

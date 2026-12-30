@@ -16,7 +16,7 @@ import (
 
 // The data archive is a gzipped tar of the data directory: a consistent
 // snapshot of the database as passify.db, plus master.key, api-token and
-// every other file Passify keeps there. Left out: the live database files
+// every other file Boatyard keeps there. Left out: the live database files
 // (the snapshot replaces them), the backup key, local backups and build
 // checkouts (fetched again on the next deploy).
 
@@ -89,7 +89,7 @@ func WriteDataArchive(ctx context.Context, w io.Writer, dataDir, tmpDir string, 
 				return err
 			}
 		}
-		return nil // sockets, links: nothing Passify writes
+		return nil // sockets, links: nothing Boatyard writes
 	})
 	if err != nil {
 		return err
@@ -144,14 +144,14 @@ func addFile(tw *tar.Writer, p, name string) error {
 }
 
 // RestoreDataArchive unpacks a data archive into dest. dest must be empty
-// (or missing) unless force is set; passifyd must not be running on it.
+// (or missing) unless force is set; boatyard-server must not be running on it.
 // check, when set, verifies the restored database.
 //
 // Over existing data the archive is unpacked next to it first, and only one
 // that is whole replaces anything.
 func RestoreDataArchive(r io.Reader, dest string, force bool, check func(path string) error) error {
 	if ents, err := os.ReadDir(dest); err == nil && len(ents) > 0 && !force {
-		return fmt.Errorf("%s is not empty; stop passifyd and pass -force to overwrite it", dest)
+		return fmt.Errorf("%s is not empty; stop boatyard-server and pass -force to overwrite it", dest)
 	} else if err == nil && len(ents) > 0 {
 		aside := filepath.Join(dest, "backups")
 		if err := os.MkdirAll(aside, 0o700); err != nil {

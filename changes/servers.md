@@ -16,10 +16,10 @@
 **New**
 
 - Move a service to another server with its data: an app's volumes, a dedicated
-  database or bucket, or a compose stack's named volumes. Passify shows the
+  database or bucket, or a compose stack's named volumes. Boatyard shows the
   size first, copies and compares everything, and starts the service there. If
   anything fails, it starts again where it was. The old copy stays for 7 days.
-  In the CLI: `passify move <service> <server> --with-data`. Access lists and
+  In the CLI: `boatyard move <service> <server> --with-data`. Access lists and
   extended attributes of files aren't copied, which the plan says, and sparse
   files count with their full size.
 - Delete a whole project with its services under Project → Settings.
@@ -35,28 +35,28 @@
 - Two services deployed to other servers for the first time at the same moment
   no longer get the same address there.
 - A shared bucket or database whose stop was cut off by a restart is closed
-  when Passify is back. Before, its key kept working while it showed as stopped.
+  when Boatyard is back. Before, its key kept working while it showed as stopped.
 - A service on one server can call a service on another by name on port 80 or
   443. Before, the call ended at the other server's own proxy.
-- Apps no longer answer 404 for a moment after Passify restarts, when another
-  server connected before Passify had found the running containers.
+- Apps no longer answer 404 for a moment after Boatyard restarts, when another
+  server connected before Boatyard had found the running containers.
 - Live CPU and memory of a service on a server that was just cut off answer
   within 4 seconds.
 
-- A stopped service can be started again after Passify restarts or updates.
+- A stopped service can be started again after Boatyard restarts or updates.
   Before, it showed as missing and had to be deployed.
 - When the link to a server drops during a deploy, the service there is put in
   order as soon as the server answers again. Only one container of a service
   with data runs at a time: before one starts, any other is stopped.
 - A deploy to another server that fails leaves nothing running there, also when
-  the link drops before Passify can clean up. This includes compose stacks.
+  the link drops before Boatyard can clean up. This includes compose stacks.
 - After a failed first move, other services still find the service by name.
 - A new service stays reachable when the agent on its server restarts right
   after the deploy.
 - Rolling back a service that has moved since keeps it on its server, with its
   data.
-- `passify stack plan`, `stack apply` and `up`, and the panel's plan for a
-  `passify.json`, say when a changed server leaves data behind.
+- `boatyard stack plan`, `stack apply` and `up`, and the panel's plan for a
+  `boatyard.json`, say when a changed server leaves data behind.
 - A rename that is refused because the service is busy no longer changes the
   name.
 - Deleting a service ends its running cron jobs, so its volumes go too.

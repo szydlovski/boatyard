@@ -28,7 +28,7 @@
 
 Railpack merges layers, and a Docker installed before version 29 and updated
 since refuses that ("requested experimental feature mergeop has been
-disabled"). Passify asks Docker which image store it has and, for the older
+disabled"). Boatyard asks Docker which image store it has and, for the older
 one, changes the plan so that Railpack copies the files instead. Checked with
 Railpack 0.46.1's build frontend on a Docker 29 with the older store: the
 untouched plan fails, the changed one builds and runs.

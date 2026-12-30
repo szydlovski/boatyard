@@ -8,8 +8,8 @@ function need(name: string): string {
   if (!v) throw new Error(`${name} isn't set: start the tests with web/e2e/run.sh`);
   return v;
 }
-export const server = need("PASSIFY_SERVER");
-export const token = need("PASSIFY_TOKEN");
+export const server = need("BOATYARD_SERVER");
+export const token = need("BOATYARD_TOKEN");
 const main = need("MAIN");
 
 type Service = { id: string; name: string; status: string };
@@ -42,7 +42,7 @@ export class Api {
   }
 }
 
-// The status and body of a domain, asked for through Passify's proxy.
+// The status and body of a domain, asked for through Boatyard's proxy.
 export async function visit(request: APIRequestContext, host: string, path = "/", headers: Record<string, string> = {}) {
   // The proxy drops a connection now and then while it loads new routes
   // (a few in a thousand under load), so one that is cut is asked again.

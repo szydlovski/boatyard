@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Two real Passify servers on this machine, each in a container with a
-# Docker of its own (docker:29-dind): "main" runs passifyd, "node2" runs
-# passifyd agent, and the WireGuard mesh joins them. The link between them
+# Two real Boatyard servers on this machine, each in a container with a
+# Docker of its own (docker:29-dind): "main" runs boatyard-server, "node2" runs
+# boatyard-server agent, and the WireGuard mesh joins them. The link between them
 # can be cut and healed, and either side killed, stopped or frozen.
 #
-#   fleet.sh up <passifyd> [image…]   start both and wait for the mesh;
+#   fleet.sh up <boatyard-server> [image…]   start both and wait for the mesh;
 #                                     the images are copied into both Dockers
-#   eval "$(fleet.sh env)"            PASSIFY_SERVER and PASSIFY_TOKEN for the
-#                                     passify CLI, MAIN_IP and NODE_IP, and
+#   eval "$(fleet.sh env)"            BOATYARD_SERVER and BOATYARD_TOKEN for the
+#                                     boatyard CLI, MAIN_IP and NODE_IP, and
 #                                     MAIN and NODE (the container names)
 #
 #   fleet.sh cut mesh    drop WireGuard only: node2 keeps reporting, so it
@@ -17,33 +17,33 @@
 #   fleet.sh heal        undo any cut
 #   fleet.sh mesh-up [seconds]  wait for a fresh WireGuard handshake
 #
-#   fleet.sh kill <main|node2>        kill -9 passifyd; it starts again at once
-#   fleet.sh stop|start <main|node2>  stop passifyd and keep it stopped / start it
+#   fleet.sh kill <main|node2>        kill -9 boatyard-server; it starts again at once
+#   fleet.sh stop|start <main|node2>  stop boatyard-server and keep it stopped / start it
 #   fleet.sh freeze|thaw <main|node2> pause the whole server, Docker included
-#   fleet.sh swap <main|node2> <passifyd>  replace the binary and restart it
+#   fleet.sh swap <main|node2> <boatyard-server>  replace the binary and restart it
 #   fleet.sh load <image…>            copy more images from this Docker
 #   fleet.sh exec <main|node2> cmd…   run a command there
-#   fleet.sh logs <main|node2>        passifyd's log
+#   fleet.sh logs <main|node2>        boatyard-server's log
 #   fleet.sh down
 #
-#   FLEET       name prefix (default passify-fleet); several can run at once
+#   FLEET       name prefix (default boatyard-fleet); several can run at once
 #   FLEET_NODES 1 starts main only (default 2)
 #   FLEET_DISK  give each server a disk of its own of this many MiB, which
 #               Docker's data and /data share, so that it can be filled
 #               (needs root)
 #
-# Passify's data is /data on main. passifyd runs under a small loop that
+# Boatyard's data is /data on main. boatyard-server runs under a small loop that
 # stands in for systemd: it restarts it, and puts passifyd.prev back when a
-# new version fails to start, like passify-rollback.service. INVOCATION_ID
-# tells passifyd that something restarts it, so it can update itself.
+# new version fails to start, like boatyard-rollback.service. INVOCATION_ID
+# tells boatyard-server that something restarts it, so it can update itself.
 # Needs Docker, leave to run privileged containers, curl and jq.
 set -euo pipefail
 
-FLEET="${FLEET:-passify-fleet}"
+FLEET="${FLEET:-boatyard-fleet}"
 MAIN="$FLEET-main"
 NODE="$FLEET-node2"
 IMAGE="${FLEET_IMAGE:-docker:29-dind}"
-# What Passify itself starts: its proxy, and the registry that hands images
+# What Boatyard itself starts: its proxy, and the registry that hands images
 # to other servers. The Dockers inside may have no way to download.
 BASE_IMAGES=(caddy:2 registry:3)
 
@@ -99,7 +99,7 @@ while :; do
   sh ./cmd >> log 2>&1 &
   echo $! > pid
   wait $!
-  echo "supervise: passifyd exited with $?" >> log
+  echo "supervise: boatyard-server exited with $?" >> log
   if [ $(($(date +%s) - began)) -lt 10 ]; then fails=$((fails + 1)); else fails=0; fi
   if [ $fails -ge 5 ] && [ -f passifyd.pending ] && [ -f passifyd.prev ]; then
     mv -f passifyd passifyd.failed; mv -f passifyd.prev passifyd; rm -f passifyd.pending; fails=0
@@ -122,7 +122,7 @@ disk_for() {
 }
 
 up() {
-  local bin="${1:-}"; [ -n "$bin" ] || die "usage: fleet.sh up <passifyd> [image…]"
+  local bin="${1:-}"; [ -n "$bin" ] || die "usage: fleet.sh up <boatyard-server> [image…]"
   shift
   [ -x "$bin" ] || die "$bin isn't an executable file (build it with CGO_ENABLED=0)"
   exists "$MAIN" && die "$FLEET is already up (fleet.sh down first)"
@@ -138,7 +138,7 @@ up() {
     docker exec "$b" mkdir -p /opt/passify /data
     if [ -n "${FLEET_DISK:-}" ]; then
       losetup -d "$(docker volume inspect -f '{{.Options.device}}' "$b-disk")" # goes with the last mount
-      docker exec "$b" sh -c 'mkdir -p /var/lib/docker/passify && mount --bind /var/lib/docker/passify /data'
+      docker exec "$b" sh -c 'mkdir -p /var/lib/docker/boatyard && mount --bind /var/lib/docker/boatyard /data'
     fi
     docker cp -q "$bin" "$b:/opt/passify/passifyd"
   done
@@ -150,7 +150,7 @@ export PASSIFY_DATA=/data PASSIFY_LISTEN=0.0.0.0:7171 INVOCATION_ID=fleet
 exec /opt/passify/passifyd
 CMD
   supervise "$MAIN"
-  wait_for 60 "Passify on main" api GET /system
+  wait_for 60 "Boatyard on main" api GET /system
   [ "${FLEET_NODES:-2}" = 1 ] && return
   local tok; tok="$(api POST /servers '{"name":"node2"}' | jq -r .token)"
   docker exec -i "$NODE" sh -c 'cat > /opt/passify/cmd' <<CMD
@@ -203,14 +203,14 @@ cut_link() {
   rules "iptables -N FLEETCUT && iptables -A FLEETCUT $match -s $main_ip -j DROP && iptables -A FLEETCUT $match -d $main_ip -j DROP && iptables -I INPUT -j FLEETCUT && iptables -I OUTPUT -j FLEETCUT"
 }
 
-pid_kill() { # pid_kill BOX SIGNAL (cmd execs passifyd, so the pid is its own)
+pid_kill() { # pid_kill BOX SIGNAL (cmd execs boatyard-server, so the pid is its own)
   docker exec "$1" sh -c "kill -$2 \$(cat /opt/passify/pid)" 2>/dev/null || true
 }
 gone() { ! docker exec "$1" sh -c 'kill -0 $(cat /opt/passify/pid)' 2>/dev/null; }
-stop_() { docker exec "$1" touch /opt/passify/stopped; pid_kill "$1" TERM; wait_for 60 "passifyd to stop" gone "$1"; }
+stop_() { docker exec "$1" touch /opt/passify/stopped; pid_kill "$1" TERM; wait_for 60 "boatyard-server to stop" gone "$1"; }
 start_() {
   docker exec "$1" rm -f /opt/passify/stopped
-  if [ "$1" = "$MAIN" ]; then wait_for 60 "Passify on main" api GET /system; fi
+  if [ "$1" = "$MAIN" ]; then wait_for 60 "Boatyard on main" api GET /system; fi
 }
 
 down() {
@@ -227,7 +227,7 @@ case "$cmd" in
     main_ip="$(ip_of "$MAIN")"; node_ip=""
     exists "$NODE" && node_ip="$(ip_of "$NODE")"
     cat <<ENV
-export PASSIFY_SERVER=http://$main_ip:7171 PASSIFY_TOKEN=$(token)
+export BOATYARD_SERVER=http://$main_ip:7171 BOATYARD_TOKEN=$(token)
 export MAIN=$MAIN NODE=$NODE MAIN_IP=$main_ip NODE_IP=$node_ip
 export NO_PROXY="$main_ip,$node_ip,\${NO_PROXY:-}" no_proxy="$main_ip,$node_ip,\${no_proxy:-}"
 ENV
@@ -241,7 +241,7 @@ ENV
   freeze) docker pause "$(box "${1:-}")" >/dev/null ;;
   thaw) docker unpause "$(box "${1:-}")" >/dev/null ;;
   swap)
-    b="$(box "${1:-}")"; [ -x "${2:-}" ] || die "usage: fleet.sh swap <main|node2> <passifyd>"
+    b="$(box "${1:-}")"; [ -x "${2:-}" ] || die "usage: fleet.sh swap <main|node2> <boatyard-server>"
     stop_ "$b"
     docker cp -q "$2" "$b:/opt/passify/passifyd"
     start_ "$b"

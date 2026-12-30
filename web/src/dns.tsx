@@ -36,7 +36,7 @@ export function DNSPill({ h }: { h?: DNSHost }) {
   );
 }
 
-// TakeOver asks before letting Passify replace a record it didn't make.
+// TakeOver asks before letting Boatyard replace a record it didn't make.
 export function TakeOver({ h }: { h: DNSHost }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -45,10 +45,10 @@ export function TakeOver({ h }: { h: DNSHost }) {
   const go = async () => {
     const ok = await ask({
       title: `Take over ${h.host}?`, confirmLabel: "Replace record", busyLabel: "Updating",
-      body: <>{h.message} Passify will point <span className="mono">{h.host}</span> at {h.private ? "this server's Tailscale address" : "this server"} and manage the record from now on. Whatever it points at today stops receiving traffic for this name.</>,
+      body: <>{h.message} Boatyard will point <span className="mono">{h.host}</span> at {h.private ? "this server's Tailscale address" : "this server"} and manage the record from now on. Whatever it points at today stops receiving traffic for this name.</>,
       run: async () => qc.setQueryData(["dns"], await api.takeOverDNS(h.host)),
     });
-    if (ok) toast({ title: `Passify now manages ${h.host}` });
+    if (ok) toast({ title: `Boatyard now manages ${h.host}` });
   };
   return <button type="button" className="btn sm" onClick={go}>Take over…</button>;
 }
@@ -63,13 +63,13 @@ export function DNSHint({ host }: { host: string }) {
   if (z) {
     return (
       <small>
-        Passify points it at this server through {z.connection} (zone {z.zone}).
+        Boatyard points it at this server through {z.connection} (zone {z.zone}).
         {!dns.address.ipv4 && !dns.address.ipv6 && <> First <Link to="/settings/network">set this server's public IP</Link>.</>}
       </small>
     );
   }
   if (dns.connections.length === 0) {
-    return <small>Point its DNS at this server, or <Link to="/settings/network">connect Cloudflare</Link> and Passify will do it.</small>;
+    return <small>Point its DNS at this server, or <Link to="/settings/network">connect Cloudflare</Link> and Boatyard will do it.</small>;
   }
   return <small>No connected DNS zone covers this domain: point it at this server yourself.</small>;
 }

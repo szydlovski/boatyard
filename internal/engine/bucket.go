@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Buckets are single-node Garage servers: one bucket, one access key.

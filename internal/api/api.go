@@ -1,4 +1,4 @@
-// Package api is Passify's HTTP API. The panel, the CLI and the MCP server
+// Package api is Boatyard's HTTP API. The panel, the CLI and the MCP server
 // are all clients of it; nothing is possible in the UI that isn't here.
 package api
 
@@ -22,26 +22,26 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/backup"
-	"passify/internal/dns"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/github"
-	"passify/internal/httpx"
-	"passify/internal/mcp"
-	"passify/internal/metrics"
-	"passify/internal/oidc"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/report"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/stack"
-	"passify/internal/store"
-	"passify/internal/tailnet"
-	"passify/internal/traffic"
-	"passify/internal/wildcard"
+	"boatyard/internal/alert"
+	"boatyard/internal/backup"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/github"
+	"boatyard/internal/httpx"
+	"boatyard/internal/mcp"
+	"boatyard/internal/metrics"
+	"boatyard/internal/oidc"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/stack"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
+	"boatyard/internal/traffic"
+	"boatyard/internal/wildcard"
 )
 
 type Server struct {
@@ -101,8 +101,8 @@ type Options struct {
 	DNS     *dns.Manager
 	Version string
 	// TrustedProxy says whether a peer (besides loopback) may set
-	// X-Forwarded-For and X-Forwarded-Proto: Passify's proxy containers and
-	// PASSIFY_TRUSTED_PROXIES.
+	// X-Forwarded-For and X-Forwarded-Proto: Boatyard's proxy containers and
+	// BOATYARD_TRUSTED_PROXIES.
 	TrustedProxy func(netip.Addr) bool
 	Backups      *backup.Manager
 	Alerts       *alert.Notifier
@@ -232,7 +232,7 @@ func (s *Server) Handler() http.Handler {
 			// A check for a host that isn't known (yet, right after a
 			// restart): refuse, or the panel's page would answer 200 and
 			// let the visitor in.
-			http.Error(w, "Passify can't check who you are right now. Try again in a minute.", http.StatusServiceUnavailable)
+			http.Error(w, "Boatyard can't check who you are right now. Try again in a minute.", http.StatusServiceUnavailable)
 			return
 		}
 		m.ServeHTTP(w, r)
@@ -665,7 +665,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 		// carries a single-use upload URL that deploys it.
 		Upload json.RawMessage `json:"upload"`
 		// IgnoreStackFile creates a Git service by hand even though its
-		// repository has a passify.json (which is otherwise refused: the
+		// repository has a boatyard.json (which is otherwise refused: the
 		// environment should follow the file).
 		IgnoreStackFile bool `json:"ignoreStackFile"`
 	}
@@ -723,9 +723,9 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	if g := body.Spec.Git; !body.IgnoreStackFile && g != nil && s.repoStackFile(r.Context(), g) {
 		repo := stack.NormRepo(g.Repo)
 		return errf(409, "repo_has_stack_file",
-			fmt.Sprintf(`follow the file instead: stack.link {"repo":%q,"branch":%q} on %s.%s, then stack.plan and stack.apply (CLI: passify link, then passify up; panel: Follow passify.json). To create this one service by hand anyway, resend with "ignoreStackFile": true`,
+			fmt.Sprintf(`follow the file instead: stack.link {"repo":%q,"branch":%q} on %s.%s, then stack.plan and stack.apply (CLI: boatyard link, then boatyard up; panel: Follow boatyard.json). To create this one service by hand anyway, resend with "ignoreStackFile": true`,
 				repo, g.Branch, p.Name, envName),
-			"%s has a passify.json, so %s.%s should follow it instead of getting services one by one", repo, p.Name, envName)
+			"%s has a boatyard.json, so %s.%s should follow it instead of getting services one by one", repo, p.Name, envName)
 	}
 	keepSecrets(nil, body.Spec)
 	_ = s.dataSwitch(r.Context(), nil, body.Spec)
@@ -763,7 +763,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 		case !body.Spec.AutoDeploy:
 			ws = append(ws, "autoDeploy is off: pushes to "+g.Repo+"@"+body.Spec.Git.Branch+" won't deploy; set autoDeploy true to deploy on push")
 		case s.gh != nil && !s.gh.Info(r.Context()).Webhooks:
-			ws = append(ws, "autoDeploy is on, but GitHub can't deliver pushes to this Passify yet (connect the GitHub App with a public URL in Settings → Integrations), so pushes won't deploy until then")
+			ws = append(ws, "autoDeploy is on, but GitHub can't deliver pushes to this Boatyard yet (connect the GitHub App with a public URL in Settings → Integrations), so pushes won't deploy until then")
 		}
 	}
 	if len(ws) > 0 {
@@ -1052,9 +1052,9 @@ func (s *Server) dataSwitch(ctx context.Context, v *store.Service, new *spec.Ser
 	}
 	new.Upgrade()
 	if err := engine.OtherVersion(was, new); err != nil {
-		hint := "if it was upgraded, set the new version where these settings come from (passify.json); to go back, use the old copy under Databases (services.kept)"
+		hint := "if it was upgraded, set the new version where these settings come from (boatyard.json); to go back, use the old copy under Databases (services.kept)"
 		if e := (*engine.ErrOtherVersion)(nil); errors.As(err, &e) && spec.CompareSeries(e.To, e.From) > 0 {
-			hint = "upgrade it with services.database.upgrade first; then set the new version here (or in passify.json) as well"
+			hint = "upgrade it with services.database.upgrade first; then set the new version here (or in boatyard.json) as well"
 		}
 		return errf(422, "other_data_version", hint, "%v", err)
 	}
@@ -1072,7 +1072,7 @@ func keepSecrets(old, new *spec.Service) {
 		b := new.Bucket
 		if old != nil && old.Bucket != nil {
 			if old.Bucket.Shared && b.Shared {
-				// Passify made them when the bucket was created.
+				// Boatyard made them when the bucket was created.
 				b.Name, b.AccessKey, b.SecretKey = old.Bucket.Name, old.Bucket.AccessKey, old.Bucket.SecretKey
 			}
 			if b.AccessKey == "" {
@@ -1102,7 +1102,7 @@ func keepSecrets(old, new *spec.Service) {
 		prev = old.Database
 	}
 	if prev != nil && prev.Shared && new.Database.Shared {
-		// Passify named them when the database was created.
+		// Boatyard named them when the database was created.
 		new.Database.Database, new.Database.User = prev.Database, prev.User
 	}
 	if new.Database.Password == "" {
@@ -1144,7 +1144,7 @@ func (s *Server) domainClash(ctx context.Context, selfID string, sp *spec.Servic
 	}
 	// Published TCP ports: fill in the free ones, refuse taken ones.
 	if err := s.eng.AssignPorts(ctx, selfID, sp); err != nil {
-		return &apiError{Status: 409, Code: "port_taken", Message: err.Error(), Hint: "leave public at 0 to let Passify pick a free port"}
+		return &apiError{Status: 409, Code: "port_taken", Message: err.Error(), Hint: "leave public at 0 to let Boatyard pick a free port"}
 	}
 	if err := s.checkRedirects(ctx, selfID, sp); err != nil {
 		return err
@@ -1252,7 +1252,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 	if ph := s.eng.PanelHost(ctx); ph != "" {
 		for _, d := range everyDomain(sp) {
 			if strings.EqualFold(d.Host, ph) && slices.ContainsFunc(routePaths(d), func(p string) bool { return mine[d.Host+p] }) {
-				clashes = append(clashes, d.Host+" is the Passify panel's own domain")
+				clashes = append(clashes, d.Host+" is the Boatyard panel's own domain")
 			}
 		}
 	}
@@ -1466,7 +1466,7 @@ func (s *Server) composeFile(w http.ResponseWriter, r *http.Request) error {
 // ---- operations that change services ----
 
 // reusable reports whether a revision's build is still on the server, so
-// a rollback to it can skip fetching and building. Only builds Passify
+// a rollback to it can skip fetching and building. Only builds Boatyard
 // made count: a pulled tag may have moved since.
 func (s *Server) reusable(ctx context.Context, v store.Service, image string) bool {
 	switch {
@@ -1798,7 +1798,7 @@ func (s *Server) lifecycle(kind string) func(http.ResponseWriter, *http.Request)
 }
 
 // checkReachable refuses to delete services whose server doesn't answer,
-// unless force is set: then Passify lets go of them now and cleans up
+// unless force is set: then Boatyard lets go of them now and cleans up
 // there when the server is back.
 func (s *Server) checkReachable(ctx context.Context, svcs []store.Service, force bool) error {
 	if force {
@@ -1878,7 +1878,7 @@ func (s *Server) serviceLogs(w http.ResponseWriter, r *http.Request) error {
 		if fw.n == 0 {
 			return errf(409, "no_logs", "deploy the service first", "%s", err.Error())
 		}
-		fmt.Fprintf(fw, "\n[passify] log stream ended: %v\n", err)
+		fmt.Fprintf(fw, "\n[boatyard] log stream ended: %v\n", err)
 	}
 	return nil
 }

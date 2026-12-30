@@ -12,14 +12,14 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
-// A shared server with the health check of an older Passify gets a new
+// A shared server with the health check of an older Boatyard gets a new
 // container, and data, passwords and networks stay. When the new one doesn't
-// start, or Passify ends at any point in between, a working server is left.
+// start, or Boatyard ends at any point in between, a working server is left.
 func TestE2ESharedPostgresReplaced(t *testing.T) {
 	e := dockerEngine(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)

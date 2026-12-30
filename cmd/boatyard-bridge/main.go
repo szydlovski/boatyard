@@ -1,4 +1,4 @@
-// passify-bridge is Passify Bridge: one place that oversees several Passify
+// boatyard-bridge is Boatyard Bridge: one place that oversees several Boatyard
 // instances. It runs apart from them, so that it is there when one isn't.
 package main
 
@@ -22,10 +22,10 @@ import (
 	"syscall"
 	"time"
 
-	"passify/internal/bridge"
-	"passify/internal/bridge/self"
-	"passify/internal/secret"
-	"passify/web"
+	"boatyard/internal/bridge"
+	"boatyard/internal/bridge/self"
+	"boatyard/internal/secret"
+	"boatyard/web"
 )
 
 // version is set at build time: -ldflags "-X main.version=..."
@@ -33,12 +33,12 @@ var version = "dev"
 
 const defaultListen = "127.0.0.1:7272"
 
-const usage = `passify-bridge oversees several Passify instances.
+const usage = `boatyard-bridge oversees several Boatyard instances.
 
-  passify-bridge           run it
-  passify-bridge token     show the access token to sign in with
-  passify-bridge health    fail unless it runs here and answers
-  passify-bridge version   show the version
+  boatyard-bridge           run it
+  boatyard-bridge token     show the access token to sign in with
+  boatyard-bridge health    fail unless it runs here and answers
+  boatyard-bridge version   show the version
 
 Settings are environment variables:
 
@@ -50,7 +50,7 @@ Settings are environment variables:
   BRIDGE_TLS_KEY           read again when they change
   BRIDGE_TRUSTED_PROXIES   addresses of proxies in front of it, with commas
   BRIDGE_REPO              GitHub repository to update from, owner/name
-                           (default: szydlovski/passify)
+                           (default: szydlovski/boatyard)
 `
 
 func main() {
@@ -59,7 +59,7 @@ func main() {
 	case "":
 		log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 		if err := start(log); err != nil {
-			log.Error("Passify Bridge stopped", "err", err)
+			log.Error("Boatyard Bridge stopped", "err", err)
 			os.Exit(1)
 		}
 	case "version", "--version":
@@ -74,10 +74,10 @@ func main() {
 	case "help", "--help", "-h":
 		fmt.Print(usage)
 	default:
-		err = fmt.Errorf("unknown command %q; see passify-bridge help", arg)
+		err = fmt.Errorf("unknown command %q; see boatyard-bridge help", arg)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "passify-bridge:", err)
+		fmt.Fprintln(os.Stderr, "boatyard-bridge:", err)
 		os.Exit(1)
 	}
 }
@@ -176,7 +176,7 @@ func run(log *slog.Logger, dir string, me *self.Self) error {
 		return err
 	}
 	var again atomic.Bool
-	updates, err := bridge.NewUpdates(b, me, version, env("BRIDGE_REPO", "szydlovski/passify"), os.Getenv("BRIDGE_GITHUB"),
+	updates, err := bridge.NewUpdates(b, me, version, env("BRIDGE_REPO", "szydlovski/boatyard"), os.Getenv("BRIDGE_GITHUB"),
 		func() { again.Store(true); stop() })
 	if err != nil {
 		return fmt.Errorf("BRIDGE_REPO: %w", err)
@@ -220,7 +220,7 @@ func run(log *slog.Logger, dir string, me *self.Self) error {
 		defer cancel()
 		_ = srv.Shutdown(sctx)
 	})
-	log.Info("Passify Bridge is ready", "version", version, "address", scheme+"://"+ln.Addr().String(), "token_file", filepath.Join(dir, "access-token"))
+	log.Info("Boatyard Bridge is ready", "version", version, "address", scheme+"://"+ln.Addr().String(), "token_file", filepath.Join(dir, "access-token"))
 	if srv.TLSConfig != nil {
 		err = srv.ServeTLS(ln, "", "")
 	} else {

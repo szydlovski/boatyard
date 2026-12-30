@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/routetest"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/routetest"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func appService(t *testing.T, st *store.Store, name, image string) store.Service {

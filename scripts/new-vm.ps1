@@ -1,21 +1,21 @@
 <#
 .SYNOPSIS
-  Creates a local Ubuntu VM with Passify installed, using Multipass (Hyper-V).
+  Creates a local Ubuntu VM with Boatyard installed, using Multipass (Hyper-V).
 
 .DESCRIPTION
   1. Builds a release (scripts/release.sh) unless -Binary points at one.
   2. Launches Ubuntu 24.04 with the given size.
-  3. Copies passifyd, scripts/install.sh and a fresh API token into it,
+  3. Copies boatyard-server, scripts/install.sh and a fresh API token into it,
      then runs install.sh (Docker + systemd units).
-  The token is kept in data\vm\<name>.token so the panel and passify-mcp
-  can sign in. Re-running against an existing VM only reinstalls Passify.
+  The token is kept in data\vm\<name>.token so the panel and boatyard-mcp
+  can sign in. Re-running against an existing VM only reinstalls Boatyard.
 
 .EXAMPLE
   .\scripts\new-vm.ps1
-  .\scripts\new-vm.ps1 -Name passify-dev -Cpus 4 -MemoryGB 8 -DiskGB 60
+  .\scripts\new-vm.ps1 -Name boatyard-dev -Cpus 4 -MemoryGB 8 -DiskGB 60
 #>
 param(
-  [string]$Name = "passify-dev",
+  [string]$Name = "boatyard-dev",
   [int]$Cpus = 4,
   [int]$MemoryGB = 8,
   [int]$DiskGB = 60,
@@ -31,16 +31,16 @@ if (-not (Get-Command multipass -ErrorAction SilentlyContinue)) {
 
 if (-not $Binary) {
   # Same build as scripts/release.sh, without needing bash on Windows.
-  Write-Host "> Building passifyd for Linux"
+  Write-Host "> Building boatyard-server for Linux"
   # Through cmd: Vite's warnings on stderr would otherwise stop this script.
   Push-Location (Join-Path $root "web"); cmd /c "npm run build --silent 2>&1" | Out-Null; $ok = $LASTEXITCODE -eq 0; Pop-Location
   if (-not $ok) { throw "panel build failed" }
-  $Binary = Join-Path $root "dist\passifyd-linux-amd64"
+  $Binary = Join-Path $root "dist\boatyard-server-linux-amd64"
   $ver = "dev-" + (Get-Date -Format "yyyyMMdd.HHmm")
   $saved = @($env:GOOS, $env:GOARCH, $env:CGO_ENABLED)
   $env:GOOS = "linux"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
   Push-Location $root
-  go build -trimpath -tags embedpanel -ldflags "-s -w -X main.version=$ver" -o $Binary ./cmd/passifyd
+  go build -trimpath -tags embedpanel -ldflags "-s -w -X main.version=$ver" -o $Binary ./cmd/boatyard-server
   $ok = $LASTEXITCODE -eq 0
   Pop-Location
   $env:GOOS, $env:GOARCH, $env:CGO_ENABLED = $saved
@@ -75,14 +75,14 @@ $keys
   if ($LASTEXITCODE -ne 0) { throw "multipass launch failed" }
 }
 
-Write-Host "> Copying Passify into the VM"
-multipass transfer $Binary "${Name}:/tmp/passifyd"
+Write-Host "> Copying Boatyard into the VM"
+multipass transfer $Binary "${Name}:/tmp/boatyard-server"
 multipass transfer (Join-Path $root "scripts\install.sh") "${Name}:/tmp/install.sh"
 multipass transfer $tokenFile "${Name}:/tmp/api-token"
-multipass exec $Name -- sudo sh -c "install -d -m 0755 /opt/passify/data && [ -f /opt/passify/data/api-token ] || install -m 0600 /tmp/api-token /opt/passify/data/api-token; rm -f /tmp/api-token"
+multipass exec $Name -- sudo sh -c "install -d -m 0755 /opt/boatyard/data && [ -f /opt/boatyard/data/api-token ] || install -m 0600 /tmp/api-token /opt/boatyard/data/api-token; rm -f /tmp/api-token"
 # The VM sits on a private host-only network, so the panel may listen on it
 # directly; on a real server install.sh keeps it on 127.0.0.1.
-multipass exec $Name -- sudo PASSIFY_LISTEN=0.0.0.0:7171 bash /tmp/install.sh /tmp/passifyd
+multipass exec $Name -- sudo BOATYARD_LISTEN=0.0.0.0:7171 bash /tmp/install.sh /tmp/boatyard-server
 if ($LASTEXITCODE -ne 0) { throw "install.sh failed" }
 
 $ip = (multipass info $Name --format json | ConvertFrom-Json).info.$Name.ipv4[0]

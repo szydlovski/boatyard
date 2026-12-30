@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/spec"
+	"boatyard/internal/engine"
+	"boatyard/internal/spec"
 )
 
 func (f *fakeEngine) DrillDatabase(_ context.Context, d *spec.DB, r io.Reader, _ io.Writer) (engine.DrillResult, error) {

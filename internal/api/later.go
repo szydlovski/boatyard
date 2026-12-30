@@ -6,15 +6,15 @@ import (
 	"errors"
 	"net/http"
 
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
-// A deploy that nobody waits for (a push, an applied passify.json) and that
+// A deploy that nobody waits for (a push, an applied boatyard.json) and that
 // finds its service busy runs once the service is free: what is newest by
 // then, once, however many asked for it.
 
-// laterKey holds those services, id → who asked last. A restart of Passify
+// laterKey holds those services, id → who asked last. A restart of Boatyard
 // must not lose them.
 const laterKey = "api.deployLater"
 

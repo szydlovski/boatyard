@@ -1,4 +1,4 @@
-/* Passify Bridge's own; the rest is the panel's styles.css. */
+/* Boatyard Bridge's own; the rest is the panel's styles.css. */
 .block { display: flex; flex-direction: column; gap: calc(12px * var(--d)); }
 .block h2 { margin: 0; font-size: 16px; font-weight: 600; }
 

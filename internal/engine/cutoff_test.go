@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // A service whose deploy was cut off waits for its clean up until one
@@ -61,7 +61,7 @@ func TestCutOffOutlivesNewerOperations(t *testing.T) {
 	web := add("web", "deploy")
 	add("old", "delete") // its owner tries again
 
-	e = open() // Passify starts again
+	e = open() // Boatyard starts again
 	if err := e.Boot(ctx); err == nil {
 		t.Fatal("there is no Docker, yet it booted")
 	}

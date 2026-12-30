@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
 )
 
 // The shared Postgres server serves every shared database, so replacing its
@@ -42,7 +42,7 @@ func (s *Server) sharedPGDue(ctx context.Context) (hour int, due bool) {
 func (s *Server) sharedPGTick(ctx context.Context, now time.Time) {
 	c, st := s.autoUpdate(ctx)
 	if now.Hour() != c.Hour || st.State == "installing" && st.Day == now.Format("2006-01-02") {
-		return // not the hour, or Passify itself is being replaced
+		return // not the hour, or Boatyard itself is being replaced
 	}
 	if s.runner.Running() > 0 || (s.backups != nil && s.backups.Busy()) {
 		return // try again at the next tick
@@ -54,11 +54,11 @@ func (s *Server) sharedPGTick(ctx context.Context, now time.Time) {
 
 // startSharedPG runs job, which may restart the shared server, as an operation.
 func (s *Server) startSharedPG(ctx context.Context, job ops.Job) {
-	if _, err := s.runner.Start(ctx, ops.Request{Lock: sharedPGLock, Target: "Shared Postgres", Kind: "restart", Actor: "Passify"},
+	if _, err := s.runner.Start(ctx, ops.Request{Lock: sharedPGLock, Target: "Shared Postgres", Kind: "restart", Actor: "Boatyard"},
 		func(ctx context.Context, rep *ops.Reporter) error {
 			err := job(ctx, rep)
 			if errors.Is(err, engine.ErrSharedPGBusy) {
-				rep.Logf("%v; Passify tries again later", err)
+				rep.Logf("%v; Boatyard tries again later", err)
 				return nil
 			}
 			if err != nil {

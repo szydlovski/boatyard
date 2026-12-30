@@ -67,10 +67,10 @@ export function PortsSettingsCard() {
     <div className="card card-pad" id="ports">
       <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
         TCP ports
-        <Help>Services can publish raw TCP ports (a database, a game server) in their Settings → Domains. Passify picks IPv4 ports from these ranges.
+        <Help>Services can publish raw TCP ports (a database, a game server) in their Settings → Domains. Boatyard picks IPv4 ports from these ranges.
           On a NAT server, list the ports your provider forwards, with the outside number when it differs. IPv6 has every port, so a service can keep its usual port there.</Help>
       </div>
-      <div className="muted" style={{ fontSize: 13 }}>IPv4 ranges Passify picks published ports from.</div>
+      <div className="muted" style={{ fontSize: 13 }}>IPv4 ranges Boatyard picks published ports from.</div>
       {cur.map((r, i) => (
         <div key={i} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
           <label className="field" style={{ flex: "1 1 100px" }}><span>From</span>
@@ -169,7 +169,7 @@ export function AddressCard() {
       </div>
       {/^(localhost|127\.)/.test(window.location.hostname) && (
         <div className="muted" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
-          This Passify runs on your computer.
+          This Boatyard runs on your computer.
           <Help>An address set here makes real domains point at it, which only helps if the internet can reach this machine.</Help>
         </div>
       )}

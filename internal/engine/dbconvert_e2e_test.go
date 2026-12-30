@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 const shopFile = `services:
@@ -295,10 +295,10 @@ func TestE2EConvertRefused(t *testing.T) {
 	}
 }
 
-// Passify is killed while it copies: the stack runs as before again.
+// Boatyard is killed while it copies: the stack runs as before again.
 func TestE2EConvertKilled(t *testing.T) {
 	image(t, "postgres:16-alpine")
-	if dir := os.Getenv("PASSIFY_CONVERT_CHILD"); dir != "" {
+	if dir := os.Getenv("BOATYARD_CONVERT_CHILD"); dir != "" {
 		b := openBench(t, dir, "")
 		if err := b.e.discoverLive(context.Background()); err != nil {
 			t.Fatal(err)
@@ -315,7 +315,7 @@ func TestE2EConvertKilled(t *testing.T) {
 	oldDB := composeProject(s) + "-db-1"
 	b.in(oldDB, "CREATE TABLE visits (id serial, at timestamptz DEFAULT now())")
 	cmd := exec.Command(os.Args[0], "-test.run", "^TestE2EConvertKilled$")
-	cmd.Env = append(os.Environ(), "PASSIFY_CONVERT_CHILD="+dir)
+	cmd.Env = append(os.Environ(), "BOATYARD_CONVERT_CHILD="+dir)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -455,7 +455,7 @@ func TestE2EConvertKeepsTheClock(t *testing.T) {
 	}
 }
 
-// Passify restarts while a service is stopped: it can still be started.
+// Boatyard restarts while a service is stopped: it can still be started.
 func TestE2EStartAfterRestart(t *testing.T) {
 	image(t, "postgres:16-alpine")
 	b := openBench(t, t.TempDir(), "restart")

@@ -54,7 +54,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths | string; s
 
 // ---------- brand ----------
 // Two halves of a rounded square with a diagonal gap between them: the
-// passage traffic goes through. Passify Bridge's is the same square as a
+// passage traffic goes through. Boatyard Bridge's is the same square as a
 // bridge over an arch (public-bridge has it as files).
 export function BrandMark({ size = 28 }: { size?: number }) {
   // Each copy needs its own gradient id: a hidden copy's gradient would
@@ -93,7 +93,7 @@ export function duration(a?: string, b?: string): string {
 }
 // Re-render every few seconds so "12s ago" stays true.
 // useDomainHref builds a working link to a routed domain: it adds the proxy's
-// port when Passify does not own 80/443 (as on a dev machine).
+// port when Boatyard does not own 80/443 (as on a dev machine).
 export function useDomainHref() {
   const servers = useQuery({ queryKey: ["servers"], queryFn: api.servers, staleTime: 60_000 });
   const srv = servers.data?.[0];

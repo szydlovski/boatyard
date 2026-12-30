@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Environments can be cloned in one action: every service with its spec,

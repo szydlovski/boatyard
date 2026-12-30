@@ -7,8 +7,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func summary(id string, onEdge bool, labels map[string]string) container.Summary {
@@ -39,7 +39,7 @@ func TestEdgeLeftToTheProxy(t *testing.T) {
 		c    container.Summary
 		want []edgeChange
 	}{
-		{"database deployed by an older Passify leaves", db, summary("d1", true, nil), []edgeChange{{ID: "d1", LeaveEdge: true}}},
+		{"database deployed by an older Boatyard leaves", db, summary("d1", true, nil), []edgeChange{{ID: "d1", LeaveEdge: true}}},
 		{"database stays off", db, summary("d1", false, nil), nil},
 		{"routed app leaves the shared network too", web, summary("a1", true, nil), []edgeChange{{ID: "a1", LeaveEdge: true}}},
 		{"routed app off it stays off", web, summary("a1", false, nil), nil},

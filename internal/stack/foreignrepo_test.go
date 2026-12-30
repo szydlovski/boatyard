@@ -9,7 +9,7 @@ import (
 // TestOverlayForeignRepoRefused checks that a stack file can only build a
 // service from the repository the file itself comes from. Pointing git.repo
 // at another repository is refused, so whoever can push the file cannot have
-// Passify clone a repository they have no access to. Regression for the
+// Boatyard clone a repository they have no access to. Regression for the
 // GitHub-App cross-repository read finding.
 func TestOverlayForeignRepoRefused(t *testing.T) {
 	src := Source{Repo: "acme/web", Branch: "main"}

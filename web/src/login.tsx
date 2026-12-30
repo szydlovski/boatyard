@@ -16,7 +16,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div className="login">
         <div className="login-card">
           <Brand />
-          <div className="error-box">Can't reach {inBridge ? "Passify Bridge" : "the Passify daemon"}. {describeError(session.error).title}</div>
+          <div className="error-box">Can't reach {inBridge ? "Boatyard Bridge" : "the Boatyard daemon"}. {describeError(session.error).title}</div>
           <button type="button" className="btn" onClick={() => session.refetch()}>Try again</button>
         </div>
       </div>

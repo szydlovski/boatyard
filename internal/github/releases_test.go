@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 // A release is read anonymously when no App can see the repo, and an asset
@@ -25,10 +25,10 @@ func TestLatestReleaseAndAsset(t *testing.T) {
 	defer storage.Close()
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/o/passify/releases/latest":
-			json.NewEncoder(w).Encode(map[string]any{"tag_name": "v0.2.0", "name": "0.2.0", "html_url": "https://github.com/o/passify/releases/v0.2.0",
-				"assets": []map[string]any{{"id": 9, "name": "passifyd-linux-amd64", "size": 6}}})
-		case "/repos/o/passify/releases/assets/9":
+		case "/repos/o/boatyard/releases/latest":
+			json.NewEncoder(w).Encode(map[string]any{"tag_name": "v0.2.0", "name": "0.2.0", "html_url": "https://github.com/o/boatyard/releases/v0.2.0",
+				"assets": []map[string]any{{"id": 9, "name": "boatyard-server-linux-amd64", "size": 6}}})
+		case "/repos/o/boatyard/releases/assets/9":
 			if r.Header.Get("Accept") != "application/octet-stream" {
 				t.Errorf("accept %q", r.Header.Get("Accept"))
 			}
@@ -53,11 +53,11 @@ func TestLatestReleaseAndAsset(t *testing.T) {
 	c.api = gh.URL
 	ctx := context.Background()
 
-	r, err := c.LatestRelease(ctx, "o/passify")
+	r, err := c.LatestRelease(ctx, "o/boatyard")
 	if err != nil || r.Tag != "v0.2.0" || len(r.Assets) != 1 {
 		t.Fatalf("release %+v %v", r, err)
 	}
-	rc, err := c.DownloadAsset(ctx, "o/passify", 9)
+	rc, err := c.DownloadAsset(ctx, "o/boatyard", 9)
 	if err != nil {
 		t.Fatal(err)
 	}

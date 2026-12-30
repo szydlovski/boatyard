@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // A service first made from an upload (no Git) that is later pointed at a

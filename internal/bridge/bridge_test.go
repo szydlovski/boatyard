@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/report"
-	"passify/internal/secret"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
 )
 
 // bench is a Bridge with a clock of its own and a webhook that listens.

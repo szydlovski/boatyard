@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/tar"
+	"boatyard/internal/sqlitefile"
 	"cmp"
 	"compress/gzip"
 	"context"
@@ -13,7 +14,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"passify/internal/sqlitefile"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -24,15 +24,15 @@ import (
 	"time"
 	"unicode"
 
-	"passify/internal/engine"
-	"passify/internal/s3"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/s3"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Two separate backup systems share the machinery here:
 //
-//   - System: Passify's own state (the data directory). Automatic and on by
+//   - System: Boatyard's own state (the data directory). Automatic and on by
 //     default, kept on this server as a best effort and, once one is set,
 //     in S3: the real protection against losing the server.
 //   - Apps: the client apps' data. Nothing is backed up until a service
@@ -108,7 +108,7 @@ func normalizeTargets(ts []Target) {
 	}
 }
 
-// SystemConfig: the nightly backup of Passify itself.
+// SystemConfig: the nightly backup of Boatyard itself.
 type SystemConfig struct {
 	Enabled bool `json:"enabled"`
 	Hour    int  `json:"hour"` // local hour, 0–23
@@ -117,7 +117,7 @@ type SystemConfig struct {
 	Destination
 }
 
-// DefaultSystemConfig backs Passify up nightly at 03:00 and keeps 3 runs
+// DefaultSystemConfig backs Boatyard up nightly at 03:00 and keeps 3 runs
 // here; S3 is added by the user.
 func DefaultSystemConfig() SystemConfig {
 	return SystemConfig{Enabled: true, Hour: 3, Destination: Destination{Local: true, KeepLocal: 3, KeepDays: 14}}
@@ -333,7 +333,7 @@ func (m *Manager) SystemConfig(ctx context.Context) (SystemConfig, error) {
 	if c.Hour < 0 || c.Hour > 23 {
 		c.Hour = 3
 	}
-	c.Local = true // Passify's own backups always stay here too
+	c.Local = true // Boatyard's own backups always stay here too
 	c.normalize()
 	return c, err
 }
@@ -1192,7 +1192,7 @@ func verifyTarGz(r io.Reader) error {
 	return err
 }
 
-// Loop starts scheduled runs until ctx ends: Passify's own at its hour,
+// Loop starts scheduled runs until ctx ends: Boatyard's own at its hour,
 // and each app policy at its hour.
 func (m *Manager) Loop(ctx context.Context) {
 	for _, r := range m.cutShort {

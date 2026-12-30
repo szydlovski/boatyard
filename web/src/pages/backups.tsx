@@ -12,7 +12,7 @@ import { SkelRows, Waiting } from "../loading";
 import { copyText } from "../clipboard";
 
 // Two separate backup systems, same pattern:
-//   - Passify itself: its data directory, nightly, on by default.
+//   - Boatyard itself: its data directory, nightly, on by default.
 //   - Client apps: only the databases and volumes you pick, per service.
 // Both are encrypted with the backup key and kept here and/or in storage locations.
 export function Backups() {
@@ -38,7 +38,7 @@ export function Backups() {
           <RestoreDrills />
           <div className="list-head"><span className="section-label">Recent runs</span></div>
           {none ? (
-            <div className="card card-pad muted" style={{ fontSize: 13 }}>No backups yet. {d.system.enabled ? `Passify's own backup runs daily at ${hh(d.system.hour)}; ` : ""}use “Back up now” to make one right away.</div>
+            <div className="card card-pad muted" style={{ fontSize: 13 }}>No backups yet. {d.system.enabled ? `Boatyard's own backup runs daily at ${hh(d.system.hour)}; ` : ""}use “Back up now” to make one right away.</div>
           ) : (
             <>
               <Runs kind="system" info={d} />
@@ -56,7 +56,7 @@ const keyOf = (s: BackupsInfo["system"] | BackupsInfo["apps"]) =>
   JSON.stringify([s.local, s.keepLocal, targetInputs(s.targets), "hour" in s ? [s.enabled, s.hour] : 0]);
 
 // BackupSettings is Settings → Backups: where backups go, the key that opens
-// them, Passify's own schedule, and how to restore on a new server.
+// them, Boatyard's own schedule, and how to restore on a new server.
 export function BackupSettings() {
   const q = useQuery({ queryKey: ["backups"], queryFn: api.backups });
   const d = q.data;
@@ -77,7 +77,7 @@ export function BackupSettings() {
 
 const isBusy = (d?: BackupsInfo) => !!d && (!!d.system.running || !!d.apps.running || [d.system.runs[0], d.apps.runs[0]].some((r) => r?.state === "copying"));
 
-// JobList is the summary: Passify's own job first, then one row per
+// JobList is the summary: Boatyard's own job first, then one row per
 // service job, each linking to where it is configured.
 function JobList({ info }: { info: BackupsInfo }) {
   const nav = useNavigate();
@@ -93,7 +93,7 @@ function JobList({ info }: { info: BackupsInfo }) {
         <thead><tr><th>What</th><th>Schedule</th><th>Last run</th><th>Size</th><th></th></tr></thead>
         <tbody>
           <tr className="row-link" onClick={() => nav("/settings/backups")}>
-            <td><div className="svc-name">Passify</div><div className="svc-sub">Its database, master key and token</div></td>
+            <td><div className="svc-name">Boatyard</div><div className="svc-sub">Its database, master key and token</div></td>
             <td>{info.system.enabled ? `Daily ${hh(info.system.hour)}` : <span className="faint">Off</span>}{info.system.targets.length ? " · " + info.system.targets.map((t) => t.storage.name).join(", ") : ""}</td>
             <td>{lastSys ? <><RunState r={lastSys} /> <span className="muted">{ago(lastSys.startedAt)}</span></> : <span className="faint">—</span>}</td>
             <td className="muted">{lastSys ? bytes(sizeOf(lastSys)) : ""}</td>
@@ -137,7 +137,7 @@ function Section({ title, kind, info, about, compact }: { title?: string; kind: 
     setStarting(true);
     try {
       await api.runBackup(kind);
-      toast({ title: kind === "system" ? "Backing up Passify" : "Backing up client apps" });
+      toast({ title: kind === "system" ? "Backing up Boatyard" : "Backing up client apps" });
       await qc.invalidateQueries({ queryKey: ["backups"] });
     } catch (e) {
       toast({ title: describeError(e).title, body: describeError(e).body, bad: true });
@@ -258,7 +258,7 @@ const isDump = (it: BackupItem) => it.kind === "postgres" || it.kind === "mysql"
 
 function ItemLabel({ it }: { it: BackupItem }) {
   switch (it.kind) {
-    case "data": return <>Passify data</>;
+    case "data": return <>Boatyard data</>;
     case "postgres": case "mysql": case "mariadb": case "mongo": return <><span className="mono">{it.service}</span> · database <span className="mono">{it.database}</span></>;
     case "sqlite": return <><span className="mono">{it.service}</span> · SQLite <span className="mono">{it.database}</span></>;
     case "volume": return <><span className="mono">{it.service}</span> · volume <span className="mono">{it.volume}</span></>;
@@ -486,7 +486,7 @@ function SystemSchedule({ info }: { info: BackupsInfo }) {
     <div className="card card-pad">
       <div className="card-head">
         <div>
-          <div className="card-title">Passify's own backup <Help>Passify's state: its database (projects, services, settings, sealed secrets), master key and API token. Your apps' data is not in it: each service picks what it backs up under its Settings → Backups. A copy always stays on this server; copy it to storage locations so it also survives losing the server.</Help></div>
+          <div className="card-title">Boatyard's own backup <Help>Boatyard's state: its database (projects, services, settings, sealed secrets), master key and API token. Your apps' data is not in it: each service picks what it backs up under its Settings → Backups. A copy always stays on this server; copy it to storage locations so it also survives losing the server.</Help></div>
         </div>
         <span className={"pill " + (s.enabled ? "ok" : "warn")}>{s.enabled ? "Nightly" : "Off"}</span>
       </div>
@@ -706,10 +706,10 @@ function RestoreHelp() {
     <details className="card card-pad">
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>Restoring on a new server</summary>
       <div className="muted" style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
-        <div>1. Install Passify with <span className="mono">install.sh</span>, then <span className="mono">sudo systemctl stop passify</span>.</div>
+        <div>1. Install Boatyard with <span className="mono">install.sh</span>, then <span className="mono">sudo systemctl stop boatyard</span>.</div>
         <div>2. Download <span className="mono">system/&lt;run&gt;/data.tar.gz.pfyb</span> from a storage location and put the backup key in a file.</div>
-        <div>3. <span className="mono">sudo /opt/passify/passifyd backup restore-data -key key.txt -force data.tar.gz.pfyb /opt/passify/data</span>, then start Passify.</div>
-        <div>4. Storage locations come back with it. Deploy each service, then restore its databases and volumes here with “Restore…”. Any file decrypts with <span className="mono">passifyd backup decrypt</span>.</div>
+        <div>3. <span className="mono">sudo /opt/boatyard/boatyard-server backup restore-data -key key.txt -force data.tar.gz.pfyb /opt/boatyard/data</span>, then start Boatyard.</div>
+        <div>4. Storage locations come back with it. Deploy each service, then restore its databases and volumes here with “Restore…”. Any file decrypts with <span className="mono">boatyard-server backup decrypt</span>.</div>
       </div>
     </details>
   );

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/backup"
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/backup"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 func createService(t *testing.T, f *full, name string, sp map[string]any) store.Service {

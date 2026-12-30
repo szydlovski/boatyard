@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 // What makes pages slow is asking Docker: listing the containers of a busy

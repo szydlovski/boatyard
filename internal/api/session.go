@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/httpx"
-	"passify/internal/store"
+	"boatyard/internal/httpx"
+	"boatyard/internal/store"
 )
 
 // Panel sign-in. People sign in with the API token or an OpenID Connect
@@ -33,9 +33,9 @@ const (
 
 // ---------- who is connecting ----------
 
-// Requests reach passifyd straight from a browser (SSH tunnel, LAN) or
-// through Passify's own proxy (Caddy, and cloudflared behind it). Only those
-// proxies, loopback and PASSIFY_TRUSTED_PROXIES may say who the client is
+// Requests reach boatyard-server straight from a browser (SSH tunnel, LAN) or
+// through Boatyard's own proxy (Caddy, and cloudflared behind it). Only those
+// proxies, loopback and BOATYARD_TRUSTED_PROXIES may say who the client is
 // (X-Forwarded-For) or that it used HTTPS (X-Forwarded-Proto); from anyone
 // else those headers are ignored.
 

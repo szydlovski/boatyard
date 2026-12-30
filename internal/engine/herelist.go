@@ -12,13 +12,13 @@ import (
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
 
-	"passify/internal/usage"
+	"boatyard/internal/usage"
 )
 
 // Every page asks for the state of its services, and Docker takes a tenth of
 // a second and more to list a hundred containers. So one list serves
 // everybody, until a container changes: Docker's own events say so, and
-// Passify says so itself after what it did, as events take a moment. A
+// Boatyard says so itself after what it did, as events take a moment. A
 // request never gets a list that is older than the last change before it.
 
 const (
@@ -54,7 +54,7 @@ type hereRead struct {
 	err   error
 }
 
-// localContainers lists the main server's Passify containers. The answer is
+// localContainers lists the main server's Boatyard containers. The answer is
 // shared: callers must not change it.
 func (e *Engine) localContainers(ctx context.Context) ([]container.Summary, map[string]bool, error) {
 	e = e.main

@@ -13,18 +13,18 @@ import (
 	dockerimage "github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Downloaded images. Others may use the same Docker, so the cleanup removes
-// only images that Passify itself brought here: those its services ran, and
+// only images that Boatyard itself brought here: those its services ran, and
 // those it wrote down when it downloaded them. And only when the registry
 // still has exactly that image, as one that was built or loaded on the server
 // by hand could not be had again.
 
-// notedImage is an image Passify asked Docker for.
+// notedImage is an image Boatyard asked Docker for.
 type notedImage struct {
 	Server string `json:"server,omitempty"` // id
 	Ref    string `json:"ref"`              // as imageRef writes it
@@ -36,7 +36,7 @@ type notedImage struct {
 
 const (
 	notedKey = "engine.images"
-	// imageGrace is how long an image stays after Passify asked for it: a
+	// imageGrace is how long an image stays after Boatyard asked for it: a
 	// deploy may be about to start it.
 	imageGrace = 24 * time.Hour
 )
@@ -55,7 +55,7 @@ func imageRef(ref string) string {
 	return reference.FamiliarString(reference.TagNameOnly(n))
 }
 
-// builtHere: Passify built the image, on the main server.
+// builtHere: Boatyard built the image, on the main server.
 func builtHere(ref string) bool {
 	return strings.HasPrefix(strings.TrimPrefix(ref, mesh.Registry+"/"), "passify/")
 }
@@ -68,7 +68,7 @@ func (e *Engine) notedImages(ctx context.Context) []notedImage {
 	return out
 }
 
-// noteImages writes down that Passify asked for images on this view's server.
+// noteImages writes down that Boatyard asked for images on this view's server.
 func (e *Engine) noteImages(ctx context.Context, serviceID string, refs ...string) {
 	now := time.Now().UTC()
 	var add []notedImage
@@ -133,7 +133,7 @@ func (e *Engine) forgetImages(ctx context.Context, there []dockerimage.Summary) 
 	})
 }
 
-// imageWanted: Passify asked for the image a moment ago.
+// imageWanted: Boatyard asked for the image a moment ago.
 func (e *Engine) imageWanted(ctx context.Context, ref string) bool {
 	return slices.ContainsFunc(e.notedImages(ctx), func(n notedImage) bool {
 		return n.Server == e.server && n.Ref == ref && time.Since(n.At) < imageGrace
@@ -181,9 +181,9 @@ func imageNames(im dockerimage.Summary) []string {
 // Why an image is on the server.
 const (
 	ImageUsed      = "used"      // a container has it
-	ImageKept      = "kept"      // a service or Passify needs it, or it is there for a rollback
+	ImageKept      = "kept"      // a service or Boatyard needs it, or it is there for a rollback
 	ImageRemovable = "removable" // the next cleanup removes it
-	ImageOther     = "other"     // unused, and not Passify's
+	ImageOther     = "other"     // unused, and not Boatyard's
 )
 
 type judgedImage struct {
@@ -191,11 +191,11 @@ type judgedImage struct {
 	names  []string
 	state  string
 	usedBy []string // services (project.environment.name) or containers
-	built  bool     // by Passify
+	built  bool     // by Boatyard
 	remove []string // the names to remove
 }
 
-// imageHistory is what Passify knows about the images of one server.
+// imageHistory is what Boatyard knows about the images of one server.
 type imageHistory struct {
 	ours map[string]bool // it brought them here
 	need map[string]bool // and they stay
@@ -216,7 +216,7 @@ func (h *imageHistory) newest(refs []string, n int) {
 	}
 }
 
-// ownImages are those Passify itself runs, or uses for its work.
+// ownImages are those Boatyard itself runs, or uses for its work.
 func (e *Engine) ownImages() []string {
 	return []string{e.cfg.CaddyImage, volumeHelperImage, RailpackImage, CloudflaredImage, RegistryImage}
 }
@@ -330,7 +330,7 @@ func (e *Engine) judgeImages(ctx context.Context, list []dockerimage.Summary, ke
 	if err != nil {
 		return nil, err
 	}
-	// Stacks that were deployed before Passify wrote images down.
+	// Stacks that were deployed before Boatyard wrote images down.
 	var running []notedImage
 	usedBy := map[string][]string{} // image name or id → who
 	for _, c := range ctrs.Items {

@@ -14,10 +14,10 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // cutFleet is one other server with a Docker of its own (docker:29-dind) and
@@ -327,7 +327,7 @@ func TestE2EFailedMoveLeavesNothing(t *testing.T) {
 	}
 	live(a, "")
 
-	// The same when Passify itself ended while node2 was away.
+	// The same when Boatyard itself ended while node2 was away.
 	f.there("run", "-d", "--name", "stray", "--label", LabelService+"="+a.ID, "alpine:3", "sleep", "1000")
 	f.cut(true)
 	b.must(a.ID, func(ctx context.Context, rep *ops.Reporter) error { return b.e.CleanUp(ctx, rep, a.ID) })

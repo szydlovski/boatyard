@@ -7,15 +7,15 @@ description: Publish a raw TCP port for databases, game servers or anything not 
 "ports": [{ "port": 5432, "public": 21001, "public6": 5432 }]
 ```
 
-passifyd listens on the public port and forwards each connection to the running container, so deploys switch over without closing the port.
+boatyard-server listens on the public port and forwards each connection to the running container, so deploys switch over without closing the port.
 
 | Field | |
 |---|---|
 | `port` | The container's port |
-| `public` | IPv4 port on the server. Leave it out and Passify picks one |
+| `public` | IPv4 port on the server. Leave it out and Boatyard picks one |
 | `public6` | IPv6 port, when it should differ |
 
-Without `public`, Passify takes a free port from the IPv4 ranges in **Settings → Network → TCP ports** when you set them, else the container's own port when it's free.
+Without `public`, Boatyard takes a free port from the IPv4 ranges in **Settings → Network → TCP ports** when you set them, else the container's own port when it's free.
 
 ## Servers behind NAT
 

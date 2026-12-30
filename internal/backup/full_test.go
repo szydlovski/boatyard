@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A backup and a drill that end while Passify's own disk is full are in the
+// A backup and a drill that end while Boatyard's own disk is full are in the
 // history at once, with the reason.
 func TestHistoryOnFullDisk(t *testing.T) {
 	e := setup(t)

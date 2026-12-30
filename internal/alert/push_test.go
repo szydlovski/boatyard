@@ -81,7 +81,7 @@ func TestPushDevices(t *testing.T) {
 	svc := &pushService{status: map[string]int{"/gone": 410, "/broken": 500}}
 	srv := svc.start(t)
 	n.http = srv.Client()
-	n.PanelURL = func() string { return "https://passify.example.com" }
+	n.PanelURL = func() string { return "https://boatyard.example.com" }
 	ctx := context.Background()
 
 	pubKey, err := n.PublicKey(ctx)
@@ -131,7 +131,7 @@ func TestPushDevices(t *testing.T) {
 	var claims map[string]any
 	cb, _ := b64u.DecodeString(parts[1])
 	json.Unmarshal(cb, &claims)
-	if claims["aud"] != srv.URL || claims["sub"] != "https://passify.example.com" {
+	if claims["aud"] != srv.URL || claims["sub"] != "https://boatyard.example.com" {
 		t.Fatalf("claims %v", claims)
 	}
 	pub, _ := b64u.DecodeString(pubKey)
@@ -144,7 +144,7 @@ func TestPushDevices(t *testing.T) {
 	if !ecdsa.Verify(key, sum[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
 		t.Fatal("VAPID signature does not verify")
 	}
-	if strings.Contains(string(svc.bodies[0]), "Passify test") {
+	if strings.Contains(string(svc.bodies[0]), "Boatyard test") {
 		t.Fatal("payload sent in the clear")
 	}
 
@@ -232,7 +232,7 @@ func TestEmailSMTP(t *testing.T) {
 	n := notifier(t)
 	port, got := fakeSMTP(t)
 	ctx := context.Background()
-	_, err := n.SetConfig(ctx, Config{Email: &EmailConfig{Provider: "smtp", From: "Passify <alerts@example.com>", To: []string{"me@example.com"},
+	_, err := n.SetConfig(ctx, Config{Email: &EmailConfig{Provider: "smtp", From: "Boatyard <alerts@example.com>", To: []string{"me@example.com"},
 		SMTP: &SMTPConfig{Host: "127.0.0.1", Port: port, Security: "none", Username: "u", Password: "p"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestEmailSMTP(t *testing.T) {
 		t.Fatalf("%v %+v", err, res)
 	}
 	tr := <-got
-	for _, want := range []string{"AUTH PLAIN", "MAIL FROM:<alerts@example.com>", "RCPT TO:<me@example.com>", "Subject: [Passify] Passify test notification", "Content-Transfer-Encoding: base64"} {
+	for _, want := range []string{"AUTH PLAIN", "MAIL FROM:<alerts@example.com>", "RCPT TO:<me@example.com>", "Subject: [Boatyard] Boatyard test notification", "Content-Transfer-Encoding: base64"} {
 		if !strings.Contains(tr, want) {
 			t.Errorf("missing %q in\n%s", want, tr)
 		}
@@ -268,7 +268,7 @@ func TestEmailResend(t *testing.T) {
 	}
 	json.Unmarshal([]byte(hook.body[0]), &body)
 	if hook.reqs[0].Header.Get("Authorization") != "Bearer re_123" || body.From != "alerts@example.com" || body.To[0] != "me@example.com" ||
-		!strings.HasPrefix(body.Subject, "[Passify] ") || body.Text == "" {
+		!strings.HasPrefix(body.Subject, "[Boatyard] ") || body.Text == "" {
 		t.Fatalf("resend request %v %+v", hook.reqs[0].Header, body)
 	}
 }

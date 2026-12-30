@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // memS3 is an in-memory bucket "b" speaking enough of the S3 API for
@@ -72,7 +72,7 @@ func (m *memS3) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Storage locations, Passify's own backups, app backup policies, the key,
+// Storage locations, Boatyard's own backups, app backup policies, the key,
 // downloads, restores that can't happen and restore drills.
 func TestBackupsFlow(t *testing.T) {
 	f := fullServer(t)
@@ -104,7 +104,7 @@ func TestBackupsFlow(t *testing.T) {
 		t.Fatalf("locations %+v", list)
 	}
 
-	// Passify's own backups go there too.
+	// Boatyard's own backups go there too.
 	var bv backupsView
 	f.want(200, "PUT", "/api/v1/backups/system", map[string]any{"enabled": true, "hour": 3, "keepLocal": 3, "keepDays": 30, "storage": saved.ID}, &bv)
 	f.want(400, "PUT", "/api/v1/backups/system", map[string]any{"enabled": true, "hour": 30}, nil)
@@ -155,7 +155,7 @@ func TestBackupsFlow(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(run, "data.pfyb"), []byte("sealed"), 0o600)
 	rec := f.raw("GET", "/api/v1/backups/system/runs/20261213-030000/files/data.pfyb", "tok_full", nil, nil)
-	if rec.Code != 200 || rec.Body.String() != "sealed" || !strings.Contains(rec.Header().Get("Content-Disposition"), "passify-system-20261213-030000") {
+	if rec.Code != 200 || rec.Body.String() != "sealed" || !strings.Contains(rec.Header().Get("Content-Disposition"), "boatyard-system-20261213-030000") {
 		t.Errorf("download: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
 	}
 
@@ -223,7 +223,7 @@ func TestSystemSettings(t *testing.T) {
 
 	f.want(400, "PUT", "/api/v1/system/auto-update", map[string]any{"enabled": false, "hour": 25}, nil)
 	f.want(200, "PUT", "/api/v1/system/auto-update", map[string]any{"enabled": false, "hour": 4}, nil)
-	// Turning it on needs a passifyd that can update itself.
+	// Turning it on needs a boatyard-server that can update itself.
 	oldSU := selfUpdatable
 	t.Cleanup(func() { selfUpdatable = oldSU })
 	selfUpdatable = func() (bool, string) { return false, "not under systemd" }
@@ -237,7 +237,7 @@ func TestSystemSettings(t *testing.T) {
 	}
 
 	f.want(400, "PUT", "/api/v1/system/release-repo", map[string]any{"repo": "not/a/repo"}, nil)
-	f.want(200, "PUT", "/api/v1/system/release-repo", map[string]any{"repo": "acme/passify"}, nil)
+	f.want(200, "PUT", "/api/v1/system/release-repo", map[string]any{"repo": "acme/boatyard"}, nil)
 	f.want(200, "PUT", "/api/v1/system/release-repo", map[string]any{"repo": ""}, nil)
 	if code, _ := f.do("GET", "/api/v1/system/release", nil, nil); code >= 500 && code != 502 {
 		t.Errorf("release: %d", code)

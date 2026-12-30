@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"passify"
+	"boatyard"
 )
 
 const sample = `# What's new
@@ -52,13 +52,13 @@ func TestSections(t *testing.T) {
 
 // The file in the repository: every section dated, not empty, newest first.
 func TestChangelogFile(t *testing.T) {
-	all := Parse(passify.Changelog)
+	all := Parse(boatyard.Changelog)
 	if len(all) == 0 || all[len(all)-1].Version != "1.0.0" {
 		t.Fatalf("%d sections; they go back to 1.0.0", len(all))
 	}
 	// "## 2.0.0 (draft)" is no section yet: nobody sees it, and it can't be
 	// released before it has its date.
-	released := regexp.MustCompile(`(?m)^## [\d.]+ \(draft\)$`).ReplaceAllString(passify.Changelog, "")
+	released := regexp.MustCompile(`(?m)^## [\d.]+ \(draft\)$`).ReplaceAllString(boatyard.Changelog, "")
 	if n := len(regexp.MustCompile(`(?m)^## `).FindAllString(released, -1)); n != len(all) {
 		t.Errorf("%d headings but %d sections: a heading isn't \"## 1.2.3 (2026-01-31)\"", n, len(all))
 	}
@@ -66,7 +66,7 @@ func TestChangelogFile(t *testing.T) {
 		if s.Date == "" {
 			t.Errorf("%s has no date", s.Version)
 		}
-		if _, err := For(passify.Changelog, s.Version); err != nil {
+		if _, err := For(boatyard.Changelog, s.Version); err != nil {
 			t.Error(err)
 		}
 		if i > 0 && !Newer(all[i-1].Version, s.Version) {

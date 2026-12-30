@@ -41,12 +41,12 @@ type Link struct {
 func Up(key wgtypes.Key, log *slog.Logger) (*Link, error) {
 	l := &Link{key: key, log: log, endpoints: map[wgtypes.Key]string{}}
 	if _, err := net.InterfaceByName(Interface); err == nil {
-		// Left by an earlier run: the kernel kind outlives passifyd.
+		// Left by an earlier run: the kernel kind outlives boatyard-server.
 		l.mode = "kernel"
 	} else if err := ip("link", "add", Interface, "type", "wireguard"); err == nil {
 		l.mode = "kernel"
 	} else {
-		log.Info("kernel WireGuard not available, using WireGuard in passifyd", "err", err)
+		log.Info("kernel WireGuard not available, using WireGuard in boatyard-server", "err", err)
 		if err := l.userspace(); err != nil {
 			return nil, fmt.Errorf("start WireGuard: %w", err)
 		}
@@ -97,7 +97,7 @@ func (l *Link) Mode() string { return l.mode }
 func (l *Link) PublicKey() string { return l.key.PublicKey().String() }
 
 // Close takes a userspace interface down; a kernel one stays, so a
-// restart of passifyd doesn't cut the mesh.
+// restart of boatyard-server doesn't cut the mesh.
 func (l *Link) Close() {
 	if l.dev != nil {
 		_ = l.uapi.Close()

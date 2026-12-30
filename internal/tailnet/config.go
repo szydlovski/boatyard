@@ -1,5 +1,5 @@
-// Package tailnet makes Passify a device on the owner's Tailscale network.
-// It runs inside passifyd (no tailscaled, no change to the server's own
+// Package tailnet makes Boatyard a device on the owner's Tailscale network.
+// It runs inside boatyard-server (no tailscaled, no change to the server's own
 // network) and does three things: it dials devices there (backups, and the
 // apps that may), and answers there for the panel and for private services,
 // each as a device of its own. Off unless someone turns it on.
@@ -15,24 +15,24 @@ import (
 	"slices"
 	"strings"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 const (
 	keyConfig = "tailscale"
 	keyNames  = "tailscale.names"
-	// DefaultTag is what devices are tagged with when Passify itself makes
+	// DefaultTag is what devices are tagged with when Boatyard itself makes
 	// their keys, so that one access rule covers them all.
-	DefaultTag = "tag:passify"
+	DefaultTag = "tag:boatyard"
 )
 
-// Config is how Passify joins the network.
+// Config is how Boatyard joins the network.
 type Config struct {
 	Enabled bool `json:"enabled"`
 	// Hostname is this server's device name.
 	Hostname string `json:"hostname"`
 	// Key signs devices in: an auth key, or an OAuth client secret with
-	// which Passify makes auth keys itself. Without one a person opens a
+	// which Boatyard makes auth keys itself. Without one a person opens a
 	// sign-in link for every device.
 	Key string `json:"key,omitempty"`
 	// Tags for the devices, with an OAuth client secret only.
@@ -102,28 +102,28 @@ func (c Config) Validate() error {
 		return errors.New("the key must start with tskey-auth- or tskey-client-")
 	}
 	if strings.HasPrefix(c.Key, "tskey-api-") {
-		return errors.New("that is an API access token; Passify needs an OAuth client secret (tskey-client-…) or an auth key (tskey-auth-…)")
+		return errors.New("that is an API access token; Boatyard needs an OAuth client secret (tskey-client-…) or an auth key (tskey-auth-…)")
 	}
 	for _, t := range c.Tags {
 		if !tagRe.MatchString(t) {
-			return fmt.Errorf("%q is not a tag; tags look like tag:passify", t)
+			return fmt.Errorf("%q is not a tag; tags look like tag:boatyard", t)
 		}
 	}
 	return c.validateDomains()
 }
 
-// DefaultHostname is passify-<this server's name>.
+// DefaultHostname is boatyard-<this server's name>.
 func DefaultHostname() string {
 	h, _ := os.Hostname()
 	h, _, _ = strings.Cut(strings.ToLower(h), ".")
 	h = strings.Trim(regexp.MustCompile(`[^a-z0-9-]+`).ReplaceAllString(h, "-"), "-")
-	if h == "" || h == "localhost" || strings.HasPrefix(h, "passify") {
-		if hostnameRe.MatchString(h) && strings.HasPrefix(h, "passify") {
+	if h == "" || h == "localhost" || strings.HasPrefix(h, "boatyard") {
+		if hostnameRe.MatchString(h) && strings.HasPrefix(h, "boatyard") {
 			return h
 		}
-		return "passify"
+		return "boatyard"
 	}
-	h = "passify-" + h
+	h = "boatyard-" + h
 	if len(h) > 63 {
 		h = strings.TrimRight(h[:63], "-")
 	}

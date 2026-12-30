@@ -7,19 +7,19 @@ import (
 	"net"
 	"strings"
 
-	"passify/internal/dns"
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/dns"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
-// The panel can have a domain of its own: Caddy routes it to passifyd on
+// The panel can have a domain of its own: Caddy routes it to boatyard-server on
 // the host, and DNS (or the tunnel) treats it like any service's domain.
 
 const (
 	keyPanelHost = "system.panelHost"
 	// PanelServiceID marks the panel's route and DNS record.
 	PanelServiceID = "passify"
-	// hostGateway is how the proxy container reaches passifyd on the host.
+	// hostGateway is how the proxy container reaches boatyard-server on the host.
 	hostGateway = "host.docker.internal"
 )
 
@@ -32,20 +32,20 @@ func (e *Engine) PanelHost(ctx context.Context) string {
 	return string(b)
 }
 
-// PanelReachable says whether the proxy can reach passifyd. The proxy runs
-// in a container, so loopback alone isn't enough: passifyd needs its proxy
-// listener on the Docker bridge (PASSIFY_PROXY_LISTEN), or a main listener
+// PanelReachable says whether the proxy can reach boatyard-server. The proxy runs
+// in a container, so loopback alone isn't enough: boatyard-server needs its proxy
+// listener on the Docker bridge (BOATYARD_PROXY_LISTEN), or a main listener
 // on more than loopback.
 func (e *Engine) PanelReachable() error {
 	if e.cfg.ProxyListen != "" {
 		return nil
 	}
 	if _, _, err := net.SplitHostPort(e.cfg.Listen); err != nil {
-		return fmt.Errorf("can't tell where passifyd listens (%q)", e.cfg.Listen)
+		return fmt.Errorf("can't tell where boatyard-server listens (%q)", e.cfg.Listen)
 	}
 	if isLoopback(e.cfg.Listen) {
-		return errors.New("passifyd listens on " + e.cfg.Listen + " only and has no proxy listener on the Docker bridge; " +
-			"check that Docker's default bridge network exists, or set PASSIFY_PROXY_LISTEN=<bridge-ip>:7171, then restart passify")
+		return errors.New("boatyard-server listens on " + e.cfg.Listen + " only and has no proxy listener on the Docker bridge; " +
+			"check that Docker's default bridge network exists, or set BOATYARD_PROXY_LISTEN=<bridge-ip>:7171, then restart boatyard")
 	}
 	return nil
 }

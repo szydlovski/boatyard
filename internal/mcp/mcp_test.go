@@ -14,10 +14,10 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
-// fakeAPI records requests and answers a tiny slice of Passify's API.
+// fakeAPI records requests and answers a tiny slice of Boatyard's API.
 type fakeAPI struct {
 	mu      sync.Mutex
 	reqs    []string          // "METHOD path?query"
@@ -130,7 +130,7 @@ func setupWait(t *testing.T, maxWait time.Duration) (*sdk.ClientSession, *fakeAP
 	hs := httptest.NewServer(api)
 	t.Cleanup(hs.Close)
 
-	srv := sdk.NewServer(&sdk.Implementation{Name: "passify", Version: Version}, nil)
+	srv := sdk.NewServer(&sdk.Implementation{Name: "boatyard", Version: Version}, nil)
 	(&tools{c: &Client{BaseURL: hs.URL, Token: "test-token"}, poll: 5 * time.Millisecond, maxWait: maxWait}).register(srv)
 	st, ct := sdk.NewInMemoryTransports()
 	ctx := context.Background()

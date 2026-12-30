@@ -18,7 +18,7 @@ export function Overview() {
   const svcs = services.data ?? [];
   const deployed = svcs.filter((s) => s.deployedRevision > 0);
   const running = deployed.filter((s) => s.status.state === "running").length;
-  // The server works out what needs attention: the MCP overview and Passify
+  // The server works out what needs attention: the MCP overview and Boatyard
   // Bridge show the same list.
   const items = (needs.data ?? []).filter((x) => x.level !== "hint");
   const live = svcs.filter((s) => s.activeOperationId);

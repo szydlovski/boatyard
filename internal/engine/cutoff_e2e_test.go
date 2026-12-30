@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func docker(t *testing.T, args ...string) string {
@@ -23,7 +23,7 @@ func docker(t *testing.T, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// Passify ends in the middle of an operation: at its next start the version
+// Boatyard ends in the middle of an operation: at its next start the version
 // that worked serves, and nothing else is left.
 func TestE2ECutOff(t *testing.T) {
 	image(t, "postgres:16-alpine")
@@ -33,7 +33,7 @@ func TestE2ECutOff(t *testing.T) {
 	s := b.deploy("db", pgService("app", "16-alpine", ""))
 	good := b.e.Live(s.ID)
 
-	// again starts Passify anew after an operation of a kind was cut off.
+	// again starts Boatyard anew after an operation of a kind was cut off.
 	again := func(kind string) *upgradeBench {
 		t.Helper()
 		if _, _, err := b.e.st.InsertOp(ctx, store.Operation{ID: store.NewID("op"), ServiceID: s.ID, Kind: kind, State: "running", CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)}, ""); err != nil {

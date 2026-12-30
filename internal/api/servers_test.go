@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/agent"
-	"passify/internal/mesh"
+	"boatyard/internal/agent"
+	"boatyard/internal/mesh"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -110,7 +110,7 @@ func TestServersLifecycle(t *testing.T) {
 	}
 	f.want(200, "GET", "/api/v1/servers/"+id+"/metrics?range=1h", nil, &m)
 	// Only the 15 s sample from the last hour was kept: not the one at a
-	// resolution Passify doesn't store, nor the one from the future.
+	// resolution Boatyard doesn't store, nor the one from the future.
 	if m.Range != "1h" || len(m.Points) != 1 || m.Points[0].CPU != 12 {
 		t.Errorf("metrics %+v, want the one sample at 12%% CPU", m)
 	}

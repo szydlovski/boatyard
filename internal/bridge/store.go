@@ -10,9 +10,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"passify/internal/report"
-	"passify/internal/secret"
-	"passify/internal/settings"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
 )
 
 // Store keeps everything in one SQLite file. Times are unix milliseconds,

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/report"
-	"passify/internal/secret"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
 )
 
 func capTestStore(t *testing.T) *Store {

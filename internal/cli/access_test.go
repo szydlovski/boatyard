@@ -8,7 +8,7 @@ import (
 func TestAccessUsage(t *testing.T) {
 	for _, w := range []string{"registries add <host> --username", "tokens create <name> <service>", "--image <ref>"} {
 		if !strings.Contains(usage, w) {
-			t.Errorf("passify help doesn't mention %q", w)
+			t.Errorf("boatyard help doesn't mention %q", w)
 		}
 	}
 }

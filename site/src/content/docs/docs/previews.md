@@ -16,7 +16,7 @@ Turn them on from the project's **Settings → Set up previews** (the **Previews
 - GitHub gets a **deployment** with a View deployment button, and **one comment**, kept up to date, listing the addresses.
 - Pushing to the branch redeploys. Closing or merging removes the preview and its data.
 
-A pull request that edits [`passify.json`](/docs/stack-file/) gets a preview with the edit applied.
+A pull request that edits [`boatyard.json`](/docs/stack-file/) gets a preview with the edit applied.
 
 ### Rules per project
 

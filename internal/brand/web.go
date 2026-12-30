@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/settings"
+	"boatyard/internal/settings"
 )
 
 // View is an Appearance for clients.
@@ -20,7 +20,7 @@ type View struct {
 	Appearance
 	Themes []string `json:"themes"`
 	// IconURL is where the icon is served, with a version so browsers
-	// pick up a new one; "" while the instance uses the Passify icon.
+	// pick up a new one; "" while the instance uses the Boatyard icon.
 	IconURL string `json:"iconUrl,omitempty"`
 }
 
@@ -130,8 +130,8 @@ func brandIndex(raw []byte, v View) []byte {
 	name := html.EscapeString(a.Name)
 	attrs := fmt.Sprintf(` data-theme="%s" style="%s"`, a.Theme, html.EscapeString(cssVars(a)))
 	out := bytes.Replace(raw, []byte(`<html lang="en"`), []byte(`<html lang="en"`+attrs), 1)
-	out = bytes.Replace(out, []byte(`<title>Passify</title>`), []byte(`<title>`+name+`</title>`), 1)
-	out = bytes.Replace(out, []byte(`content="Passify"`), []byte(`content="`+name+`"`), 1)
+	out = bytes.Replace(out, []byte(`<title>Boatyard</title>`), []byte(`<title>`+name+`</title>`), 1)
+	out = bytes.Replace(out, []byte(`content="Boatyard"`), []byte(`content="`+name+`"`), 1)
 	out = bytes.Replace(out, []byte(`name="theme-color" content="#0D0E10"`), []byte(`name="theme-color" content="`+Background[a.Theme]+`"`), 1)
 	if Light[a.Theme] {
 		out = bytes.Replace(out, []byte(`name="color-scheme" content="dark"`), []byte(`name="color-scheme" content="light"`), 1)
@@ -153,7 +153,7 @@ func brandIndex(raw []byte, v View) []byte {
 		}
 	}
 	js, _ := json.Marshal(v)
-	tag := []byte(`<script type="application/json" id="passify-appearance">` + strings.ReplaceAll(string(js), "<", `<`) + `</script>`)
+	tag := []byte(`<script type="application/json" id="boatyard-appearance">` + strings.ReplaceAll(string(js), "<", `<`) + `</script>`)
 	return bytes.Replace(out, []byte(`</head>`), append(tag, []byte("\n  </head>")...), 1)
 }
 

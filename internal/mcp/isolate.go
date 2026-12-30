@@ -19,13 +19,13 @@ import (
 	"time"
 )
 
-// Scripts that run inside passifyd (the MCP server it serves over HTTP)
+// Scripts that run inside boatyard-server (the MCP server it serves over HTTP)
 // run in a child process with a memory cap, so a script that allocates
 // without end stops itself, not the daemon. The child has no token and no
 // network of its own: every API call it makes comes back here as a
 // request, and this process makes it with the caller's token.
 
-// ScriptChildArg is the argument passifyd runs a script child with.
+// ScriptChildArg is the argument boatyard-server runs a script child with.
 const ScriptChildArg = "__run-script"
 
 // scriptMemory caps a script child's heap; scriptDataLimit is the hard
@@ -95,7 +95,7 @@ func (t *tools) runIsolated(ctx context.Context, in scriptIn) (ScriptResult, err
 	if err != nil {
 		return ScriptResult{}, err
 	}
-	// Nothing of passifyd's environment (tokens, keys) goes along.
+	// Nothing of boatyard-server's environment (tokens, keys) goes along.
 	cmd.Env = append(scriptChildEnv(cmd.Env), "PATH="+os.Getenv("PATH"))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -163,12 +163,12 @@ func outOfMemory(stderr string) bool {
 	return false
 }
 
-// scriptChildEnv keeps a test's own markers (PASSIFY_SCRIPT_CHILD) and
+// scriptChildEnv keeps a test's own markers (BOATYARD_SCRIPT_CHILD) and
 // nothing else.
 func scriptChildEnv(env []string) []string {
 	var out []string
 	for _, kv := range env {
-		if strings.HasPrefix(kv, "PASSIFY_SCRIPT_CHILD=") {
+		if strings.HasPrefix(kv, "BOATYARD_SCRIPT_CHILD=") {
 			out = append(out, kv)
 		}
 	}

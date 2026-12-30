@@ -1,6 +1,6 @@
-import { test, expect, token, dialog, statusOf, visit } from "./passify";
+import { test, expect, token, dialog, statusOf, visit } from "./boatyard";
 
-// Runs before every other file, on a Passify nobody has used.
+// Runs before every other file, on a Boatyard nobody has used.
 test("from the first sign-in to a running service", async ({ page, request, allowed }) => {
   allowed.push(/status of 401/); // the wrong token below
   await page.goto("/");

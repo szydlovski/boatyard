@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"time"
 
-	"passify/internal/backup"
+	"boatyard/internal/backup"
 )
 
 // Storage locations: buckets, mounted folders and SFTP servers, defined once
-// and picked by Passify's own backups and by app backups. Secrets never leave
+// and picked by Boatyard's own backups and by app backups. Secrets never leave
 // the server.
 
 type sftpView struct {

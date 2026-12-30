@@ -92,7 +92,7 @@ function Join({ v }: { v: Tailscale }) {
 }
 
 function KeyField({ v, value, onChange }: { v: Tailscale; value: string; onChange: (k: string) => void }) {
-  const tag = v.tags?.[0] ?? "tag:passify";
+  const tag = v.tags?.[0] ?? "tag:boatyard";
   return (
     <>
       <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 13, display: "flex", flexDirection: "column", gap: 4 }}>
@@ -115,7 +115,7 @@ function ThisServer({ v }: { v: Tailscale }) {
   const leave = () => ask({
     title: "Disconnect from Tailscale?", confirmLabel: "Disconnect", busyLabel: "Disconnecting", danger: true,
     body: <>
-      This server and its private services sign out, and Passify forgets the key. They stay listed as expired under Machines in Tailscale until you remove them there.
+      This server and its private services sign out, and Boatyard forgets the key. They stay listed as expired under Machines in Tailscale until you remove them there.
       {v.reach.length > 0 && <> These stop working: {[...new Set(v.reach.map((r) => r.from))].join(", ")}.</>}
       {v.services.length > 0 && <> Private addresses of {v.services.map((s) => s.service).join(", ")} stop answering.</>}
       {v.domains.length > 0 && <> These domains stop answering: {v.domains.map((d) => d.host).join(", ")}.</>}
@@ -175,7 +175,7 @@ function Domains({ v }: { v: Tailscale }) {
   const devices: DeviceDomain[] = v.domains.filter((d) => d.device).map((d) => ({ host: d.host, device: d.device!, port: d.port!, ...(d.deviceHttps ? { https: true } : {}) }));
   const remove = (host: string) => void ask({
     title: `Remove ${host}?`, confirmLabel: "Remove", busyLabel: "Removing", danger: true,
-    body: <>It stops answering, and Passify removes the DNS record it made for it.</>,
+    body: <>It stops answering, and Boatyard removes the DNS record it made for it.</>,
     run: async () => { if (!await save({ domains: devices.filter((d) => d.host !== host) })) throw new Error("It wasn't removed"); },
   });
   const change = (x: Partial<DeviceDomain>) => setAdd((d) => ({ ...(d ?? none), ...x }));
@@ -184,7 +184,7 @@ function Domains({ v }: { v: Tailscale }) {
       <div className="card-head">
         <div>
           <div className="card-title">Domains only your devices open</div>
-          <div className="muted" style={{ fontSize: 13 }}>They point at this server's address here, and Passify passes visits on. For a service, add the domain on its Domains page; for another device, such as a NAS, add it here.</div>
+          <div className="muted" style={{ fontSize: 13 }}>They point at this server's address here, and Boatyard passes visits on. For a service, add the domain on its Domains page; for another device, such as a NAS, add it here.</div>
         </div>
         {!add && <button type="button" className="btn sm" onClick={() => setAdd(none)}><Icon name="plus" size={13} /> Domain for a device</button>}
       </div>
@@ -248,14 +248,14 @@ function Rules({ v }: { v: Tailscale }) {
     <div className="card card-pad">
       <div>
         <div className="card-title">Keep a hacked server out of your home</div>
-        <div className="muted" style={{ fontSize: 13 }}>Tailscale lets every device reach every other one until you say otherwise. With these rules, whoever breaks into this server still only reaches what Passify needs.</div>
+        <div className="muted" style={{ fontSize: 13 }}>Tailscale lets every device reach every other one until you say otherwise. With these rules, whoever breaks into this server still only reaches what Boatyard needs.</div>
       </div>
       {v.reach.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, display: "flex", flexDirection: "column", gap: 4 }}>
           {v.reach.map((r, i) => <li key={i}>{r.from} → <span className="mono">{r.device}:{r.port}</span>{!r.known && <span style={{ color: "var(--warn)" }}> · not on the network</span>}</li>)}
         </ul>
       )}
-      {!tagged && <div className="notice"><div className="notice-title">These rules need the tag</div><div className="muted" style={{ fontSize: 13 }}>This server signed in as you, so Tailscale treats it like your own laptop. Add the tag <span className="mono">{v.tags?.[0] ?? "tag:passify"}</span> to it under <Out to={ADMIN + "/machines"}>Machines</Out> (Edit ACL tags), or disconnect and join with an OAuth client.</div></div>}
+      {!tagged && <div className="notice"><div className="notice-title">These rules need the tag</div><div className="muted" style={{ fontSize: 13 }}>This server signed in as you, so Tailscale treats it like your own laptop. Add the tag <span className="mono">{v.tags?.[0] ?? "tag:boatyard"}</span> to it under <Out to={ADMIN + "/machines"}>Machines</Out> (Edit ACL tags), or disconnect and join with an OAuth client.</div></div>}
       <div className="diff code" style={{ whiteSpace: "pre", maxHeight: 320, overflow: "auto" }}>{v.policy}</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" className="btn sm" onClick={() => copyText(v.policy).then(() => toast({ title: "Copied" }))}><Icon name="copy" size={13} /> Copy</button>
@@ -289,7 +289,7 @@ function KeyCard({ v }: { v: Tailscale }) {
       {open && (
         <form style={{ display: "flex", flexDirection: "column", gap: 14 }} onSubmit={(e) => { e.preventDefault(); void save({ ...(key ? { key } : {}), tags: list }, "Saved").then((ok) => { if (ok) setOpen(false); }); }}>
           <KeyField v={v} value={key} onChange={setKey} />
-          <label className="field"><span>Tags</span><input className="input mono" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="tag:passify" style={{ maxWidth: 360 }} />
+          <label className="field"><span>Tags</span><input className="input mono" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="tag:boatyard" style={{ maxWidth: 360 }} />
             <small>The OAuth client's own. What has joined already keeps its tags until you disconnect.</small></label>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" className="btn primary" disabled={busy || (!key && list.join() === (v.tags ?? []).join())}>Save</button>
@@ -306,7 +306,7 @@ function Devices({ v }: { v: Tailscale }) {
     <div className="card card-pad">
       <div>
         <div className="card-title">Devices this server sees</div>
-        <div className="muted" style={{ fontSize: 13 }}>Use the names anywhere in Passify, for example as the host of a <Link to="/settings/backups">backup location</Link>.</div>
+        <div className="muted" style={{ fontSize: 13 }}>Use the names anywhere in Boatyard, for example as the host of a <Link to="/settings/backups">backup location</Link>.</div>
       </div>
       {v.devices.length === 0 && <div className="muted" style={{ fontSize: 13 }}>None. If you wrote access rules, one has to let this server reach the device.</div>}
       {v.devices.map((d) => (

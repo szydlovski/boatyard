@@ -1,4 +1,4 @@
-// Package mcp is Passify's MCP server: a thin client of the HTTP API that
+// Package mcp is Boatyard's MCP server: a thin client of the HTTP API that
 // gives agents a dozen typed tools for everyday deploy work, plus search and
 // call over every API route so nothing is out of reach.
 package mcp
@@ -19,7 +19,7 @@ import (
 // through this server.
 const DefaultActor = "Claude via MCP"
 
-// Client talks to one Passify daemon.
+// Client talks to one Boatyard daemon.
 type Client struct {
 	BaseURL string // e.g. http://127.0.0.1:7171
 	Token   string // API bearer token
@@ -40,7 +40,7 @@ type Response struct {
 	Body        []byte
 }
 
-// APIError is a non-2xx answer in Passify's error shape.
+// APIError is a non-2xx answer in Boatyard's error shape.
 type APIError struct {
 	Status  int
 	Code    string `json:"code"`
@@ -50,7 +50,7 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string {
-	s := fmt.Sprintf("passify API %d %s: %s", e.Status, e.Code, e.Message)
+	s := fmt.Sprintf("boatyard API %d %s: %s", e.Status, e.Code, e.Message)
 	if e.Hint != "" {
 		s += " (hint: " + e.Hint + ")"
 	}
@@ -102,7 +102,7 @@ func (c *Client) Do(ctx context.Context, method, path string, query url.Values, 
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("cannot reach Passify at %s: %w", c.BaseURL, err)
+		return nil, fmt.Errorf("cannot reach Boatyard at %s: %w", c.BaseURL, err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))

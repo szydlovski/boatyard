@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"passify/internal/brand"
-	"passify/internal/store"
+	"boatyard/internal/brand"
+	"boatyard/internal/store"
 )
 
 // The instance's look: name, icon, theme. Reading it needs no sign-in,
@@ -71,7 +71,7 @@ func (s *Server) deleteIcon(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) look() brand.Web {
-	return brand.Web{Store: s.st, Panel: s.panel, About: ", a Passify server: deploys, services, backups and alerts.", Log: s.log}
+	return brand.Web{Store: s.st, Panel: s.panel, About: ", a Boatyard server: deploys, services, backups and alerts.", Log: s.log}
 }
 
 func (s *Server) brandIcon(w http.ResponseWriter, r *http.Request) error {

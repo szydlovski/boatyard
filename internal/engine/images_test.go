@@ -9,8 +9,8 @@ import (
 
 	dockerimage "github.com/moby/moby/api/types/image"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func TestImageRef(t *testing.T) {
@@ -104,7 +104,7 @@ func TestWhichImagesGo(t *testing.T) {
 			return mergeNoted(all, []notedImage{{Server: server, Service: service, Ref: ref, At: at}})
 		})
 	}
-	note("", "", "caddy:2", old)                                               // Passify's own
+	note("", "", "caddy:2", old)                                               // Boatyard's own
 	note("", "", "vector:1", old)                                              // downloaded once, nobody's now
 	note("", "", "vector:2", time.Now())                                       // a deploy may be about to start it
 	note("srv_2", "", "elsewhere:1", old)                                      // downloaded, but on another server
@@ -123,7 +123,7 @@ func TestWhichImagesGo(t *testing.T) {
 	list = append(list,
 		dockerimage.Summary{ID: "id-pinned", RepoDigests: []string{"acme/web@sha256:" + strings.Repeat("a", 64)}},
 		dockerimage.Summary{ID: "id-dangling", RepoTags: []string{"<none>:<none>"}},
-		// It has a name that isn't Passify's too: only Passify's goes.
+		// It has a name that isn't Boatyard's too: only Boatyard's goes.
 		dockerimage.Summary{ID: "id-two", RepoTags: []string{"vector:0", "mine:1"}})
 	note("", "", "vector:0", old)
 

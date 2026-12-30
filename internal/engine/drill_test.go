@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestDrillServerUsesTheDatabasesImage(t *testing.T) {

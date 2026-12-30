@@ -32,10 +32,10 @@ usermod -aG incus-admin "$RUNNER_USER"
 
 echo "▸ Loading WireGuard"
 modprobe wireguard
-echo wireguard > /etc/modules-load.d/passify-e2e.conf
+echo wireguard > /etc/modules-load.d/boatyard-e2e.conf
 
 echo "▸ Letting incusbr0 through Docker's firewall"
-cat > /usr/local/sbin/passify-e2e-forward <<'SH'
+cat > /usr/local/sbin/boatyard-e2e-forward <<'SH'
 #!/bin/sh
 # Accept forwarded traffic to and from Incus's bridge ahead of Docker's
 # FORWARD drop policy (scripts/e2e-fresh/setup-host.sh).
@@ -43,24 +43,24 @@ iptables -N DOCKER-USER 2>/dev/null || true
 iptables -C DOCKER-USER -i incusbr0 -j ACCEPT 2>/dev/null || iptables -I DOCKER-USER -i incusbr0 -j ACCEPT
 iptables -C DOCKER-USER -o incusbr0 -j ACCEPT 2>/dev/null || iptables -I DOCKER-USER -o incusbr0 -j ACCEPT
 SH
-chmod 0755 /usr/local/sbin/passify-e2e-forward
-cat > /etc/systemd/system/passify-e2e-forward.service <<'UNIT'
+chmod 0755 /usr/local/sbin/boatyard-e2e-forward
+cat > /etc/systemd/system/boatyard-e2e-forward.service <<'UNIT'
 [Unit]
-Description=Let Incus containers through Docker's FORWARD policy (Passify e2e)
+Description=Let Incus containers through Docker's FORWARD policy (Boatyard e2e)
 After=docker.service incus.service
 PartOf=docker.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/sbin/passify-e2e-forward
+ExecStart=/usr/local/sbin/boatyard-e2e-forward
 
 [Install]
 WantedBy=multi-user.target docker.service
 UNIT
 systemctl daemon-reload
-systemctl enable --now passify-e2e-forward.service >/dev/null
-systemctl restart passify-e2e-forward.service
+systemctl enable --now boatyard-e2e-forward.service >/dev/null
+systemctl restart boatyard-e2e-forward.service
 
 echo "▸ Restarting the Actions runner (new group)"
 systemctl list-units --type=service --no-legend 'actions.runner.*' | awk '{print $1}' | while read -r u; do

@@ -22,7 +22,7 @@ func holds(t *testing.T, path, want string) {
 }
 
 func TestSwap(t *testing.T) {
-	exe := filepath.Join(t.TempDir(), "passifyd")
+	exe := filepath.Join(t.TempDir(), "boatyard-server")
 	write(t, exe, "one")
 	write(t, exe+".new", "two")
 	write(t, exe+".prev", "zero")
@@ -40,7 +40,7 @@ func TestSwap(t *testing.T) {
 // Whatever step fails, the program is in its place.
 func TestSwapFails(t *testing.T) {
 	for _, block := range []string{".new", ".prev", ".pending"} {
-		exe := filepath.Join(t.TempDir(), "passifyd")
+		exe := filepath.Join(t.TempDir(), "boatyard-server")
 		write(t, exe, "one")
 		if block != ".new" {
 			write(t, exe+".new", "two")
@@ -60,7 +60,7 @@ func TestSwapFails(t *testing.T) {
 // before it. The rollback unit only sees versions that fail within seconds.
 func TestGiveUp(t *testing.T) {
 	setUp := func(pending string) string {
-		exe := filepath.Join(t.TempDir(), "passifyd")
+		exe := filepath.Join(t.TempDir(), "boatyard-server")
 		write(t, exe, "new")
 		write(t, exe+".prev", "old")
 		if pending != "" {

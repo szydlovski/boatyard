@@ -104,7 +104,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
   }, [s.id, dirty, draft]);
 
   const reset = () => rebase(s);
-  // An environment managed by its passify.json changes in the file: the
+  // An environment managed by its boatyard.json changes in the file: the
   // settings show read-only (the server refuses edits anyway).
   const lock = useFileLock(s);
   // Read-only sign-ins see the same settings, greyed out.

@@ -1,4 +1,4 @@
-// Package store keeps Passify's state in one SQLite file.
+// Package store keeps Boatyard's state in one SQLite file.
 package store
 
 import (
@@ -15,9 +15,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"passify/internal/secret"
-	"passify/internal/settings"
-	"passify/internal/spec"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
+	"boatyard/internal/spec"
 )
 
 var (
@@ -130,7 +130,7 @@ func Open(path string, box *secret.Box) (*Store, error) {
 	return s, nil
 }
 
-// endLater ends the operations that ended with Passify when there is no room
+// endLater ends the operations that ended with Boatyard when there is no room
 // to write that down yet.
 func (s *Store) endLater() {
 	ctx := context.Background()
@@ -151,11 +151,11 @@ func (s *Store) endLater() {
 	}
 }
 
-// interrupted is the error of operations that ended with Passify itself.
+// interrupted is the error of operations that ended with Boatyard itself.
 const interrupted = "interrupted: daemon restarted"
 
 // InterruptedOps are the last operations of services (not counting cron
-// jobs), where Passify ended before they did, or that failed and are of the
+// jobs), where Boatyard ended before they did, or that failed and are of the
 // kind retry.
 func (s *Store) InterruptedOps(ctx context.Context, retry string) ([]Operation, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+opCols+` FROM operations o WHERE (state='failed' AND (error=? OR kind=?) OR id IN (SELECT value FROM json_each(?)))
@@ -223,12 +223,12 @@ type Environment struct {
 	Stack *Stack `json:"stack,omitempty"`
 }
 
-// Stack links an environment to a stack file (passify.json) and records
+// Stack links an environment to a stack file (boatyard.json) and records
 // the last sync.
 type Stack struct {
 	// Repo and Branch say where the file lives; Path is its path in the
-	// repository (default passify.json). Repo "upload:<id>" is a folder
-	// sent with passify up.
+	// repository (default boatyard.json). Repo "upload:<id>" is a folder
+	// sent with boatyard up.
 	Repo   string `json:"repo"`
 	Branch string `json:"branch,omitempty"`
 	Path   string `json:"path,omitempty"`
@@ -824,7 +824,7 @@ type Operation struct {
 	// one, or site:<build> for a static site.
 	Image string `json:"image,omitempty"`
 	// Output is the last lines a failed deploy's new container printed
-	// before Passify removed it: usually why it didn't start.
+	// before Boatyard removed it: usually why it didn't start.
 	Output []string `json:"output,omitempty"`
 	// DismissedAt is set when someone has seen the failure, so it stops
 	// asking for attention.

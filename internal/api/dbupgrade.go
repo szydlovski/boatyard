@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 // upgradeDatabase: POST /api/v1/services/{id}/database/upgrade
@@ -52,7 +52,7 @@ func (s *Server) upgradeDatabase(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// WatchUpgrades puts right what a stop of Passify, or of the link to a
+// WatchUpgrades puts right what a stop of Boatyard, or of the link to a
 // server, interrupted (database upgrades and moves, deploys, starts and
 // stops), brings a lost proxy back, and deletes old copies whose time is
 // over. Runs until ctx ends.
@@ -144,7 +144,7 @@ func (s *Server) resume(ctx context.Context, id, kind string, job func(context.C
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return
 	}
-	if _, err := s.runner.Start(ctx, ops.Request{ServiceID: id, ProjectID: v.ProjectID, Target: name, Kind: kind, Actor: "Passify", Revision: v.Revision, Brief: kind == engine.CleanUpKind},
+	if _, err := s.runner.Start(ctx, ops.Request{ServiceID: id, ProjectID: v.ProjectID, Target: name, Kind: kind, Actor: "Boatyard", Revision: v.Revision, Brief: kind == engine.CleanUpKind},
 		func(ctx context.Context, rep *ops.Reporter) error { return job(ctx, rep, id) }); err != nil {
 		s.log.Warn(kind, "service", name, "err", err)
 	}

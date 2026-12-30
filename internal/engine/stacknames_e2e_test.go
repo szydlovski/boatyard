@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // addStack deploys a compose stack and removes it after the test.
@@ -62,7 +62,7 @@ const cacheStack = `services:
 `
 
 // TestE2EStacksKeepTheirNames: services of the same name in one environment
-// each get their own stack's connections, and a database of Passify keeps its
+// each get their own stack's connections, and a database of Boatyard keeps its
 // name next to a stack that has one like it.
 func TestE2EStacksKeepTheirNames(t *testing.T) {
 	image(t, "redis:7-alpine")

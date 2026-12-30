@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func TestTailscaleDomains(t *testing.T) {
@@ -103,7 +103,7 @@ func TestTailscaleDomains(t *testing.T) {
 		t.Errorf("rolled back to %+v", old)
 	}
 
-	// An older Passify would open the site at its generated address.
+	// An older Boatyard would open the site at its generated address.
 	lost, err := f.s.lostSettings(ctx, "2.5.0")
 	if err != nil || !strings.Contains(strings.Join(lost, "\n"), "Open to everyone at their generated address, instead of on Tailscale only: acme.production.wiki") ||
 		!strings.Contains(strings.Join(lost, "\n"), "nas.example.com") {
@@ -119,7 +119,7 @@ func TestTailscaleDomains(t *testing.T) {
 	}
 }
 
-// Whoever pushes passify.json can't open to everyone what its owner put on
+// Whoever pushes boatyard.json can't open to everyone what its owner put on
 // Tailscale only.
 func TestFileCantOpenAPrivateDomain(t *testing.T) {
 	f := fullServer(t)

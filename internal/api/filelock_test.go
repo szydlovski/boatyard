@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 func TestFileManagedEnvironmentIsLocked(t *testing.T) {

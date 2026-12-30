@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/agent"
-	"passify/internal/alert"
-	"passify/internal/metrics"
+	"boatyard/internal/agent"
+	"boatyard/internal/alert"
+	"boatyard/internal/metrics"
 )
 
 // wait returns the alerts once n have come.

@@ -94,8 +94,8 @@ export function UpdateCard() {
 }
 
 function title(u: UpdateInfo) {
-  if (u.latest) return <><span className="pill info">New</span> Passify Bridge {u.latest} is available</>;
-  if (u.devBuild) return <><span className="pill info">Unreleased build</span> Passify Bridge {u.current}</>;
-  if (u.error || !u.checkedAt) return <>Passify Bridge {u.current}</>;
-  return <><span className="pill ok">Up to date</span> Passify Bridge {u.current}</>;
+  if (u.latest) return <><span className="pill info">New</span> Boatyard Bridge {u.latest} is available</>;
+  if (u.devBuild) return <><span className="pill info">Unreleased build</span> Boatyard Bridge {u.current}</>;
+  if (u.error || !u.checkedAt) return <>Boatyard Bridge {u.current}</>;
+  return <><span className="pill ok">Up to date</span> Boatyard Bridge {u.current}</>;
 }

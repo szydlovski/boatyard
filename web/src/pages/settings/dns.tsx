@@ -38,7 +38,7 @@ export function DNSCard() {
   const remove = async (c: { id: string; name: string; zones: string[] }) => {
     const ok = await ask({
       title: `Remove ${c.name}?`, danger: true, confirmLabel: "Remove", busyLabel: "Removing",
-      body: <>Passify stops managing DNS in {c.zones.length === 1 ? <span className="mono">{c.zones[0]}</span> : `${c.zones.length} zones`}. Records it already made stay in Cloudflare and keep working; delete them there if you no longer need them.</>,
+      body: <>Boatyard stops managing DNS in {c.zones.length === 1 ? <span className="mono">{c.zones[0]}</span> : `${c.zones.length} zones`}. Records it already made stay in Cloudflare and keep working; delete them there if you no longer need them.</>,
       run: async () => qc.setQueryData(["dns"], await api.removeDNSConnection(c.id)),
     });
     if (ok) toast({ title: "Connection removed" });
@@ -49,12 +49,12 @@ export function DNSCard() {
       <div className="card-head">
         <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           DNS providers
-          <Help>When a deployed service has a domain in a connected zone, Passify creates its record and keeps it pointing here.
-            Passify only changes records it made. Existing records stay untouched until you choose to take one over.</Help>
+          <Help>When a deployed service has a domain in a connected zone, Boatyard creates its record and keeps it pointing here.
+            Boatyard only changes records it made. Existing records stay untouched until you choose to take one over.</Help>
         </div>
         {!adding && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add Cloudflare</button>}
       </div>
-      <div className="muted" style={{ fontSize: 13 }}>Passify keeps DNS records for services' domains in connected zones.</div>
+      <div className="muted" style={{ fontSize: 13 }}>Boatyard keeps DNS records for services' domains in connected zones.</div>
 
       {dns.data.connections.map((c) => (
         <div key={c.id} className="op-row" style={{ gap: 8 }}>
@@ -88,7 +88,7 @@ export function DNSCard() {
           <div className="cf-step">
             <span className="cf-num">2</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-              <div style={{ fontSize: 13 }}>Copy the token Cloudflare shows and paste it here. Passify connects right away.</div>
+              <div style={{ fontSize: 13 }}>Copy the token Cloudflare shows and paste it here. Boatyard connects right away.</div>
               <input className="input mono" type="password" autoComplete="off" value={token} autoFocus={opened}
                 placeholder="Paste the token" aria-label="Cloudflare API token" disabled={busy}
                 onChange={(e) => setToken(e.target.value)}
@@ -114,7 +114,7 @@ export function DNSCard() {
   );
 }
 
-// ZoneRecordsDialog lists every record of a zone, so nothing Passify did
+// ZoneRecordsDialog lists every record of a zone, so nothing Boatyard did
 // (or didn't do) is hidden, and lets you delete records you don't need.
 function ZoneRecordsDialog({ zone, onClose }: { zone: string; onClose: () => void }) {
   const q = useQuery({ queryKey: ["zone", zone], queryFn: () => api.zoneRecords(zone) });
@@ -129,7 +129,7 @@ function ZoneRecordsDialog({ zone, onClose }: { zone: string; onClose: () => voi
     const ok = await ask({
       title: `Delete ${r.type} ${r.name}?`, danger: true, confirmLabel: "Delete record", busyLabel: "Deleting",
       body: <>Removes <span className="mono">{r.type} {r.name} → {r.content}</span> from Cloudflare. Anything using this name stops resolving.
-        {r.managed && " Passify made this record: it comes back on the next DNS check while a service still uses the name."}</>,
+        {r.managed && " Boatyard made this record: it comes back on the next DNS check while a service still uses the name."}</>,
       run: async () => { await api.deleteZoneRecord(zone, r.id); await qc.invalidateQueries({ queryKey: ["zone", zone] }); },
     });
     if (ok) toast({ title: "Record deleted", body: `${r.type} ${r.name}` });
@@ -150,7 +150,7 @@ function ZoneRecordsDialog({ zone, onClose }: { zone: string; onClose: () => voi
                     <td className="mono" style={{ fontSize: 12 }}>{r.name}</td>
                     <td className="mono" style={{ fontSize: 12 }}>{r.type}{r.proxied && <span title="Proxied by Cloudflare"> <Icon name="cloud" size={12} /></span>}</td>
                     <td className="mono muted" style={{ fontSize: 12, maxWidth: 220, overflowWrap: "anywhere" }}>{r.content}</td>
-                    <td style={{ fontSize: 12 }}>{r.managed ? <span className="pill ok">Passify{svc ? ` · ${svc.name}` : ""}</span> : <span className="muted">not Passify</span>}</td>
+                    <td style={{ fontSize: 12 }}>{r.managed ? <span className="pill ok">Boatyard{svc ? ` · ${svc.name}` : ""}</span> : <span className="muted">not Boatyard</span>}</td>
                     <td style={{ textAlign: "right" }}><button type="button" className="icon-btn" title="Delete" aria-label={`Delete ${r.name}`} onClick={() => del(r)}><Icon name="trash" size={14} /></button></td>
                   </tr>
                 );
@@ -182,7 +182,7 @@ export function TunnelCard() {
     const c = cf.find((x) => x.id === (conn || cf[0].id))!;
     const ok = await ask({
       title: "Turn on the Cloudflare Tunnel?", confirmLabel: "Create tunnel", busyLabel: "Creating",
-      body: <>Passify creates a tunnel in the account of <b>{c.name}</b> and runs <span className="mono">cloudflared</span> next to the proxy.
+      body: <>Boatyard creates a tunnel in the account of <b>{c.name}</b> and runs <span className="mono">cloudflared</span> next to the proxy.
         Every routed domain in {c.zones.join(", ")} becomes a proxied CNAME to the tunnel, and Cloudflare serves HTTPS. No ports need to be open.</>,
       run: async () => refresh(await api.enableTunnel(c.id)),
     });
@@ -238,10 +238,10 @@ export function TunnelCard() {
 }
 
 // cloudflareTokenURL opens Cloudflare's token form pre-filled with what
-// Passify needs. Cloudflare has no public OAuth for outside apps, so the
+// Boatyard needs. Cloudflare has no public OAuth for outside apps, so the
 // token itself still has to be copied back once.
 function cloudflareTokenURL() {
   const perms = [{ key: "zone", type: "read" }, { key: "dns", type: "edit" }, { key: "argotunnel", type: "edit" }];
-  const q = new URLSearchParams({ permissionGroupKeys: JSON.stringify(perms), accountId: "*", zoneId: "all", name: `Passify (${location.hostname})` });
+  const q = new URLSearchParams({ permissionGroupKeys: JSON.stringify(perms), accountId: "*", zoneId: "all", name: `Boatyard (${location.hostname})` });
   return `https://dash.cloudflare.com/profile/api-tokens?${q}`;
 }

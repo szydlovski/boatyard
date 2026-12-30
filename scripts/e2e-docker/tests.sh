@@ -29,4 +29,4 @@ mine="$(awk 'NR == FNR { if ($1 !~ /^#/) s[$1] = $2; next } { print (($1 in s) ?
       load[best] += $1; if (best == n) print $2 }')"
 [ -n "$mine" ] || { echo "Nothing to do for share $SHARD"; exit 0; }
 echo "Share $SHARD: $(wc -l <<<"$mine") of $(wc -l <<<"$all") tests"
-PASSIFY_E2E_DOCKER=1 go test -p 1 -count=1 -timeout 40m -v -run "^($(paste -sd'|' <<<"$mine"))\$" "${PACKAGES[@]}"
+BOATYARD_E2E_DOCKER=1 go test -p 1 -count=1 -timeout 40m -v -run "^($(paste -sd'|' <<<"$mine"))\$" "${PACKAGES[@]}"

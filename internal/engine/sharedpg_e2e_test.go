@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // TestE2ESharedPostgres: two shared databases in two environments get

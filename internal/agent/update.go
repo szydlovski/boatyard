@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/swapbin"
+	"boatyard/internal/swapbin"
 )
 
 // Agents follow the main server's version: every report reply names it
 // (VersionHeader), and when it is a release other than the agent's own,
-// the agent downloads that passifyd from the main server, checks that it
+// the agent downloads that boatyard-server from the main server, checks that it
 // runs and reports the expected version, swaps it in (keeping .prev) and
 // exits so systemd starts it. Only agents run by systemd update.
 

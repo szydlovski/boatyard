@@ -1,4 +1,4 @@
-// passifyd is the Passify daemon: API, engine and proxy control in one binary.
+// boatyard-server is the Boatyard daemon: API, engine and proxy control in one binary.
 package main
 
 import (
@@ -20,27 +20,27 @@ import (
 	"syscall"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/api"
-	"passify/internal/backup"
-	"passify/internal/brand"
-	"passify/internal/dns"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/github"
-	"passify/internal/mcp"
-	"passify/internal/metrics"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/sqlitefile"
-	"passify/internal/store"
-	"passify/internal/swapbin"
-	"passify/internal/tailnet"
-	"passify/internal/tcpfwd"
-	"passify/internal/traffic"
-	"passify/internal/wildcard"
-	"passify/web"
+	"boatyard/internal/alert"
+	"boatyard/internal/api"
+	"boatyard/internal/backup"
+	"boatyard/internal/brand"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/github"
+	"boatyard/internal/mcp"
+	"boatyard/internal/metrics"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/sqlitefile"
+	"boatyard/internal/store"
+	"boatyard/internal/swapbin"
+	"boatyard/internal/tailnet"
+	"boatyard/internal/tcpfwd"
+	"boatyard/internal/traffic"
+	"boatyard/internal/wildcard"
+	"boatyard/web"
 )
 
 // version is set at build time: -ldflags "-X main.version=..."
@@ -66,7 +66,7 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "agent" {
 		if err := agentCLI(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "passifyd agent:", err)
+			fmt.Fprintln(os.Stderr, "boatyard-server agent:", err)
 			os.Exit(1)
 		}
 		return
@@ -76,22 +76,22 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "backup" {
 		if err := backupCLI(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "passifyd backup:", err)
+			fmt.Fprintln(os.Stderr, "boatyard-server backup:", err)
 			os.Exit(1)
 		}
 		return
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	if err := run(log); err != nil {
-		log.Error("passifyd stopped", "err", err)
+		log.Error("boatyard-server stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-// githubToken lets Passify read private repositories and ghcr.io images until
-// the GitHub App exists: PASSIFY_GITHUB_TOKEN, or data/github-token.
+// githubToken lets Boatyard read private repositories and ghcr.io images until
+// the GitHub App exists: BOATYARD_GITHUB_TOKEN, or data/github-token.
 func githubToken(dataDir string) string {
-	if t := os.Getenv("PASSIFY_GITHUB_TOKEN"); t != "" {
+	if t := os.Getenv("BOATYARD_GITHUB_TOKEN"); t != "" {
 		return t
 	}
 	b, _ := os.ReadFile(filepath.Join(dataDir, "github-token"))
@@ -102,15 +102,15 @@ func githubToken(dataDir string) string {
 // token; say so where an old setup still sets it.
 func warnPassword(dataDir string, log *slog.Logger) {
 	_, err := os.Stat(filepath.Join(dataDir, "panel-password"))
-	if os.Getenv("PASSIFY_PASSWORD") != "" || err == nil {
-		log.Warn("PASSIFY_PASSWORD and data/panel-password are no longer used: sign in with the API token (data/api-token) or your identity provider")
+	if os.Getenv("BOATYARD_PASSWORD") != "" || err == nil {
+		log.Warn("BOATYARD_PASSWORD and data/panel-password are no longer used: sign in with the API token (data/api-token) or your identity provider")
 	}
 }
 
-// panel is the built panel to serve: PASSIFY_PANEL, the copy built into
+// panel is the built panel to serve: BOATYARD_PANEL, the copy built into
 // the binary, or web/dist when running from a checkout.
 func panel() fs.FS {
-	if d := os.Getenv("PASSIFY_PANEL"); d != "" {
+	if d := os.Getenv("BOATYARD_PANEL"); d != "" {
 		return os.DirFS(d)
 	}
 	if p := web.Panel(); p != nil {
@@ -146,7 +146,7 @@ func run(log *slog.Logger) error {
 			return fmt.Errorf("%s kept failing to start: the previous version is back and starts next", version)
 		}
 	}
-	dataDir, err := filepath.Abs(env("PASSIFY_DATA", "data"))
+	dataDir, err := filepath.Abs(env("BOATYARD_DATA", "data"))
 	if err != nil {
 		return err
 	}
@@ -170,41 +170,41 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	adminPort := envInt("PASSIFY_ADMIN_PORT", 2019)
+	adminPort := envInt("BOATYARD_ADMIN_PORT", 2019)
 	// Caddy's admin API is a unix socket in data/caddy-admin. Setting
-	// PASSIFY_CADDY_ADMIN (e.g. "tcp" on Docker Desktop) publishes it on
-	// 127.0.0.1:PASSIFY_ADMIN_PORT instead, where apps on the edge network
+	// BOATYARD_CADDY_ADMIN (e.g. "tcp" on Docker Desktop) publishes it on
+	// 127.0.0.1:BOATYARD_ADMIN_PORT instead, where apps on the edge network
 	// can reach it too: development only.
 	adminDir := filepath.Join(dataDir, "caddy-admin")
-	adminURL := os.Getenv("PASSIFY_CADDY_ADMIN")
+	adminURL := os.Getenv("BOATYARD_CADDY_ADMIN")
 	if adminURL != "" {
 		if !strings.HasPrefix(adminURL, "http") {
 			adminURL = fmt.Sprintf("http://127.0.0.1:%d", adminPort)
 		}
-		log.Warn("Caddy's admin API is on TCP (PASSIFY_CADDY_ADMIN): any app on the edge network can reconfigure the proxy; use this for development only")
+		log.Warn("Caddy's admin API is on TCP (BOATYARD_CADDY_ADMIN): any app on the edge network can reconfigure the proxy; use this for development only")
 		adminDir = ""
 	}
 	pcfg := proxy.Config{
 		AdminSocket: proxy.AdminSocketPath(adminDir),
 		AdminURL:    adminURL,
-		HTTPPort:    envInt("PASSIFY_HTTP_PORT", 80),
-		HTTPSPort:   envInt("PASSIFY_HTTPS_PORT", 443),
-		ACMEEmail:   os.Getenv("PASSIFY_ACME_EMAIL"),
+		HTTPPort:    envInt("BOATYARD_HTTP_PORT", 80),
+		HTTPSPort:   envInt("BOATYARD_HTTPS_PORT", 443),
+		ACMEEmail:   os.Getenv("BOATYARD_ACME_EMAIL"),
 	}
 	caddy := proxy.New(pcfg)
 	gh := github.New(st)
 	dnsm := dns.New(st, log)
 	// Test installations point these at fakes.
-	if u := os.Getenv("PASSIFY_GITHUB_API"); u != "" {
+	if u := os.Getenv("BOATYARD_GITHUB_API"); u != "" {
 		gh.SetAPIBase(u)
 	}
-	if u := os.Getenv("PASSIFY_CLOUDFLARE_API"); u != "" {
+	if u := os.Getenv("BOATYARD_CLOUDFLARE_API"); u != "" {
 		dnsm.SetCloudflareBase(u)
 	}
-	listen := env("PASSIFY_LISTEN", "127.0.0.1:7171")
-	trusted, err := parseCIDRs(os.Getenv("PASSIFY_TRUSTED_PROXIES"))
+	listen := env("BOATYARD_LISTEN", "127.0.0.1:7171")
+	trusted, err := parseCIDRs(os.Getenv("BOATYARD_TRUSTED_PROXIES"))
 	if err != nil {
-		return fmt.Errorf("PASSIFY_TRUSTED_PROXIES: %w", err)
+		return fmt.Errorf("BOATYARD_TRUSTED_PROXIES: %w", err)
 	}
 
 	front := make([]string, len(trusted))
@@ -215,7 +215,7 @@ func run(log *slog.Logger) error {
 	eng, err := engine.New(engine.Config{
 		Listen:       listen,
 		DataDir:      dataDir,
-		CaddyImage:   env("PASSIFY_CADDY_IMAGE", "caddy:2"),
+		CaddyImage:   env("BOATYARD_CADDY_IMAGE", "caddy:2"),
 		HTTPPort:     pcfg.HTTPPort,
 		HTTPSPort:    pcfg.HTTPSPort,
 		AdminPort:    adminPort,
@@ -224,7 +224,7 @@ func run(log *slog.Logger) error {
 		GitHubTokens: gh.TokenFor,
 		DNS:          dnsm,
 		// On Linux the host reaches container IPs; Docker Desktop can't.
-		ProbeDirect: env("PASSIFY_PROBE_DIRECT", strconv.FormatBool(inDocker == nil || runtime.GOOS == "linux")) == "true",
+		ProbeDirect: env("BOATYARD_PROBE_DIRECT", strconv.FormatBool(inDocker == nil || runtime.GOOS == "linux")) == "true",
 	}, st, caddy, log)
 	if err != nil {
 		return err
@@ -233,7 +233,7 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Published TCP ports: passifyd listens and forwards to containers.
+	// Published TCP ports: boatyard-server listens and forwards to containers.
 	fwd := tcpfwd.New(log)
 	defer fwd.Close()
 	eng.SetForwarder(fwd)
@@ -242,7 +242,7 @@ func run(log *slog.Logger) error {
 
 	// Other servers: the WireGuard mesh, agents' Docker, the registry.
 	var fl *fleet.Fleet
-	if env("PASSIFY_MESH", "on") != "off" {
+	if env("BOATYARD_MESH", "on") != "off" {
 		fl = fleet.New(st, eng.Docker(), dataDir, log)
 		defer fl.Close()
 		eng.SetFleet(fl)
@@ -350,7 +350,7 @@ func run(log *slog.Logger) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = alerts.Send(ctx, alert.Alert{Kind: "backup_failed", Severity: "critical",
-			Title: map[backup.Kind]string{backup.System: "Passify backup ", backup.Apps: "App backup "}[r.Kind] + r.ID + " failed", Message: r.Error, Link: panelLink("/backups")}, "", 0)
+			Title: map[backup.Kind]string{backup.System: "Boatyard backup ", backup.Apps: "App backup "}[r.Kind] + r.ID + " failed", Message: r.Error, Link: panelLink("/backups")}, "", 0)
 	}
 	// One storage location that is down is one problem, however many backups
 	// it misses: they stay on this server and are sent later.
@@ -359,7 +359,7 @@ func run(log *slog.Logger) error {
 		switch e.State {
 		case "failing":
 			alerts.Raise(ctx, key, e.Since, alert.Alert{Kind: "backup_failed", Severity: "critical",
-				Title: "Backups can't be copied to " + e.Name, Message: e.Error + ". New backups are still made; Passify keeps trying and sends the missing copies later.", Link: panelLink("/backups")})
+				Title: "Backups can't be copied to " + e.Name, Message: e.Error + ". New backups are still made; Boatyard keeps trying and sends the missing copies later.", Link: panelLink("/backups")})
 		case "working":
 			alerts.Resolve(ctx, key, func(time.Time) alert.Alert {
 				return alert.Alert{Kind: "backup_failed", Severity: "info", Title: "Backups reach " + e.Name + " again", Message: "Copies that are still missing are sent as long as this server has them.", Link: panelLink("/backups")}
@@ -398,7 +398,7 @@ func run(log *slog.Logger) error {
 				continue
 			}
 			id := strings.TrimPrefix(key, "backup-stale:")
-			name := "Passify"
+			name := "Boatyard"
 			if id != "" {
 				s, err := st.Service(ctx, id)
 				if err != nil {
@@ -441,8 +441,8 @@ func run(log *slog.Logger) error {
 		}
 	}()
 	issuer := &wildcard.Issuer{St: st, Eng: eng, DNS: dnsm, Log: log, Email: pcfg.ACMEEmail,
-		Directory: os.Getenv("PASSIFY_ACME_CA")}
-	if os.Getenv("PASSIFY_ACME_INSECURE") == "1" { // a test CA (Pebble)
+		Directory: os.Getenv("BOATYARD_ACME_CA")}
+	if os.Getenv("BOATYARD_ACME_INSECURE") == "1" { // a test CA (Pebble)
 		issuer.HTTPClient = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
 		issuer.Propagation = time.Second
 	}
@@ -466,7 +466,7 @@ func run(log *slog.Logger) error {
 	trafficC.SetEnabled(api.TrafficEnabled(ctx, st))
 	trafficEvents := make(chan traffic.Event, 4096)
 	go trafficC.Run(ctx, trafficEvents)
-	apiSrv := api.New(st, eng, runner, hub, gh, log, token, os.Getenv("PASSIFY_WEBHOOK_SECRET")).With(api.Options{
+	apiSrv := api.New(st, eng, runner, hub, gh, log, token, os.Getenv("BOATYARD_WEBHOOK_SECRET")).With(api.Options{
 		Panel:    panel(),
 		DNS:      dnsm,
 		Version:  version,
@@ -549,7 +549,7 @@ func run(log *slog.Logger) error {
 			}
 		}()
 	}
-	log.Info("passifyd ready", "version", version, "api", "http://"+srv.Addr, "proxy_listener", proxyAddr(proxyLn),
+	log.Info("boatyard-server ready", "version", version, "api", "http://"+srv.Addr, "proxy_listener", proxyAddr(proxyLn),
 		"data", dataDir, "token_file", filepath.Join(dataDir, "api-token"),
 		"http_port", pcfg.HTTPPort, "https_port", pcfg.HTTPSPort)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -560,11 +560,11 @@ func run(log *slog.Logger) error {
 	return nil
 }
 
-// proxyListenAddr is where the proxy container reaches passifyd:
-// PASSIFY_PROXY_LISTEN ("off" for none), or, when PASSIFY_LISTEN is
+// proxyListenAddr is where the proxy container reaches boatyard-server:
+// BOATYARD_PROXY_LISTEN ("off" for none), or, when BOATYARD_LISTEN is
 // loopback only, the Docker bridge gateway on the same port.
 func proxyListenAddr(ctx context.Context, eng *engine.Engine, listen string, log *slog.Logger) string {
-	v := strings.TrimSpace(os.Getenv("PASSIFY_PROXY_LISTEN"))
+	v := strings.TrimSpace(os.Getenv("BOATYARD_PROXY_LISTEN"))
 	switch {
 	case v == "off":
 		return ""

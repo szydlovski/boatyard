@@ -27,7 +27,7 @@ export function RegistriesCard() {
         <button type="button" className="btn sm" onClick={() => setEdit({ host: q.data.length ? "" : "ghcr.io", username: "" })}>Add login</button>
       </div>
       <div style={{ fontSize: 14, lineHeight: 1.6, color: "var(--text-2)" }}>
-        Logins for private images, used whenever Passify pulls: image services, base images of builds and compose stacks.
+        Logins for private images, used whenever Boatyard pulls: image services, base images of builds and compose stacks.
       </div>
       {q.data.map((x) => (
         <div className="op-row" key={x.host}>
@@ -78,7 +78,7 @@ function RegistrySheet({ start, onClose }: { start: { host: string; username: st
         <input className="input mono" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} /></label>
       <label className="field"><span>Password or token</span>
         <input className="input mono" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {host.trim() === "ghcr.io" && <small>For GitHub: a personal access token (classic) with only <span className="mono">read:packages</span>. <a href="https://github.com/settings/tokens/new?scopes=read:packages&description=Passify" target="_blank" rel="noreferrer">Create one</a></small>}</label>
+        {host.trim() === "ghcr.io" && <small>For GitHub: a personal access token (classic) with only <span className="mono">read:packages</span>. <a href="https://github.com/settings/tokens/new?scopes=read:packages&description=Boatyard" target="_blank" rel="noreferrer">Create one</a></small>}</label>
       {err && <div className="error-box"><b>{err.title}</b>{err.body && <div>{err.body}</div>}</div>}
     </Sheet>
   );

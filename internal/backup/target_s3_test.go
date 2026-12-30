@@ -18,7 +18,7 @@ import (
 
 // Signatures computed independently with botocore's S3SigV4Auth for the
 // same requests, credentials and time (the PUT with
-// s3={"payload_signing_enabled": False}, as Passify sends UNSIGNED-PAYLOAD).
+// s3={"payload_signing_enabled": False}, as Boatyard sends UNSIGNED-PAYLOAD).
 func TestSigV4MatchesBotocore(t *testing.T) {
 	c := newS3(S3Config{Endpoint: "https://acct.r2.example.com", Region: "auto", Bucket: "my-bucket", Prefix: "passify/",
 		AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"})

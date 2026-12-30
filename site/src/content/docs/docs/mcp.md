@@ -1,14 +1,14 @@
 ---
 title: MCP for agents
-description: Connect Claude or another assistant to Passify over MCP.
+description: Connect Claude or another assistant to Boatyard over MCP.
 ---
 
-passifyd serves MCP over Streamable HTTP at `/mcp`. Give your assistant the address, for example `https://passify.example.com/mcp` (**Settings → Access** shows yours):
+boatyard-server serves MCP over Streamable HTTP at `/mcp`. Give your assistant the address, for example `https://boatyard.example.com/mcp` (**Settings → Access** shows yours):
 
 - **Claude**: Settings → Connectors → Add custom connector.
 - **Claude Code**:
   ```sh
-  claude mcp add --transport http passify https://passify.example.com/mcp
+  claude mcp add --transport http boatyard https://boatyard.example.com/mcp
   ```
 
 The assistant registers itself and sends you to the panel to approve it (OAuth 2.1 with dynamic client registration and PKCE). It then acts with your access. Its work shows up as "Claude for you@example.com" in deployments and activity, and **Settings → Access** lists connected apps and disconnects them.
@@ -23,7 +23,7 @@ Variables, build secrets, build args and passwords come back as `<hidden>`. Leav
 
 | Tool | |
 |---|---|
-| `overview` | The Passify version (and latest release), what runs and what needs attention, including databases and buckets without backups |
+| `overview` | The Boatyard version (and latest release), what runs and what needs attention, including databases and buckets without backups |
 | `get_service` | A service's spec and state, the references it uses and the ones it provides (e.g. `${{files.accessKeyId}}`) |
 | `create_service` | A new service; reports references that don't resolve; `generate` makes secrets on the server |
 | `update_spec` | `patch` (a JSON merge patch) or the whole `spec`; always plans first; `apply=true` saves, `deploy=true` rolls out; `generate` adds server-made secrets |
@@ -39,17 +39,17 @@ Variables, build secrets, build args and passwords come back as `<hidden>`. Leav
 | `call_operation` | Call any API operation |
 | `run_script` | A short JavaScript program that calls operations itself (`api.call(name, args, body)`, `api.wait(op)`), sandboxed with a time limit |
 
-Destructive operations need `confirm=true` (or `allowDestructive` for a script). Updating Passify is one of them: the assistant asks you in the conversation first and calls it only after you say yes.
+Destructive operations need `confirm=true` (or `allowDestructive` for a script). Updating Boatyard is one of them: the assistant asks you in the conversation first and calls it only after you say yes.
 
 ## Deploying files from the agent's machine
 
 An agent with a shell (Claude Code, a sandbox) can deploy a folder that isn't in Git, such as a built site, without sending its bytes through the conversation. `deploy` with `upload=true` returns a single-use URL that works for 15 minutes and only for that service, plus the command to use it:
 
 ```sh
-tar czf - -C dist . | curl -fsS -T - 'https://passify.example.com/api/v1/uploads/up_…'
+tar czf - -C dist . | curl -fsS -T - 'https://boatyard.example.com/api/v1/uploads/up_…'
 ```
 
-Over the hosted MCP (`/mcp` on the panel) one `wait=true` call follows an operation for at most 45 seconds, so the connection isn't cut by proxies such as Cloudflare. If the operation is still running, the answer says so, with its current step (`step 4 of 9: Build image`) and the last log lines, and asks to call `get_operation` with `wait=true` again; the operation itself keeps going. The local `passify-mcp` waits up to 30 minutes in one call.
+Over the hosted MCP (`/mcp` on the panel) one `wait=true` call follows an operation for at most 45 seconds, so the connection isn't cut by proxies such as Cloudflare. If the operation is still running, the answer says so, with its current step (`step 4 of 9: Build image`) and the last log lines, and asks to call `get_operation` with `wait=true` again; the operation itself keeps going. The local `boatyard-mcp` waits up to 30 minutes in one call.
 
 For a new service, `create_service` with `upload=true` needs no Git repository or image. Its answer already includes the upload URL, and the service waits until the folder arrives.
 
@@ -57,12 +57,12 @@ The upload answers with the deploy operation, which the agent follows with `get_
 
 ## Local, over stdio
 
-`passify-mcp` is the same server over stdio:
+`boatyard-mcp` is the same server over stdio:
 
 ```sh
-go build -o passify-mcp ./cmd/passify-mcp
-claude mcp add passify --scope user \
-  --env PASSIFY_DATA=/path/to/passify/data -- /path/to/passify/passify-mcp
+go build -o boatyard-mcp ./cmd/boatyard-mcp
+claude mcp add boatyard --scope user \
+  --env BOATYARD_DATA=/path/to/boatyard/data -- /path/to/boatyard/boatyard-mcp
 ```
 
-It reads `PASSIFY_URL` (default `http://127.0.0.1:7171`) and the token from `PASSIFY_TOKEN`, `PASSIFY_TOKEN_FILE`, or `$PASSIFY_DATA/api-token`. Its actions show up as "Claude via MCP".
+It reads `BOATYARD_URL` (default `http://127.0.0.1:7171`) and the token from `BOATYARD_TOKEN`, `BOATYARD_TOKEN_FILE`, or `$BOATYARD_DATA/api-token`. Its actions show up as "Claude via MCP".

@@ -11,18 +11,18 @@ import (
 	"time"
 	"unicode"
 
-	"passify/internal/changelog"
-	"passify/internal/mcp"
+	"boatyard/internal/changelog"
+	"boatyard/internal/mcp"
 )
 
-// cmdUpdate installs a new passifyd on the server and waits until it runs:
+// cmdUpdate installs a new boatyard-server on the server and waits until it runs:
 //
-//	passify update            the latest release
-//	passify update 1.4.1      a release
-//	passify update --file F   a passifyd binary from this computer
-//	passify update --url U [--sha256 S]
-//	passify update 1.4.1 --older   go back, although it ignores newer settings
-//	passify update --check    only what the latest release would change
+//	boatyard update            the latest release
+//	boatyard update 1.4.1      a release
+//	boatyard update --file F   a boatyard-server binary from this computer
+//	boatyard update --url U [--sha256 S]
+//	boatyard update 1.4.1 --older   go back, although it ignores newer settings
+//	boatyard update --check    only what the latest release would change
 //
 // It prints what changes: before installing a release, and afterwards for a
 // binary, which carries its own notes.
@@ -39,7 +39,7 @@ func (a *app) cmdUpdate(ctx context.Context, c *mcp.Client, args []string) error
 		return err
 	}
 	if len(pos) > 1 || (len(pos) == 1 && (*file != "" || *src != "")) || (*file != "" && *src != "") || (*check && (*file != "" || *src != "")) {
-		return errors.New("usage: passify update [version] [--check] | --file <passifyd> | --url <url> [--sha256 <sum>]; --older to go back to an older version")
+		return errors.New("usage: boatyard update [version] [--check] | --file <boatyard-server> | --url <url> [--sha256 <sum>]; --older to go back to an older version")
 	}
 	var before struct {
 		Version string `json:"version"`
@@ -82,7 +82,7 @@ func (a *app) cmdUpdate(ctx context.Context, c *mcp.Client, args []string) error
 	if err := c.JSON(ctx, "POST", "/system/update", q, body, &rec); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.err, "Installing Passify %s (was %s); it restarts…\n", rec.To, firstOf(rec.From, before.Version))
+	fmt.Fprintf(a.err, "Installing Boatyard %s (was %s); it restarts…\n", rec.To, firstOf(rec.From, before.Version))
 	if *noWait {
 		return nil
 	}
@@ -103,7 +103,7 @@ func (a *app) cmdUpdate(ctx context.Context, c *mcp.Client, args []string) error
 		}
 		switch now.LastUpdate.State {
 		case "done":
-			fmt.Fprintf(a.out, "Passify %s is running.\n", now.Version)
+			fmt.Fprintf(a.out, "Boatyard %s is running.\n", now.Version)
 			if !fromRelease {
 				a.installedNotes(ctx, c, before.Version)
 			}
@@ -112,7 +112,7 @@ func (a *app) cmdUpdate(ctx context.Context, c *mcp.Client, args []string) error
 			return fmt.Errorf("the update didn't start and was rolled back: %s", now.LastUpdate.Message)
 		}
 	}
-	return fmt.Errorf("Passify didn't come back as %s within 3 minutes; check journalctl -u passify on the server", rec.To)
+	return fmt.Errorf("Boatyard didn't come back as %s within 3 minutes; check journalctl -u boatyard on the server", rec.To)
 }
 
 type versionNotes struct {
@@ -155,11 +155,11 @@ func (a *app) releaseNotes(ctx context.Context, c *mcp.Client, want string, chec
 	if check {
 		switch {
 		case !rel.Available && rel.DevBuild:
-			fmt.Fprintf(a.out, "Passify %s is an unreleased build; the latest release is %s.\n", rel.Current, rel.Latest)
+			fmt.Fprintf(a.out, "Boatyard %s is an unreleased build; the latest release is %s.\n", rel.Current, rel.Latest)
 		case !rel.Available:
-			fmt.Fprintf(a.out, "Passify %s is up to date.\n", rel.Current)
+			fmt.Fprintf(a.out, "Boatyard %s is up to date.\n", rel.Current)
 		case want == "":
-			fmt.Fprintf(a.out, "Passify %s is out; this server runs %s.\n\n", rel.Latest, rel.Current)
+			fmt.Fprintf(a.out, "Boatyard %s is out; this server runs %s.\n\n", rel.Latest, rel.Current)
 		case len(show) == 0:
 			fmt.Fprintf(a.out, "%s brings nothing new; this server runs %s.\n", strings.TrimPrefix(want, "v"), rel.Current)
 		default:

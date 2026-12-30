@@ -59,7 +59,7 @@ func TestAppearance(t *testing.T) {
 	rec := do("GET", "/api/v1/appearance", "", false)
 	var v map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &v)
-	if rec.Code != 200 || v["name"] != "Passify" || v["theme"] != "graphite" || v["density"] != 100.0 {
+	if rec.Code != 200 || v["name"] != "Boatyard" || v["theme"] != "graphite" || v["density"] != 100.0 {
 		t.Fatalf("default: %d %v", rec.Code, v)
 	}
 	// Changing it needs sign-in.
@@ -80,7 +80,7 @@ func TestAppearance(t *testing.T) {
 	rec = do("GET", "/projects", "", false)
 	page := rec.Body.String()
 	for _, want := range []string{`data-theme="paper"`, `--accent:#e0663c;--boot-bg:#f6f6f3;--d:0.9;--r:0`, `<title>Client &lt;Ops&gt;</title>`,
-		`content="light"`, `id="passify-appearance"`, `\u003cOps\u003e`} {
+		`content="light"`, `id="boatyard-appearance"`, `\u003cOps\u003e`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index lacks %q", want)
 		}

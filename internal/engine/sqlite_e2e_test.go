@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/sqlitefile"
+	"boatyard/internal/secret"
+	"boatyard/internal/sqlitefile"
 )
 
 // linuxBuild builds a package for the Docker server's Linux.
@@ -37,7 +37,7 @@ func TestDrillSQLite(t *testing.T) {
 	e := dockerEngine(t)
 	image(t, volumeHelperImage)
 	ctx := context.Background()
-	self := linuxBuild(t, "passify/cmd/passifyd")
+	self := linuxBuild(t, "boatyard/cmd/boatyard-server")
 	old := openSelf
 	openSelf = func() (*os.File, error) { return os.Open(self) }
 	defer func() { openSelf = old }()
@@ -47,7 +47,7 @@ func TestDrillSQLite(t *testing.T) {
 	}
 	defer writer.Close()
 
-	vol, app := "passify-test-"+strings.ToLower(secret.Token(6)), "passify-test-"+strings.ToLower(secret.Token(6))
+	vol, app := "boatyard-test-"+strings.ToLower(secret.Token(6)), "boatyard-test-"+strings.ToLower(secret.Token(6))
 	docker := func(args ...string) string {
 		t.Helper()
 		out, err := exec.Command("docker", args...).CombinedOutput()

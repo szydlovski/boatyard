@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // TestSharedLoginCannotTakeTheServer: the shared server has

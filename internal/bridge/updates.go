@@ -14,14 +14,14 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/bridge/self"
-	"passify/internal/changelog"
+	"boatyard/internal/bridge/self"
+	"boatyard/internal/changelog"
 )
 
-// tagPrefix is how Bridge's releases are told from Passify's.
+// tagPrefix is how Bridge's releases are told from Boatyard's.
 const tagPrefix = "bridge-v"
 
-var asset = "passify-bridge-linux-" + runtime.GOARCH
+var asset = "boatyard-bridge-linux-" + runtime.GOARCH
 
 // UpdateInfo answers "is there a newer Bridge, and can it be installed?".
 type UpdateInfo struct {
@@ -227,7 +227,7 @@ func get(ctx context.Context, url string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "passify-bridge")
+	req.Header.Set("User-Agent", "boatyard-bridge")
 	return http.DefaultClient.Do(req)
 }
 

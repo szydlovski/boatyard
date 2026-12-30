@@ -1,4 +1,4 @@
-import { test, expect } from "./passify";
+import { test, expect } from "./boatyard";
 
 test("the name and theme are kept, and show before signing in", async ({ signedIn: page, another }) => {
   await page.goto("/settings/general");

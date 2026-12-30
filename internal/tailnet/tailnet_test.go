@@ -24,9 +24,9 @@ import (
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 
-	"passify/internal/proxy"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func TestMain(m *testing.M) {
@@ -46,7 +46,7 @@ func network(t *testing.T) *testcontrol.Server {
 	c.HTTPTestServer = httptest.NewUnstartedServer(c)
 	c.HTTPTestServer.Start()
 	t.Cleanup(c.HTTPTestServer.Close)
-	t.Setenv("PASSIFY_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
+	t.Setenv("BOATYARD_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
 	return c
 }
 
@@ -103,7 +103,7 @@ func running(t *testing.T, m *Manager) {
 	until(t, "running device", func() bool { return m.Status().Main.State == StateRunning })
 }
 
-func on() Config { return Config{Enabled: true, Hostname: "passify-test"} }
+func on() Config { return Config{Enabled: true, Hostname: "boatyard-test"} }
 
 func get(t *testing.T, from *tsnet.Server, url string) (*http.Response, string) {
 	t.Helper()
@@ -198,7 +198,7 @@ func TestSignInByLink(t *testing.T) {
 		t.Fatal("the link isn't one of the network's")
 	}
 	running(t, m)
-	if s := m.Status().Main; s.LoginURL != "" || s.Name != "passify-test.tail-test.ts.net" {
+	if s := m.Status().Main; s.LoginURL != "" || s.Name != "boatyard-test.tail-test.ts.net" {
 		t.Fatalf("%+v", s)
 	}
 	// After a restart it is still signed in, without a link.
@@ -303,7 +303,7 @@ func TestPrivateServices(t *testing.T) {
 	}
 
 	// The panel only answers once it is switched on.
-	if res, _ := get(t, laptop, "http://passify-test.tail-test.ts.net/"); res.StatusCode != 404 {
+	if res, _ := get(t, laptop, "http://boatyard-test.tail-test.ts.net/"); res.StatusCode != 404 {
 		t.Errorf("panel off: %d", res.StatusCode)
 	}
 	cfg := m.Config()
@@ -311,7 +311,7 @@ func TestPrivateServices(t *testing.T) {
 	if err := m.Save(t.Context(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if _, body := get(t, laptop, "http://passify-test.tail-test.ts.net/"); body != "the panel" {
+	if _, body := get(t, laptop, "http://boatyard-test.tail-test.ts.net/"); body != "the panel" {
 		t.Errorf("panel: %q", body)
 	}
 
@@ -346,7 +346,7 @@ func TestHTTPS(t *testing.T) {
 	ts.StartTLS()
 	defer ts.Close()
 	getCert = func(_ context.Context, _ *local.Client, name string) (*tls.Certificate, error) {
-		if name != "passify-test.tail-test.ts.net" {
+		if name != "boatyard-test.tail-test.ts.net" {
 			return nil, errors.New("not its name: " + name)
 		}
 		return &ts.TLS.Certificates[0], nil
@@ -363,14 +363,14 @@ func TestHTTPS(t *testing.T) {
 		t.Fatal(err)
 	}
 	until(t, "certificate", func() bool { return m.Status().Main.HTTPS })
-	until(t, "answer", func() bool { return reach(laptop, "passify-test:80") })
-	res, _ := get(t, laptop, "http://passify-test/x?y=1")
-	if res.StatusCode != 308 || res.Header.Get("Location") != "https://passify-test.tail-test.ts.net/x?y=1" {
+	until(t, "answer", func() bool { return reach(laptop, "boatyard-test:80") })
+	res, _ := get(t, laptop, "http://boatyard-test/x?y=1")
+	if res.StatusCode != 308 || res.Header.Get("Location") != "https://boatyard-test.tail-test.ts.net/x?y=1" {
 		t.Errorf("%d to %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	cl := http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DialContext: laptop.Dial, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
 	defer cl.CloseIdleConnections()
-	res, err := cl.Get("https://passify-test.tail-test.ts.net/")
+	res, err := cl.Get("https://boatyard-test.tail-test.ts.net/")
 	if err != nil {
 		t.Fatal(err)
 	}

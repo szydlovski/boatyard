@@ -1,4 +1,4 @@
-// Package self lets Passify Bridge replace itself without root.
+// Package self lets Boatyard Bridge replace itself without root.
 //
 // The installed binary belongs to root and stays as it is. A newer version
 // goes to the data directory, which belongs to the user Bridge runs as, and
@@ -27,8 +27,8 @@ import (
 	"syscall"
 	"time"
 
-	"passify/internal/changelog"
-	"passify/internal/swapbin"
+	"boatyard/internal/changelog"
+	"boatyard/internal/swapbin"
 )
 
 // startedBy names the installed binary to the version that it starts.

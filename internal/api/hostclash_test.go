@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/proxy"
-	"passify/internal/spec"
+	"boatyard/internal/engine"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
 )
 
 func (f *full) moveHost(id, host string, deploy bool) {

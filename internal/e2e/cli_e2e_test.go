@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/bridge"
-	"passify/internal/secret"
+	"boatyard/internal/bridge"
+	"boatyard/internal/secret"
 )
 
-// The passify CLI, as a program, against a real Passify.
+// The boatyard CLI, as a program, against a real Boatyard.
 
 type cliRun struct {
 	t    *testing.T
@@ -30,8 +30,8 @@ type cliRun struct {
 
 func buildCLI(t *testing.T) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "passify")
-	if out, err := exec.Command("go", "build", "-o", bin, "passify/cmd/passify").CombinedOutput(); err != nil {
+	bin := filepath.Join(t.TempDir(), "boatyard")
+	if out, err := exec.Command("go", "build", "-o", bin, "boatyard/cmd/boatyard").CombinedOutput(); err != nil {
 		t.Fatalf("build the CLI: %v %s", err, out)
 	}
 	return bin
@@ -39,7 +39,7 @@ func buildCLI(t *testing.T) string {
 
 func newCLI(t *testing.T, bin, url, tok string) *cliRun {
 	return &cliRun{t: t, bin: bin, dir: t.TempDir(), used: map[string]bool{}, seen: &bytes.Buffer{},
-		env: append(os.Environ(), "PASSIFY_CONFIG="+filepath.Join(t.TempDir(), "cli.json"), "PASSIFY_SERVER="+url, "PASSIFY_TOKEN="+tok)}
+		env: append(os.Environ(), "BOATYARD_CONFIG="+filepath.Join(t.TempDir(), "cli.json"), "BOATYARD_SERVER="+url, "BOATYARD_TOKEN="+tok)}
 }
 
 func (c *cliRun) run(stdin string, args ...string) (string, error) {
@@ -66,11 +66,11 @@ func (c *cliRun) okIn(stdin string, args []string, want ...string) string {
 	c.t.Helper()
 	out, err := c.run(stdin, args...)
 	if err != nil {
-		c.t.Errorf("passify %s: %v\n%s", strings.Join(args, " "), err, out)
+		c.t.Errorf("boatyard %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	for _, w := range want {
 		if !strings.Contains(out, w) {
-			c.t.Errorf("passify %s doesn't say %q:\n%s", strings.Join(args, " "), w, out)
+			c.t.Errorf("boatyard %s doesn't say %q:\n%s", strings.Join(args, " "), w, out)
 		}
 	}
 	return out
@@ -80,7 +80,7 @@ func (c *cliRun) okIn(stdin string, args []string, want ...string) string {
 func (c *cliRun) no(args []string, want string) {
 	c.t.Helper()
 	if out, err := c.run("", args...); err == nil || !strings.Contains(out, want) {
-		c.t.Errorf("passify %s should be refused with %q: %v\n%s", strings.Join(args, " "), want, err, out)
+		c.t.Errorf("boatyard %s should be refused with %q: %v\n%s", strings.Join(args, " "), want, err, out)
 	}
 }
 
@@ -103,20 +103,20 @@ func write(t *testing.T, dir string, files map[string]string) {
 var cliElsewhere = map[string]string{
 	"update":  "scripts/e2e-fleet/update.py: replaces the running binary",
 	"move":    "scripts/e2e-fleet/move.sh: needs a second server",
-	"traffic": "internal/cli tests: this Passify collects no traffic",
+	"traffic": "internal/cli tests: this Boatyard collects no traffic",
 	"db":      "TestClientsCLI only lists; upgrades and moves have their own tests in internal/engine",
 }
 
 func TestClientsCLI(t *testing.T) {
-	net := standInTailscale(t) // before Passify starts
+	net := standInTailscale(t) // before Boatyard starts
 	d := start(t)
 	bin := buildCLI(t)
 	c := newCLI(t, bin, d.url, token)
 	write(t, c.dir, map[string]string{
-		"app/Dockerfile":     "FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/index.html\n",
-		"app/index.html":     "cli-one",
-		"stack/passify.json": `{"name":"e2e","services":{"page":{"kind":"static","build":{"builder":"none","context":"page"},"domains":[{"host":"page.e2e.localhost","https":false}]}}}`,
-		"stack/page/a.html":  "x", "stack/page/index.html": "cli-page",
+		"app/Dockerfile":      "FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/index.html\n",
+		"app/index.html":      "cli-one",
+		"stack/boatyard.json": `{"name":"e2e","services":{"page":{"kind":"static","build":{"builder":"none","context":"page"},"domains":[{"host":"page.e2e.localhost","https":false}]}}}`,
+		"stack/page/a.html":   "x", "stack/page/index.html": "cli-page",
 	})
 
 	// Sign in with a token on stdin, without the environment's.
@@ -126,7 +126,7 @@ func TestClientsCLI(t *testing.T) {
 	in.ok([]string{"use", d.url})
 	in.ok(words("status"))
 	in.ok([]string{"logout", d.url})
-	in.no(words("status"), "passify login")
+	in.no(words("status"), "boatyard login")
 	for k := range in.used {
 		c.used[k] = true
 	}
@@ -145,7 +145,7 @@ func TestClientsCLI(t *testing.T) {
 	c.ok(words("vars generate e2e production MADE=hex:32"))
 	c.ok([]string{"vars", "require", "e2e", "NEEDED", "from the mail"})
 	if out := c.ok(words("vars e2e"), "PLAIN", "MADE", "NEEDED"); strings.Contains(out, "cli-plain-value") {
-		t.Error("passify vars shows a value")
+		t.Error("boatyard vars shows a value")
 	}
 	c.ok([]string{"api", "POST", "/services", "--body", `{"project":"e2e","name":"web","upload":true,"spec":{"kind":"app","build":{"builder":"dockerfile"},` +
 		`"env":{"PLAIN":"${{env.PLAIN}}","WAITS":"${{env.NEEDED}}"},"cron":[{"name":"tick","schedule":"0 3 * * *","command":"echo cron-ran"}]}}`})
@@ -182,7 +182,7 @@ func TestClientsCLI(t *testing.T) {
 	// Domain options, then away with it.
 	c.okIn("open-sesame\n", words("domains password e2e.production.web"))
 	c.ok(words("domains set e2e.production.web web.e2e.localhost --access password"))
-	// Nobody answers for Passify behind this proxy, so it lets nobody in
+	// Nobody answers for Boatyard behind this proxy, so it lets nobody in
 	// (TestE2EProtectedDomain signs in).
 	eventually(t, "web.e2e.localhost", 503, "protected")
 	c.ok(words("domains remove e2e.production.web web.e2e.localhost"))
@@ -223,7 +223,7 @@ func TestClientsCLI(t *testing.T) {
 	c.ok(words("up stack --project e2e-stack --env production --plan"), "page")
 	c.ok(words("up stack --project e2e-stack --env production"), "Deployed")
 	eventually(t, "page.e2e.localhost", 200, "cli-page")
-	c.no(words("domains add e2e-stack.production.page other.e2e.localhost"), "passify.json")
+	c.no(words("domains add e2e-stack.production.page other.e2e.localhost"), "boatyard.json")
 	c.ok([]string{"api", "POST", "/templates", "--body", `{"id":"tiny","file":{"name":"Tiny","services":{"tiny":{"image":"nginx:alpine"}}}}`})
 	c.ok(words("templates"), "tiny", "umami")
 	c.ok(words("new tiny e2e-tiny"), "tiny")
@@ -260,13 +260,13 @@ func TestClientsCLI(t *testing.T) {
 	for _, line := range regexp.MustCompile(`case (.+):`).FindAllStringSubmatch(body, -1) {
 		for _, m := range regexp.MustCompile(`"([a-z]+)"`).FindAllStringSubmatch(line[1], -1) {
 			if !c.used[m[1]] && cliElsewhere[m[1]] == "" {
-				t.Errorf("no test runs passify %s against a real Passify", m[1])
+				t.Errorf("no test runs boatyard %s against a real Boatyard", m[1])
 			}
 		}
 	}
 }
 
-// passify bridge, with a real Bridge at the other end.
+// boatyard bridge, with a real Bridge at the other end.
 func testBridgeCLI(t *testing.T, c *cliRun, d *daemon) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
@@ -311,9 +311,9 @@ func testBridgeCLI(t *testing.T, c *cliRun, d *daemon) {
 	if !strings.Contains(out, "Last report") {
 		t.Errorf("no report reached Bridge:\n%s", out)
 	}
-	// Bridge has no channel yet, so this Passify keeps sending.
+	// Bridge has no channel yet, so this Boatyard keeps sending.
 	c.ok(words("bridge alerts on"), "Notifications:")
-	c.ok(words("bridge alerts off"), "Notifications: this Passify sends them")
+	c.ok(words("bridge alerts off"), "Notifications: this Boatyard sends them")
 	c.no(words("bridge leave"), "--yes")
 	c.ok(words("bridge leave --yes"), "Not connected")
 }

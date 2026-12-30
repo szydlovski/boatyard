@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func tarGz(t *testing.T, files map[string]string) []byte {
@@ -200,7 +200,7 @@ func TestUploadSlotExpires(t *testing.T) {
 }
 
 // TestUploadURLChecksTheFileLockOnArrival: a URL made before the
-// environment followed a passify.json can't change the service after: the
+// environment followed a boatyard.json can't change the service after: the
 // lock is checked when the archive arrives too, within the 15 minutes.
 func TestUploadURLChecksTheFileLockOnArrival(t *testing.T) {
 	s, _ := varsServer(t)

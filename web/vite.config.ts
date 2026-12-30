@@ -19,7 +19,7 @@ const stylesLast: Plugin = {
   },
 };
 
-// Passify Bridge's panel (--mode bridge) is the same page with another script
+// Boatyard Bridge's panel (--mode bridge) is the same page with another script
 // and, from public-bridge, another icon.
 const bridgePage: Plugin = {
   name: "bridge-page",
@@ -27,7 +27,7 @@ const bridgePage: Plugin = {
   writeBundle: () => cpSync("public-bridge", "dist-bridge", { recursive: true }),
 };
 
-// In development the panel talks to a local passifyd and signs in like it
+// In development the panel talks to a local boatyard-server and signs in like it
 // will in production: with the API token.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), stylesLast, ...(mode === "bridge" ? [bridgePage] : [])],
@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => ({
     port: mode === "bridge" ? 5174 : 5173,
     proxy: {
       "/api": {
-        target: process.env.PASSIFY_API ?? (mode === "bridge" ? "http://127.0.0.1:7272" : "http://127.0.0.1:7171"),
+        target: process.env.BOATYARD_API ?? (mode === "bridge" ? "http://127.0.0.1:7272" : "http://127.0.0.1:7171"),
         // Keep the browser's Host so the daemon's same-origin check passes.
         changeOrigin: false,
         ws: true, // container terminals

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"net/http"
 
-	"passify/internal/oidc"
+	"boatyard/internal/oidc"
 )
 
 // Sign-in with an OpenID Connect provider; internal/oidc runs the flow.

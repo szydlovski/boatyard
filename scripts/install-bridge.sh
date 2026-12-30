@@ -1,37 +1,37 @@
 #!/bin/sh
-# Installs or upgrades Passify Bridge, which oversees several Passify
+# Installs or upgrades Boatyard Bridge, which oversees several Boatyard
 # instances. Any Linux with systemd or OpenRC (Alpine); no Docker needed.
 #
-#   curl -fsSL https://raw.githubusercontent.com/szydlovski/passify/main/scripts/install-bridge.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/szydlovski/boatyard/main/scripts/install-bridge.sh | sudo sh
 #
 # (or wget -qO-). Running it again upgrades. Settings for a first install go
 # before sh, and into the settings file:
 #   … | sudo BRIDGE_URL=https://bridge.example.com sh
 #
 #   BRIDGE_VERSION=0.1.0           a specific version (default: the newest)
-#   BRIDGE_BINARY=./passify-bridge  a binary you built or downloaded
+#   BRIDGE_BINARY=./boatyard-bridge  a binary you built or downloaded
 #   BRIDGE_REPO=owner/name          a fork's releases
 #
 # What it sets up:
-#   /usr/local/bin/passify-bridge   the app, one file; .prev is the last one
-#   /etc/passify-bridge.env         settings
-#   /var/lib/passify-bridge/        its data, and in update/ the version it
+#   /usr/local/bin/boatyard-bridge   the app, one file; .prev is the last one
+#   /etc/boatyard-bridge.env         settings
+#   /var/lib/boatyard-bridge/        its data, and in update/ the version it
 #                                   updated itself to, which runs instead
-#   the service passify-bridge      run by a user of the same name
+#   the service boatyard-bridge      run by a user of the same name
 set -eu
 
-BIN=/usr/local/bin/passify-bridge
-CONF=/etc/passify-bridge.env
-DATA=/var/lib/passify-bridge
-NAME=passify-bridge
-REPO="${BRIDGE_REPO:-szydlovski/passify}"
+BIN=/usr/local/bin/boatyard-bridge
+CONF=/etc/boatyard-bridge.env
+DATA=/var/lib/boatyard-bridge
+NAME=boatyard-bridge
+REPO="${BRIDGE_REPO:-szydlovski/boatyard}"
 
 die() { echo "✗ $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "Run this as root (sudo)."
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
-  *) die "Passify Bridge runs on amd64 and arm64 Linux, not $(uname -m)." ;;
+  *) die "Boatyard Bridge runs on amd64 and arm64 Linux, not $(uname -m)." ;;
 esac
 if [ -d /run/systemd/system ]; then INIT=systemd
 elif command -v openrc-run >/dev/null 2>&1; then INIT=openrc
@@ -50,15 +50,15 @@ if [ -n "${BRIDGE_BINARY:-}" ]; then
 else
   VERSION="${BRIDGE_VERSION:-}"; VERSION="${VERSION#v}"
   if [ -z "$VERSION" ]; then
-    # Bridge's releases sit among Passify's, as bridge-v…, and "latest" is
-    # always a Passify.
+    # Bridge's releases sit among Boatyard's, as bridge-v…, and "latest" is
+    # always a Boatyard.
     fetch "https://api.github.com/repos/$REPO/releases?per_page=100" > "$TMP/releases" || die "Couldn't ask GitHub for the newest version."
     VERSION="$(grep -o '"tag_name": *"bridge-v[0-9.]*"' "$TMP/releases" | sed 's/.*bridge-v//; s/"//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
-    [ -n "$VERSION" ] || die "No release of Passify Bridge found in $REPO."
+    [ -n "$VERSION" ] || die "No release of Boatyard Bridge found in $REPO."
   fi
-  FILE="passify-bridge-linux-$ARCH"
+  FILE="boatyard-bridge-linux-$ARCH"
   URL="https://github.com/$REPO/releases/download/bridge-v$VERSION/$FILE"
-  echo "▸ Downloading Passify Bridge $VERSION ($ARCH)"
+  echo "▸ Downloading Boatyard Bridge $VERSION ($ARCH)"
   fetch "$URL" > "$TMP/bin" || die "Couldn't download $URL"
   WANT="$(fetch "$URL.sha256" | cut -d' ' -f1)" || true
   GOT="$(sha256sum "$TMP/bin" | cut -d' ' -f1)"
@@ -85,7 +85,7 @@ if [ ! -f "$CONF" ]; then
     if [ -n "$2" ]; then echo "$1=$2"; else echo "#$1=$3"; fi
   }
   {
-    echo "# Passify Bridge's settings: KEY=value, without spaces. Restart it after a change."
+    echo "# Boatyard Bridge's settings: KEY=value, without spaces. Restart it after a change."
     echo "BRIDGE_DATA=$DATA"
     echo
     echo "# Where it listens. Leave 127.0.0.1 when a proxy or tunnel on this machine"
@@ -96,13 +96,13 @@ if [ ! -f "$CONF" ]; then
     setting BRIDGE_URL "${BRIDGE_URL:-}" https://bridge.example.com
     echo
     echo "# To serve https itself. The user $NAME must be able to read both files."
-    setting BRIDGE_TLS_CERT "${BRIDGE_TLS_CERT:-}" /etc/passify-bridge/cert.pem
-    setting BRIDGE_TLS_KEY "${BRIDGE_TLS_KEY:-}" /etc/passify-bridge/key.pem
+    setting BRIDGE_TLS_CERT "${BRIDGE_TLS_CERT:-}" /etc/boatyard-bridge/cert.pem
+    setting BRIDGE_TLS_KEY "${BRIDGE_TLS_KEY:-}" /etc/boatyard-bridge/key.pem
     echo
     echo "# Proxies whose word on a visitor's address counts, with commas."
     setting BRIDGE_TRUSTED_PROXIES "${BRIDGE_TRUSTED_PROXIES:-}" 127.0.0.1
     echo
-    echo "# Where updates come from, if not from szydlovski/passify."
+    echo "# Where updates come from, if not from szydlovski/boatyard."
     setting BRIDGE_REPO "${BRIDGE_REPO:-}" owner/name
   } > "$TMP/conf"
   install -m 0644 "$TMP/conf" "$CONF"
@@ -112,7 +112,7 @@ fi
 if [ "$INIT" = systemd ]; then
   cat > /etc/systemd/system/$NAME.service <<UNIT
 [Unit]
-Description=Passify Bridge
+Description=Boatyard Bridge
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=0
@@ -142,7 +142,7 @@ UNIT
 else
   cat > /etc/init.d/$NAME <<UNIT
 #!/sbin/openrc-run
-name="Passify Bridge"
+name="Boatyard Bridge"
 supervisor=supervise-daemon
 command=$BIN
 command_user=$NAME:$NAME
@@ -194,7 +194,7 @@ if [ -d "$DATA/update" ]; then
   mv "$DATA/update" "$DATA/update.old"
   MOVED=1
 fi
-echo "▸ Starting Passify Bridge $NEW"
+echo "▸ Starting Boatyard Bridge $NEW"
 mkdir -p "$(dirname "$BIN")"
 put "$TMP/bin"
 restart || true
@@ -215,9 +215,9 @@ rm -rf "$DATA/update.old"
 
 echo
 if [ -n "$OLD" ]; then
-  echo "✓ Passify Bridge $NEW runs (it was $OLD)."
+  echo "✓ Boatyard Bridge $NEW runs (it was $OLD)."
 else
-  echo "✓ Passify Bridge $NEW runs."
+  echo "✓ Boatyard Bridge $NEW runs."
   echo
   echo "  Settings      $CONF (then restart the service $NAME)"
   echo "  Sign in with  $(cat "$DATA/access-token")"

@@ -15,23 +15,23 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"passify/internal/secret"
+	"boatyard/internal/secret"
 )
 
-// Version is reported to MCP clients and printed by `passify version`.
+// Version is reported to MCP clients and printed by `boatyard version`.
 // Release builds set it from the tag:
-// -ldflags "-X passify/internal/mcp.Version=1.4.2".
+// -ldflags "-X boatyard/internal/mcp.Version=1.4.2".
 var Version = "dev"
 
-const instructions = `Passify deploys and runs apps (Git, image or an uploaded folder), static sites, databases (Postgres, MySQL, MariaDB, MongoDB, Redis; dedicated or shared Postgres), S3 buckets, workers, cron jobs and compose stacks on Docker.
-Start with overview: it shows the Passify version (don't rely on features newer than it), every project and service, and what needs attention.
+const instructions = `Boatyard deploys and runs apps (Git, image or an uploaded folder), static sites, databases (Postgres, MySQL, MariaDB, MongoDB, Redis; dedicated or shared Postgres), S3 buckets, workers, cron jobs and compose stacks on Docker.
+Start with overview: it shows the Boatyard version (don't rely on features newer than it), every project and service, and what needs attention.
 Before the first change of a kind you haven't made yet, read the guide: find_operations with topic (specs, addresses, databases, buckets, variables, uploads, changes, servers, operations); these lines are only the essentials.
 Address a service by id or as project.environment.name, e.g. acme.production.api.
-Secrets never go through the conversation: create_service and update_spec take generate ({SESSION_SECRET: "base64:32", SIGNING_KEY: "ed25519"}) and Passify makes them on the server; values a person must supply are required inputs (variables require), which they fill in on the project's Variables tab. Never ask anyone to paste a secret into the chat.
+Secrets never go through the conversation: create_service and update_spec take generate ({SESSION_SECRET: "base64:32", SIGNING_KEY: "ed25519"}) and Boatyard makes them on the server; values a person must supply are required inputs (variables require), which they fill in on the project's Variables tab. Never ask anyone to paste a secret into the chat.
 Change a service with update_spec patch (only what changes) and look at the plan before apply=true. get_service lists the references a service provides, e.g. ${{db.url}}.
-An environment overview lists under managedByFile follows its passify.json: change its services in that file and push (create_service, update_spec, rename and delete are refused there); deploy, restart, rollback, logs, backups and variables work as usual.
+An environment overview lists under managedByFile follows its boatyard.json: change its services in that file and push (create_service, update_spec, rename and delete are refused there); deploy, restart, rollback, logs, backups and variables work as usual.
 Deploy local files with deploy upload=true and the shell command it returns; never put file contents in a tool call.
-Updating Passify itself (system.update) restarts it: ask the person first, naming the version. Deleting a service, or purging data, also needs their yes.`
+Updating Boatyard itself (system.update) restarts it: ask the person first, naming the version. Deleting a service, or purging data, also needs their yes.`
 
 // NewServer builds the MCP server around an API client.
 func NewServer(c *Client) *sdk.Server { return newServer(c, 30*time.Minute) }
@@ -46,7 +46,7 @@ func newServer(c *Client, maxWait time.Duration) *sdk.Server {
 }
 
 func newServerWith(t *tools) *sdk.Server {
-	s := sdk.NewServer(&sdk.Implementation{Name: "passify", Title: "Passify", Version: Version},
+	s := sdk.NewServer(&sdk.Implementation{Name: "boatyard", Title: "Boatyard", Version: Version},
 		&sdk.ServerOptions{Instructions: instructions})
 	t.register(s)
 	return s
@@ -58,7 +58,7 @@ type tools struct {
 	// maxWait caps one call's wait (timeoutSeconds can't go past it).
 	maxWait time.Duration
 	// isolate runs scripts in a memory-capped child process (inside
-	// passifyd, where a runaway script would take the daemon down).
+	// boatyard-server, where a runaway script would take the daemon down).
 	isolate bool
 }
 
@@ -96,7 +96,7 @@ type createServiceIn struct {
 	Upload      bool              `json:"upload,omitempty" jsonschema:"for an app or static site whose files come from your shell: no git or image needed; the answer has a single-use upload URL and the tar|curl command that deploys it"`
 	Context     *string           `json:"context,omitempty" jsonschema:"with upload: the folder inside the archive to build (default: its top)"`
 	Output      *string           `json:"output,omitempty" jsonschema:"with upload, static sites: the folder that holds the site; '.' when you upload finished files"`
-	Generate    map[string]string `json:"generate,omitempty" jsonschema:"secrets Passify makes on the server and never shows, so they never pass through this conversation: {SESSION_SECRET: 'base64:32', SIGNING_KEY: 'ed25519'}. Each is stored as a project variable of the environment (an existing value is kept) and the spec's env gets NAME: ${{env.NAME}}. Formats: token (default), hex, base64, alphanumeric with optional :length; key pairs ed25519 (PEM; ed25519:base64 for raw base64), p256, rsa[:3072|4096] also set NAME_PUBLIC to the public key"`
+	Generate    map[string]string `json:"generate,omitempty" jsonschema:"secrets Boatyard makes on the server and never shows, so they never pass through this conversation: {SESSION_SECRET: 'base64:32', SIGNING_KEY: 'ed25519'}. Each is stored as a project variable of the environment (an existing value is kept) and the spec's env gets NAME: ${{env.NAME}}. Formats: token (default), hex, base64, alphanumeric with optional :length; key pairs ed25519 (PEM; ed25519:base64 for raw base64), p256, rsa[:3072|4096] also set NAME_PUBLIC to the public key"`
 	waitOpts
 }
 
@@ -104,7 +104,7 @@ type updateSpecIn struct {
 	serviceRef
 	Spec     map[string]any    `json:"spec,omitempty" jsonschema:"the complete new spec: start from get_service; keep <hidden> values to keep secrets. Or send patch instead"`
 	Patch    map[string]any    `json:"patch,omitempty" jsonschema:"instead of spec: a JSON merge patch (RFC 7396) applied to the current spec, e.g. {env: {API_URL: 'https://…', OLD: null}}; objects merge, null removes a key, arrays and other values replace"`
-	Generate map[string]string `json:"generate,omitempty" jsonschema:"secrets Passify makes on the server and never shows, as in create_service: {CMS_SECRET: 'base64:32', SIGNING_KEY: 'ed25519'}; stored as project variables of the service's environment (existing values kept) and referenced from env"`
+	Generate map[string]string `json:"generate,omitempty" jsonschema:"secrets Boatyard makes on the server and never shows, as in create_service: {CMS_SECRET: 'base64:32', SIGNING_KEY: 'ed25519'}; stored as project variables of the service's environment (existing values kept) and referenced from env"`
 	Apply    bool              `json:"apply,omitempty" jsonschema:"save the new revision; without it only the plan (diff) is returned"`
 	Deploy   bool              `json:"deploy,omitempty" jsonschema:"with apply: deploy the new revision right away"`
 	Revision int               `json:"revision,omitempty" jsonschema:"the revision you edited, to refuse the save if someone changed it since; default: current"`
@@ -150,7 +150,7 @@ type deleteIn struct {
 
 func (t *tools) register(s *sdk.Server) {
 	sdk.AddTool(s, &sdk.Tool{Name: "overview", Title: "Overview",
-		Description: "The Passify version this server runs (and the latest release), projects with their environments, services with live state, source and domains, the server's CPU, memory and disks, and what needs attention: services down or unhealthy, undeployed changes, missing inputs, databases and buckets without backups, operations that failed in the last day. Filter by project and environment.",
+		Description: "The Boatyard version this server runs (and the latest release), projects with their environments, services with live state, source and domains, the server's CPU, memory and disks, and what needs attention: services down or unhealthy, undeployed changes, missing inputs, databases and buckets without backups, operations that failed in the last day. Filter by project and environment.",
 		Annotations: readOnly}, t.overview)
 	sdk.AddTool(s, &sdk.Tool{Name: "get_service", Title: "Get service",
 		Description: "One service: its full spec (secret values hidden), live status, deployed vs current revision, the references it uses (and whether each resolves), the references it provides to other services (provides, e.g. ${{files.accessKeyId}}) and any running operation. revisions=true adds the spec history.",
@@ -188,7 +188,7 @@ func (t *tools) register(s *sdk.Server) {
 		Description: "DESTRUCTIVE: removes a service, its containers and routes. purgeVolumes=true also deletes its volumes, which loses its data for good. Requires confirm to repeat project.environment.name. Ask the user first.",
 		Annotations: destructive}, t.deleteService)
 	sdk.AddTool(s, &sdk.Tool{Name: "find_operations", Title: "Find operations",
-		Description: "Search everything Passify can do (every API operation: name, parameters, description) for what the other tools don't cover: environments, DNS providers, the tunnel, alerts, GitHub, updates, volumes, restores… Then call_operation. With topic instead of query it returns the guide on that topic (specs, addresses, databases, buckets, variables, uploads, changes, servers, operations); topic \"?\" lists them.",
+		Description: "Search everything Boatyard can do (every API operation: name, parameters, description) for what the other tools don't cover: environments, DNS providers, the tunnel, alerts, GitHub, updates, volumes, restores… Then call_operation. With topic instead of query it returns the guide on that topic (specs, addresses, databases, buckets, variables, uploads, changes, servers, operations); topic \"?\" lists them.",
 		Annotations: readOnly}, t.findOperations)
 	sdk.AddTool(s, &sdk.Tool{Name: "call_operation", Title: "Call an operation",
 		Description: "Run one operation by name (find it with find_operations) with args (path and query parameters) and a JSON body. Destructive operations need confirm=true, after asking the user. Secret values in answers are hidden; <hidden> in a spec body keeps the stored value.",
@@ -752,7 +752,7 @@ func (t *tools) deleteService(ctx context.Context, _ *sdk.CallToolRequest, in de
 	return jsonResult(Redact(op))
 }
 
-// generate has Passify make secrets for env of project (kept when they
+// generate has Boatyard make secrets for env of project (kept when they
 // already exist) and points spec's env at them. It returns the variable
 // names set up, never values.
 func (t *tools) generate(ctx context.Context, project, env string, gen map[string]string, sp map[string]any) ([]string, error) {

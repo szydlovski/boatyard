@@ -1,4 +1,4 @@
-// Package httpx is what the web servers of Passify and Passify Bridge share:
+// Package httpx is what the web servers of Boatyard and Boatyard Bridge share:
 // who is connecting, how often they may guess, and serving a built panel.
 package httpx
 

@@ -63,7 +63,7 @@ type Usage struct {
 	Memory uint64  `json:"memory"`
 }
 
-// Containers is what the engine reports about Passify's containers.
+// Containers is what the engine reports about Boatyard's containers.
 type Containers struct {
 	Usage      map[string]Usage // by service id
 	Restarting []string         // services with a container restarting
@@ -76,7 +76,7 @@ type Store interface {
 	PruneMetrics(ctx context.Context, res int, before time.Time) error
 }
 
-// Local is the server id of the machine passifyd runs on.
+// Local is the server id of the machine boatyard-server runs on.
 const Local = "local"
 
 // Collector samples the machine it runs on and hands the samples to Store:

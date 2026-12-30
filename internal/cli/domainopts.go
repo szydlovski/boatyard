@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // optionFlags change what a domain does besides routing: who gets in,
@@ -173,7 +173,7 @@ func copyGuard(to, from map[string]any) {
 }
 
 // shareGuard gives the other entries of d's host (its other paths) the same
-// protection: Passify wants one per host.
+// protection: Boatyard wants one per host.
 func shareGuard(doms []any, d map[string]any) {
 	for _, x := range doms {
 		if m, _ := x.(map[string]any); m != nil && sameServed(m, d) {
@@ -196,7 +196,7 @@ func domainNotes(d map[string]any) string {
 	case "password":
 		out = append(out, "password")
 	case "signin":
-		out = append(out, "Passify sign-in")
+		out = append(out, "Boatyard sign-in")
 	}
 	if l, _ := d["allow"].([]any); len(l) > 0 {
 		out = append(out, fmt.Sprintf("%d allowed address%s", len(l), map[bool]string{true: "es"}[len(l) > 1]))
@@ -285,7 +285,7 @@ func (a *app) cmdUptime(ctx context.Context, c *mcp.Client, args []string) error
 		return a.printJSON(out)
 	}
 	if len(out.Targets) == 0 {
-		fmt.Fprintf(a.out, "No deployed domain of %s is checked. Turn it on: passify domains set %s <host> --check /\n", pos[0], pos[0])
+		fmt.Fprintf(a.out, "No deployed domain of %s is checked. Turn it on: boatyard domains set %s <host> --check /\n", pos[0], pos[0])
 		return nil
 	}
 	w := a.table()

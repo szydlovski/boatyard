@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/spec"
-	"passify/internal/stack"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/stack"
+	"boatyard/internal/store"
 )
 
 // Templates are stack files to start a project from: a few built in, and

@@ -26,7 +26,7 @@ AWS_REGION           = ${{files.region}}
 ## Shared or dedicated
 
 A bucket can be **shared**: instead of a storage server of its own, it gets a
-bucket and a key on the one storage server Passify runs for all shared buckets.
+bucket and a key on the one storage server Boatyard runs for all shared buckets.
 The key opens only that bucket.
 
 ```json
@@ -38,7 +38,7 @@ The key opens only that bucket.
 | Containers | one for all | one each |
 | Runs on | the main server | any server |
 | CPU, memory, restarts | shared | its own, with limits |
-| Bucket name and key | made by Passify | yours to choose |
+| Bucket name and key | made by Boatyard | yours to choose |
 | Size limit, public files | yes | yes |
 
 Services use the same references for both, such as `${{files.endpoint}}` and
@@ -46,7 +46,7 @@ Services use the same references for both, such as `${{files.endpoint}}` and
 mesh.
 
 Shared or dedicated is fixed once a bucket is created. Stopping a shared bucket
-closes its key (Passify starts the storage server for that if it is down). Deleting it keeps the files, closed, unless you delete the data
+closes its key (Boatyard starts the storage server for that if it is down). Deleting it keeps the files, closed, unless you delete the data
 too. **Settings → Servers & updates** lists files kept this way, and can delete them.
 
 ## Domains
@@ -56,7 +56,7 @@ too. **Settings → Servers & updates** lists files kept this way, and can delet
 
 ## Backups
 
-Turn on backups for a bucket on its Backups tab, as for a database. Passify reads
+Turn on backups for a bucket on its Backups tab, as for a database. Boatyard reads
 the files while the bucket runs and keeps their content type and other headers.
 This works for shared and dedicated buckets, on any server.
 

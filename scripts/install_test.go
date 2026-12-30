@@ -9,7 +9,7 @@ import (
 )
 
 // The installer's own lines that put the new binary in place, run on
-// stand-ins: whatever fails to start, passifyd.prev is the last version
+// stand-ins: whatever fails to start, boatyard-server.prev is the last version
 // that worked.
 func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 	raw, err := os.ReadFile("install.sh")
@@ -17,11 +17,11 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, rest, ok := strings.Cut(string(raw), "\nNEW_VERSION=")
-	swap, _, ok2 := strings.Cut(rest, "\nmv \"$TMP\" \"$DIR/passifyd\"\n")
+	swap, _, ok2 := strings.Cut(rest, "\nmv \"$TMP\" \"$DIR/boatyard-server\"\n")
 	if !ok || !ok2 {
 		t.Fatal("install.sh no longer has the lines this test runs")
 	}
-	swap = "set -euo pipefail\nAGENT= OLDER=\nNEW_VERSION=" + swap + "\nmv \"$TMP\" \"$DIR/passifyd\"\n"
+	swap = "set -euo pipefail\nAGENT= OLDER=\nNEW_VERSION=" + swap + "\nmv \"$TMP\" \"$DIR/boatyard-server\"\n"
 
 	binary := func(version string) string { return "#!/bin/sh\necho " + version + "\n" }
 	broken := "#!/bin/sh\nexit 1\n"
@@ -37,7 +37,7 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			for file, content := range map[string]string{"passifyd": c.installed, "passifyd.prev": c.prev, "passifyd.pending": c.pending, "new": binary("2.1.1")} {
+			for file, content := range map[string]string{"boatyard-server": c.installed, "boatyard-server.prev": c.prev, "boatyard-server.pending": c.pending, "new": binary("2.1.1")} {
 				if content == "" {
 					continue
 				}
@@ -50,7 +50,7 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
-			for file, want := range map[string]string{"passifyd": binary("2.1.1"), "passifyd.prev": binary(c.want), "passifyd.pending": "2.1.1\n"} {
+			for file, want := range map[string]string{"boatyard-server": binary("2.1.1"), "boatyard-server.prev": binary(c.want), "boatyard-server.pending": "2.1.1\n"} {
 				if got, _ := os.ReadFile(filepath.Join(dir, file)); string(got) != want {
 					t.Errorf("%s is %q, want %q", file, got, want)
 				}

@@ -14,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/httpx"
-	"passify/internal/store"
+	"boatyard/internal/httpx"
+	"boatyard/internal/store"
 )
 
-// Passify as a small OAuth 2.1 authorization server, so an assistant can
+// Boatyard as a small OAuth 2.1 authorization server, so an assistant can
 // connect to /mcp with nothing but its address: it finds the metadata,
 // registers itself, and sends the person to the panel's consent page. Only
 // public clients with PKCE (S256) and the authorization-code flow exist.
@@ -140,7 +140,7 @@ func (s *Server) resourceMetadata(w http.ResponseWriter, r *http.Request) error 
 		"resource":                 o + mcpPath,
 		"authorization_servers":    []string{o},
 		"bearer_methods_supported": []string{"header"},
-		"resource_name":            "Passify",
+		"resource_name":            "Boatyard",
 	})
 	return nil
 }
@@ -344,7 +344,7 @@ func audience(resource string) string {
 func (s *Server) checkAuthorize(ctx context.Context, q authorizeReq) (store.OAuthClient, error) {
 	c, err := s.st.OAuthClient(ctx, q.ClientID)
 	if err != nil {
-		return c, errf(400, "unknown_app", "connect the app again from the assistant", "this app is not registered with Passify")
+		return c, errf(400, "unknown_app", "connect the app again from the assistant", "this app is not registered with Boatyard")
 	}
 	ok := false
 	for _, u := range c.RedirectURIs {
@@ -400,7 +400,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) error {
 	v.Set("iss", s.publicOrigin(r))
 	if !q.Approve {
 		v.Set("error", "access_denied")
-		v.Set("error_description", "the request was denied in the Passify panel")
+		v.Set("error_description", "the request was denied in the Boatyard panel")
 	} else {
 		code := "pfc_" + randomString(32)
 		role := roleOf(q.ReadOnly || id.ReadOnly)

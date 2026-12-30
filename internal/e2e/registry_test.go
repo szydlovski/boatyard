@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"passify/internal/cli"
-	"passify/internal/store"
+	"boatyard/internal/cli"
+	"boatyard/internal/store"
 )
 
 // TestE2EPrivateRegistry deploys from a registry that wants a login: an
@@ -80,33 +80,33 @@ func TestE2EPrivateRegistry(t *testing.T) {
 	d.wait(op, "succeeded")
 	eventually(t, "app.e2e.localhost", 200, "version-one")
 
-	// CI: a token for this service, and passify deploy --image.
+	// CI: a token for this service, and boatyard deploy --image.
 	var tok struct {
 		Token string `json:"token"`
 	}
 	d.call("POST", "/api/v1/deploy-tokens", map[string]any{"name": "CI", "services": []string{"e2e.production.app"}}, &tok)
-	t.Setenv("PASSIFY_SERVER", d.url)
-	t.Setenv("PASSIFY_TOKEN", tok.Token)
-	passify := func(args ...string) (int, string) {
+	t.Setenv("BOATYARD_SERVER", d.url)
+	t.Setenv("BOATYARD_TOKEN", tok.Token)
+	boatyard := func(args ...string) (int, string) {
 		var out bytes.Buffer
 		code := cli.Main(args, strings.NewReader(""), &out, &out)
 		return code, out.String()
 	}
-	if code, out := passify("deploy", "e2e.production.app", "--image", reg+"/app:2"); code != 0 {
+	if code, out := boatyard("deploy", "e2e.production.app", "--image", reg+"/app:2"); code != 0 {
 		t.Fatalf("deploy with the token: %d %s", code, out)
 	}
 	eventually(t, "app.e2e.localhost", 200, "version-two")
-	if code, _ := passify("deploy", "e2e.production.app", "--image", reg+"/app:3"); code == 0 {
+	if code, _ := boatyard("deploy", "e2e.production.app", "--image", reg+"/app:3"); code == 0 {
 		t.Error("deploying a tag that doesn't exist succeeded")
 	}
 	eventually(t, "app.e2e.localhost", 200, "version-two") // still serving
 	// The server has tag 1, but the registry can't vouch for it any more.
 	docker(t, "stop", name)
-	if code, _ := passify("deploy", "e2e.production.app", "--image", reg+"/app:1"); code == 0 {
+	if code, _ := boatyard("deploy", "e2e.production.app", "--image", reg+"/app:1"); code == 0 {
 		t.Error("a CI deploy ran the server's old copy of the image")
 	}
 	docker(t, "start", name)
-	if code, _ := passify("logs", "e2e.production.app"); code == 0 {
+	if code, _ := boatyard("logs", "e2e.production.app"); code == 0 {
 		t.Error("the deploy token reads logs")
 	}
 

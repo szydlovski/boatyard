@@ -21,10 +21,10 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // composeProject is the compose project a stack runs under: the one its
@@ -457,7 +457,7 @@ func (e *Engine) rememberStack(ctx context.Context, s store.Service) error {
 
 // composeOverride writes a second compose file that joins every service to
 // the edge network (with a stable alias the proxy can dial) and labels
-// containers so Passify can find them. The user's file is never modified.
+// containers so Boatyard can find them. The user's file is never modified.
 // x is the server the stack goes to, and writes are the places the running
 // stack can write to.
 // shared are the services whose plain name another service of the environment
@@ -833,7 +833,7 @@ func composeConfig(ctx context.Context, dir, file, proj string, env []string) ([
 // label files of a service in one reading, so that composeConfig needs no
 // other.
 func composeListsFiles(ctx context.Context) bool {
-	dir, err := os.MkdirTemp("", "passify-compose-")
+	dir, err := os.MkdirTemp("", "boatyard-compose-")
 	if err != nil {
 		return false
 	}
@@ -885,13 +885,13 @@ func addFileLists(raw, from []byte) ([]byte, error) {
 	return json.Marshal(doc)
 }
 
-// composeEnvKeep are the variables of passifyd's own environment that the
-// docker command line needs; nothing else (PASSIFY_TOKEN, …) reaches a
+// composeEnvKeep are the variables of boatyard-server's own environment that the
+// docker command line needs; nothing else (BOATYARD_TOKEN, …) reaches a
 // stack, whose ${…} come from its .env only.
 var composeEnvKeep = []string{"PATH", "HOME", "TMPDIR", "LANG", "USER", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR"}
 
 // composeEnv is the environment for docker compose: the command line's
-// own settings (DOCKER_*) from env or passifyd's environment, and nothing
+// own settings (DOCKER_*) from env or boatyard-server's environment, and nothing
 // a compose file could interpolate into a container.
 func composeEnv(env []string) []string {
 	keep := func(kv string) bool {
@@ -1283,7 +1283,7 @@ func localCache(entry string) bool {
 }
 
 // freeSubnet reports whether a stack may use a subnet of its choice: a
-// private one that neither Passify nor the server's own network is in.
+// private one that neither Boatyard nor the server's own network is in.
 // Docker would send the server's own traffic for it to the stack. Another
 // server's networks aren't known here: remote leaves them out.
 func freeSubnet(subnet string, remote bool) bool {
@@ -1486,7 +1486,7 @@ func (e *Engine) copyStackFiles(ctx context.Context, rep *ops.Reporter, s store.
 		if err != nil {
 			return err
 		}
-		// Owned by whoever passifyd runs as, as on the main server (root in
+		// Owned by whoever boatyard-server runs as, as on the main server (root in
 		// production), so compose can read them where both share a disk.
 		h := &tar.Header{Name: filepath.ToSlash(rel), Mode: int64(fi.Mode().Perm()), Size: int64(len(b)), ModTime: fi.ModTime(), Typeflag: tar.TypeReg,
 			Uid: os.Getuid(), Gid: os.Getgid()}

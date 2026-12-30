@@ -10,7 +10,7 @@ import (
 //go:embed all:dist-bridge
 var bridge embed.FS
 
-// BridgePanel is Passify Bridge's built panel, or nil.
+// BridgePanel is Boatyard Bridge's built panel, or nil.
 func BridgePanel() fs.FS {
 	sub, err := fs.Sub(bridge, "dist-bridge")
 	if err != nil {

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/s3"
-	"passify/internal/spec"
-	"passify/internal/sqlitefile"
-	"passify/internal/store"
+	"boatyard/internal/s3"
+	"boatyard/internal/spec"
+	"boatyard/internal/sqlitefile"
+	"boatyard/internal/store"
 )
 
 // Before a restore overwrites something, what is there now is saved like a
@@ -31,10 +31,10 @@ var ErrNothingThere = errors.New("there is nothing to keep")
 // stands otherwise.
 const beforeRestore = "restore"
 
-// safetyRoom is what a safety copy leaves free on Passify's disk.
+// safetyRoom is what a safety copy leaves free on Boatyard's disk.
 const safetyRoom = 1 << 30
 
-// roomWriter fails before the disk is full: Passify itself lives on it.
+// roomWriter fails before the disk is full: Boatyard itself lives on it.
 type roomWriter struct {
 	w    io.Writer
 	dir  string
@@ -44,7 +44,7 @@ type roomWriter struct {
 func (r *roomWriter) Write(p []byte) (int, error) {
 	if r.left -= int64(len(p)); r.left < 0 {
 		if free, ok := freeSpace(r.dir); ok && free < safetyRoom {
-			return 0, errors.New("not enough free disk space on Passify's server for a copy of what is there now")
+			return 0, errors.New("not enough free disk space on Boatyard's server for a copy of what is there now")
 		}
 		r.left = 64 << 20
 	}
@@ -52,7 +52,7 @@ func (r *roomWriter) Write(p []byte) (int, error) {
 }
 
 // RoomToSave fails when a copy of what a restore replaces surely doesn't fit
-// on Passify's disk, going by the backup's own size: some restores can only
+// on Boatyard's disk, going by the backup's own size: some restores can only
 // make that copy when the backup is in place already.
 func (m *Manager) RoomToSave(ctx context.Context, run, file string) error {
 	r, err := m.st.BackupRun(ctx, string(Apps), run)
@@ -69,7 +69,7 @@ func (m *Manager) RoomToSave(ctx context.Context, run, file string) error {
 	}
 	free, ok := freeSpace(m.dataDir)
 	if need := it.Size + safetyRoom; ok && free < uint64(need) {
-		return fmt.Errorf("not enough free disk space on Passify's server for a copy of what is there now: it needs about %d MiB, and %d are free", need>>20, free>>20)
+		return fmt.Errorf("not enough free disk space on Boatyard's server for a copy of what is there now: it needs about %d MiB, and %d are free", need>>20, free>>20)
 	}
 	return nil
 }

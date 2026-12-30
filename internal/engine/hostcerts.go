@@ -9,17 +9,17 @@ import (
 	"slices"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Caddy gets a custom domain's certificate by answering the CA on ports 80
 // and 443, so only once the domain's DNS points here. For a domain that
-// still serves from somewhere else, Passify can get the certificate ahead
+// still serves from somewhere else, Boatyard can get the certificate ahead
 // through the connected DNS zone (DNS-01), and the switch has no gap.
 
 const keyHostCerts = "certs.hosts"
 
-// HostCert is the certificate of one host that Passify got through DNS,
+// HostCert is the certificate of one host that Boatyard got through DNS,
 // and how the last attempt went.
 type HostCert struct {
 	PlatformCert

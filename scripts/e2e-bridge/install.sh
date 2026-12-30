@@ -3,7 +3,7 @@
 # OpenRC and Ubuntu with systemd. A first install, a crash, an upgrade that
 # works and one that doesn't, both by hand and by Bridge itself.
 #
-# Usage: scripts/e2e-bridge/install.sh <passify-bridge> <a later one>
+# Usage: scripts/e2e-bridge/install.sh <boatyard-bridge> <a later one>
 #
 # Both must be built as releases (-X main.version=1.2.3).
 #
@@ -22,7 +22,7 @@ SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/install-bridge.sh"
 GITHUB="$(mktemp -d)"
 go_arch() { case "$(uname -m)" in x86_64) echo amd64 ;; *) echo arm64 ;; esac; }
 release() { # release VERSION FILE
-  local file; file="passify-bridge-linux-$(go_arch)"
+  local file; file="boatyard-bridge-linux-$(go_arch)"
   mkdir -p "$GITHUB/repos/me/fork/git/matching-refs/tags" "$GITHUB/repos/me/fork/releases/tags" "$GITHUB/me/fork/releases/download/bridge-v$1"
   cp "$2" "$GITHUB/me/fork/releases/download/bridge-v$1/$file"
   (cd "$GITHUB/me/fork/releases/download/bridge-v$1" && sha256sum "$file" > "$file.sha256")
@@ -57,10 +57,10 @@ GITHUB_URL="http://$GATEWAY:$(cat "$GITHUB/port")"
 
 one() { # one INIT IMAGE PREPARE
   local init="$1" image="$2" prepare="$3" fails=0 token
-  box="passify-bridge-install-$$-$1" # not local: the trap runs after this function
+  box="boatyard-bridge-install-$$-$1" # not local: the trap runs after this function
   in_() { docker exec -i "$box" sh -c "$1"; }
   check() { if in_ "$2" >/dev/null 2>&1; then echo "  ✓ $init: $1"; else echo "  ✗ $init: $1"; fails=1; fi; }
-  answers='for i in 1 2 3 4 5 6 7 8 9 10; do BRIDGE_LISTEN=127.0.0.1:7301 passify-bridge health && exit 0; sleep 1; done; exit 1'
+  answers='for i in 1 2 3 4 5 6 7 8 9 10; do BRIDGE_LISTEN=127.0.0.1:7301 boatyard-bridge health && exit 0; sleep 1; done; exit 1'
   trap 'docker rm -f -v "$box" >/dev/null 2>&1 || true; docker rmi "$box" >/dev/null 2>&1 || true' EXIT
 
   if [ "$init" = systemd ]; then
@@ -86,16 +86,16 @@ DOCKER
 
   run /opt/good | sed "s/^/    /; s/pbt_.*/pbt_…/"
   check "it runs" "$answers"
-  check "as its own user" 'p=$(pidof passify-bridge); for x in $p; do [ "$(stat -c %U /proc/$x)" = passify-bridge ] && exit 0; done; exit 1'
-  check "its data is its own" '[ "$(stat -c "%U %a" /var/lib/passify-bridge)" = "passify-bridge 700" ]'
-  check "the settings are kept" 'grep -qx BRIDGE_URL=https://bridge.example.test /etc/passify-bridge.env'
-  check "it starts with the machine" 'systemctl is-enabled passify-bridge || rc-update show default | grep passify-bridge'
-  token="$(in_ 'cat /var/lib/passify-bridge/access-token')"
-  in_ 'pkill -9 -x passify-bridge 2>/dev/null || kill -9 $(pidof passify-bridge)'; sleep 1
+  check "as its own user" 'p=$(pidof boatyard-bridge); for x in $p; do [ "$(stat -c %U /proc/$x)" = boatyard-bridge ] && exit 0; done; exit 1'
+  check "its data is its own" '[ "$(stat -c "%U %a" /var/lib/boatyard-bridge)" = "boatyard-bridge 700" ]'
+  check "the settings are kept" 'grep -qx BRIDGE_URL=https://bridge.example.test /etc/boatyard-bridge.env'
+  check "it starts with the machine" 'systemctl is-enabled boatyard-bridge || rc-update show default | grep boatyard-bridge'
+  token="$(in_ 'cat /var/lib/boatyard-bridge/access-token')"
+  in_ 'pkill -9 -x boatyard-bridge 2>/dev/null || kill -9 $(pidof boatyard-bridge)'; sleep 1
   check "it is back after a crash" "$answers"
-  in_ "printf 'BRIDGE_REPO=me/fork\nBRIDGE_GITHUB=$GITHUB_URL\n' >> /etc/passify-bridge.env"
+  in_ "printf 'BRIDGE_REPO=me/fork\nBRIDGE_GITHUB=$GITHUB_URL\n' >> /etc/boatyard-bridge.env"
   if run /opt/good | grep -q "it was"; then echo "  ✓ $init: a second run upgrades"; else echo "  ✗ $init: a second run upgrades"; fails=1; fi
-  check "with the same token" "[ \"\$(cat /var/lib/passify-bridge/access-token)\" = '$token' ]"
+  check "with the same token" "[ \"\$(cat /var/lib/boatyard-bridge/access-token)\" = '$token' ]"
   if run /opt/bad > "/tmp/$box.bad"; then echo "  ✗ $init: a version that doesn't start is refused"; fails=1; else
     if grep -q "Put .* back, which runs" "/tmp/$box.bad"; then echo "  ✓ $init: a version that doesn't start is swapped back"; else echo "  ✗ $init: a version that doesn't start is swapped back"; cat "/tmp/$box.bad"; fails=1; fi
   fi
@@ -111,7 +111,7 @@ DOCKER
   api /system/update -d "{\"version\": \"$NEXT\"}" >/dev/null || true
   now "and updates itself" /system .version "$NEXT"
   now "which it takes for done" "/system/update?check=no" .cannot null
-  in_ 'pkill -9 -x passify-bridge 2>/dev/null || kill -9 $(pidof passify-bridge)'; sleep 1
+  in_ 'pkill -9 -x boatyard-bridge 2>/dev/null || kill -9 $(pidof boatyard-bridge)'; sleep 1
   now "it is still that one after a crash" /system .version "$NEXT"
   touch "$GITHUB/broken-for-$ip"
   now "it finds one that doesn't start" "/system/update?check=now" .latest "$BROKEN"
@@ -122,7 +122,7 @@ DOCKER
   now "with that version" /system .version "$NEXT"
   if run /opt/good | grep -q "$WAS runs (it was $NEXT)"; then echo "  ✓ $init: installing by hand goes before that"; else echo "  ✗ $init: installing by hand goes before that"; fails=1; fi
   now "with the version that was asked for" /system .version "$WAS"
-  if [ $fails != 0 ]; then in_ 'journalctl -u passify-bridge -n 20 --no-pager 2>/dev/null || tail -n 20 /var/log/passify-bridge.log' || true; fi
+  if [ $fails != 0 ]; then in_ 'journalctl -u boatyard-bridge -n 20 --no-pager 2>/dev/null || tail -n 20 /var/log/boatyard-bridge.log' || true; fi
   return $fails
 }
 

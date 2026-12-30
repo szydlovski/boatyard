@@ -10,12 +10,12 @@ import (
 	"net/url"
 	"strings"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // actor is what the activity feed shows for work done with the API token;
-// with a login the server records "Passify CLI for <you>" itself.
-const actor = "Passify CLI"
+// with a login the server records "Boatyard CLI for <you>" itself.
+const actor = "Boatyard CLI"
 
 func getJSON(ctx context.Context, hc *http.Client, u string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
@@ -57,20 +57,20 @@ func postJSON(ctx context.Context, hc *http.Client, u string, body, out any) err
 
 // client returns an API client for the chosen server with a fresh token.
 func (a *app) client(ctx context.Context) (*mcp.Client, error) {
-	if t := strings.TrimSpace(a.env("PASSIFY_TOKEN")); t != "" {
-		base := normalizeURL(firstOf(a.server, a.env("PASSIFY_SERVER")))
+	if t := strings.TrimSpace(a.env("BOATYARD_TOKEN")); t != "" {
+		base := normalizeURL(firstOf(a.server, a.env("BOATYARD_SERVER")))
 		if base == "" {
-			return nil, fmt.Errorf("PASSIFY_TOKEN needs PASSIFY_SERVER or --server")
+			return nil, fmt.Errorf("BOATYARD_TOKEN needs BOATYARD_SERVER or --server")
 		}
 		return &mcp.Client{BaseURL: base, Token: t, Actor: actor, HTTP: a.hc}, nil
 	}
-	base := normalizeURL(firstOf(a.server, a.env("PASSIFY_SERVER"), a.cfg.Current))
+	base := normalizeURL(firstOf(a.server, a.env("BOATYARD_SERVER"), a.cfg.Current))
 	s := a.cfg.Servers[base]
 	if s == nil {
 		if base == "" {
-			return nil, fmt.Errorf("not signed in: run passify login <server>")
+			return nil, fmt.Errorf("not signed in: run boatyard login <server>")
 		}
-		return nil, fmt.Errorf("not signed in to %s: run passify login %s", base, base)
+		return nil, fmt.Errorf("not signed in to %s: run boatyard login %s", base, base)
 	}
 	if err := a.fresh(ctx, s); err != nil {
 		return nil, err

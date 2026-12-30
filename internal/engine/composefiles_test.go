@@ -135,7 +135,7 @@ func TestComposeWritableMounts(t *testing.T) {
 		{name: "everything", volumes: bind("", rw), want: "the folder of the compose file"},
 		{name: "everything through a link", volumes: bind("self", rw), want: "the folder of the compose file"},
 		{name: "history", volumes: bind(".git/hooks", rw), want: ".git"},
-		{name: "Passify's file", volumes: bind("passify.override.json", rw), want: "a file Passify wrote"},
+		{name: "Boatyard's file", volumes: bind("passify.override.json", rw), want: "a file Boatyard wrote"},
 		{name: "a folder in a writable one", volumes: bind("data", rw) + "," + bind("data/x", ro), want: "data/x is inside"},
 		{name: "one that isn't there yet", volumes: bind("data", rw) + "," + bind("data/new/a", rw), want: "data/new/a is inside"},
 		{name: "a link through a writable one", volumes: bind("data", rw) + "," + bind("viadata", ro), want: "viadata is inside"},
@@ -172,7 +172,7 @@ func TestUploadDoesNotFollowLinks(t *testing.T) {
 	}
 }
 
-// The files Passify writes replace a link instead of following it.
+// The files Boatyard writes replace a link instead of following it.
 func TestWriteNewReplacesLinks(t *testing.T) {
 	dir := t.TempDir()
 	other, p := filepath.Join(dir, "other"), filepath.Join(dir, ".env")

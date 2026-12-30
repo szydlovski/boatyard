@@ -32,5 +32,5 @@
 **For developers**
 
 - `web/src/loading.tsx` has the skeletons: `if (!q.data) return <Waiting q={q} what="the backups" />`.
-- `scripts/panel-check/check.mjs` opens every page of a local Passify with a
+- `scripts/panel-check/check.mjs` opens every page of a local Boatyard with a
   slow and a failing server, and fails on a blank one.

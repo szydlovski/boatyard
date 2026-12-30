@@ -12,7 +12,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestCarryOverVariables(t *testing.T) {

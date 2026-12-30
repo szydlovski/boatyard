@@ -5,10 +5,10 @@
 # about its own disk. It also checks that the main server gets CPU and memory
 # of the service on node2.
 #
-# Usage: scripts/e2e-fleet/alerts.sh <passifyd> <passify CLI>
+# Usage: scripts/e2e-fleet/alerts.sh <boatyard-server> <boatyard CLI>
 #
 #   KEEP=1     leave the servers running afterwards (fleet.sh env, fleet.sh down)
-#   FLEET      name prefix (default passify-alerts-<pid>)
+#   FLEET      name prefix (default boatyard-alerts-<pid>)
 #
 # Needs root (each server gets a disk of its own). Up to nine minutes: disks
 # and CPU are checked every five minutes, and silence counts after two.
@@ -18,9 +18,9 @@ set -euo pipefail
 BIN="$(realpath "$1")"
 CLI="$(realpath "$2")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export FLEET="${FLEET:-passify-alerts-$$}" FLEET_DISK=3000
+export FLEET="${FLEET:-boatyard-alerts-$$}" FLEET_DISK=3000
 WORK="$(mktemp -d)"
-export PASSIFY_CONFIG="$WORK/cli.json"
+export BOATYARD_CONFIG="$WORK/cli.json"
 START=$SECONDS
 FAILED=()
 
@@ -55,7 +55,7 @@ fleet up "$BIN" nginx:alpine
 eval "$(fleet env)"
 BOOTED=$SECONDS
 
-get() { curl -fsS --max-time 10 -H "Authorization: Bearer $PASSIFY_TOKEN" "$PASSIFY_SERVER/api/v1$1"; }
+get() { curl -fsS --max-time 10 -H "Authorization: Bearer $BOATYARD_TOKEN" "$BOATYARD_SERVER/api/v1$1"; }
 # told KIND TEXT: an alert of that kind has TEXT in its title or message.
 told() { get /system/alerts | jq -e --arg k "$1" --arg t "$2" '.recent[] | select(.kind == $k and ((.title + " " + .message) | contains($t)))' >/dev/null; }
 silent() { ! told "$1" "$2"; }
@@ -65,7 +65,7 @@ NODE_ID="$(get /servers | jq -r '.[] | select(.name == "node2") | .id')"
 
 step "A service on node2"
 mkdir "$WORK/st"
-cat > "$WORK/st/passify.json" <<'JSON'
+cat > "$WORK/st/boatyard.json" <<'JSON'
 { "name": "watch", "services": { "web": { "server": "node2", "image": "nginx:alpine",
   "domains": [{ "host": "web.watch.test", "port": 80, "https": false }] } } }
 JSON
@@ -74,8 +74,8 @@ SVC="$(get /services | jq -r '.[] | select(.name == "web") | .id')"
 check "its memory reaches the main server" within 60 used
 
 step "Filling node2's disk and keeping it busy"
-curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $PASSIFY_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"cpuPercent":20}' "$PASSIFY_SERVER/api/v1/system/alerts"
+curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $BOATYARD_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"cpuPercent":20}' "$BOATYARD_SERVER/api/v1/system/alerts"
 fleet exec node2 sh -c 'fallocate -l $(( ($(df -k /var/lib/docker | tail -1 | awk "{print \$4}") - 60000) * 1024 )) /var/lib/docker/ballast'
 for _ in $(seq "$(nproc)"); do docker exec -d "$NODE" timeout 330 sh -c 'while :; do :; done'; done
 

@@ -10,7 +10,7 @@ import (
 )
 
 // A Cloudflare Tunnel lets the internet reach this server without opening
-// ports: cloudflared (run by Passify next to Caddy) keeps an outbound
+// ports: cloudflared (run by Boatyard next to Caddy) keeps an outbound
 // connection to Cloudflare, and every domain in the tunnel's account gets a
 // proxied CNAME to it instead of A records. Cloudflare serves HTTPS.
 
@@ -111,12 +111,12 @@ func (t *Tunnel) elsewhere(ref zoneRef) string {
 		where = "another Cloudflare account (" + ref.zone.AccountID + ")"
 	}
 	return fmt.Sprintf("%s is in %s, and the Cloudflare Tunnel lives in account %s: Cloudflare routes a tunnel only to zones in its own account (a CNAME to it from elsewhere gives error 1033). "+
-		"Move %s into the tunnel's account, use a domain from it, or set this server's public IP in Settings so Passify can write A records instead",
+		"Move %s into the tunnel's account, use a domain from it, or set this server's public IP in Settings so Boatyard can write A records instead",
 		ref.zone.Name, where, t.AccountID, ref.zone.Name)
 }
 
-// dropTunnelCNAME removes the tunnel CNAMEs Passify made for host in a zone
-// the tunnel can't serve (written before Passify checked accounts).
+// dropTunnelCNAME removes the tunnel CNAMEs Boatyard made for host in a zone
+// the tunnel can't serve (written before Boatyard checked accounts).
 func dropTunnelCNAME(ctx context.Context, p provider, zoneID, host, target, tag string) []string {
 	recs, err := p.RecordsNamed(ctx, zoneID, host)
 	if err != nil {
@@ -286,13 +286,13 @@ func tunnelPermHint(err error) error {
 }
 
 // reconcileTunnelHost makes host a proxied CNAME to the tunnel and removes
-// A/AAAA records Passify made for it.
+// A/AAAA records Boatyard made for it.
 func reconcileTunnelHost(ctx context.Context, p provider, zoneID, host string, w Want, target, tag string, takeover bool) ([]string, string, error) {
 	recs, err := p.RecordsNamed(ctx, zoneID, host)
 	if err != nil {
 		return nil, "", err
 	}
-	comment := tag + " " + w.ServiceID + " · managed by Passify (tunnel)"
+	comment := tag + " " + w.ServiceID + " · managed by Boatyard (tunnel)"
 	mine := func(r Record) bool { return strings.Contains(r.Comment, tag) }
 	var msgs []string
 	state := "ok"
@@ -310,7 +310,7 @@ func reconcileTunnelHost(ctx context.Context, p provider, zoneID, host string, w
 			state = "updated"
 		case r.Type == "A" || r.Type == "AAAA" || r.Type == "CNAME":
 			if !takeover {
-				return []string{fmt.Sprintf("a %s record → %s already exists and wasn't made by Passify", r.Type, r.Content)}, "conflict", nil
+				return []string{fmt.Sprintf("a %s record → %s already exists and wasn't made by Boatyard", r.Type, r.Content)}, "conflict", nil
 			}
 			if err := p.Delete(ctx, zoneID, r.ID); err != nil {
 				return nil, "", err
@@ -340,7 +340,7 @@ func reconcileTunnelHost(ctx context.Context, p provider, zoneID, host string, w
 
 // HostWarning says why a custom domain won't reach this server, when the
 // server is reached only through a Cloudflare Tunnel that can't serve the
-// domain's zone. "" when it can (or Passify can't tell).
+// domain's zone. "" when it can (or Boatyard can't tell).
 func (m *Manager) HostWarning(ctx context.Context, host string) string {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	if host == "" || isLocal(host) {

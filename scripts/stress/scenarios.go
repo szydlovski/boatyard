@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 // ---- many services ----
@@ -44,7 +44,7 @@ func runServices(l *lab, r *result) error {
 	return l.usage(r)
 }
 
-// usage adds what passifyd holds now.
+// usage adds what boatyard-server holds now.
 func (l *lab) usage(r *result) error {
 	p, err := l.Process()
 	if err != nil {
@@ -303,7 +303,7 @@ func runLogs(l *lab, r *result) error {
 	if err != nil {
 		return err
 	}
-	r.set("passifyd while a log is watched, % of a core", cpu)
+	r.set("boatyard-server while a log is watched, % of a core", cpu)
 	began := time.Now()
 	_, err = l.fetch("/services/" + l.loud + "/logs?tail=500")
 	r.check(err)
@@ -317,7 +317,7 @@ func runLogs(l *lab, r *result) error {
 	size /= 1 << 20
 	r.set("log on disk, MiB", size)
 	if size > 40 {
-		r.problem("the log takes %.0f MiB; Passify keeps three files of 10 MB", size)
+		r.problem("the log takes %.0f MiB; Boatyard keeps three files of 10 MB", size)
 	}
 	return l.usage(r)
 }
@@ -525,7 +525,7 @@ func runLoop(l *lab, r *result) error {
 	return nil
 }
 
-// goroutines ends passifyd with SIGQUIT and counts what it lists; it is up
+// goroutines ends boatyard-server with SIGQUIT and counts what it lists; it is up
 // again when this returns.
 func (l *lab) goroutines() (int, error) {
 	out, err := l.Sh("main", `cd /opt/passify; from=$(wc -l < log); kill -QUIT $(cat pid); sleep 2; tail -n +$((from+1)) log`)
@@ -534,7 +534,7 @@ func (l *lab) goroutines() (int, error) {
 	}
 	n := strings.Count(out, "\ngoroutine ")
 	if n == 0 {
-		return 0, errors.New("passifyd listed no goroutines on SIGQUIT")
+		return 0, errors.New("boatyard-server listed no goroutines on SIGQUIT")
 	}
 	_, err = l.Ready(time.Minute)
 	return n, err

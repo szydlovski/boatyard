@@ -16,11 +16,11 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Logins for private image registries: one per registry host, used wherever
-// Passify pulls (an image, a Dockerfile's base image, a compose stack). For
+// Boatyard pulls (an image, a Dockerfile's base image, a compose stack). For
 // ghcr.io the GitHub connection already works for the images it can see; a
 // login saved here goes first.
 
@@ -282,7 +282,7 @@ func (e *Engine) withRegistries(ctx context.Context, env []string, images ...str
 }
 
 // dockerConfigDir is where the docker command line would read its
-// configuration with env on top of passifyd's own environment.
+// configuration with env on top of boatyard-server's own environment.
 func dockerConfigDir(env []string) string {
 	dir := os.Getenv("DOCKER_CONFIG")
 	for _, kv := range env {
@@ -321,7 +321,7 @@ func WithMustPull(ctx context.Context) context.Context {
 
 // keepLocal says whether a deploy may run the server's own copy of an
 // image it couldn't pull. A registry that can't be reached is no reason to
-// fail; one that refuses a login Passify has would otherwise leave an old
+// fail; one that refuses a login Boatyard has would otherwise leave an old
 // version running behind a deploy that says it succeeded.
 func (e *Engine) keepLocal(ctx context.Context, image string, pullErr error) bool {
 	if must, _ := ctx.Value(mustPullKey{}).(bool); must {

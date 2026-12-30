@@ -6,12 +6,12 @@ import { BrandMark } from "./ui";
 // How this instance looks. The daemon puts it into index.html (so the first
 // paint is right); the panel keeps it in sync and Settings previews edits.
 
-export const defaultAppearance: Appearance = { name: "Passify", theme: "graphite", density: 100, radius: 100, themes: ["graphite", "paper", "neon", "ivory", "lagoon"] };
+export const defaultAppearance: Appearance = { name: "Boatyard", theme: "graphite", density: 100, radius: 100, themes: ["graphite", "paper", "neon", "ivory", "lagoon"] };
 
 // The built-in themes. Each is a set of CSS variables in styles.css; this
 // is what the panel needs to know about them outside CSS.
 export const themeInfo: Record<ThemeId, { label: string; sub: string; light: boolean; bg: string; accent: string }> = {
-  graphite: { label: "Graphite", sub: "Dark, the Passify default", light: false, bg: "#0e0e0e", accent: "#9db4ff" },
+  graphite: { label: "Graphite", sub: "Dark, the Boatyard default", light: false, bg: "#0e0e0e", accent: "#9db4ff" },
   paper: { label: "Paper", sub: "Light, for daylight and big screens", light: true, bg: "#f6f6f3", accent: "#3b5bdb" },
   neon: { label: "Neon", sub: "Cyberpunk: neon on black, techno type", light: false, bg: "#07060c", accent: "#f5ec00" },
   ivory: { label: "Ivory", sub: "Minimal retro: ink on paper, all mono", light: true, bg: "#f3efe4", accent: "#d2401e" },
@@ -20,7 +20,7 @@ export const themeInfo: Record<ThemeId, { label: string; sub: string; light: boo
 export const themeOf = (t: string) => themeInfo[t as ThemeId] ?? themeInfo.graphite;
 
 function injected(): Appearance | undefined {
-  const el = document.getElementById("passify-appearance");
+  const el = document.getElementById("boatyard-appearance");
   if (!el?.textContent) return undefined;
   try {
     return JSON.parse(el.textContent) as Appearance;
@@ -46,7 +46,7 @@ export function applyAppearance(a: AppearanceInput & { iconUrl?: string }) {
   const t = themeOf(a.theme);
   setMeta("color-scheme", t.light ? "light" : "dark");
   setMeta("theme-color", t.bg);
-  setMeta("apple-mobile-web-app-title", a.name || "Passify");
+  setMeta("apple-mobile-web-app-title", a.name || "Boatyard");
   if (a.iconUrl !== undefined) {
     const v = a.iconUrl ? a.iconUrl.slice(a.iconUrl.indexOf("?")) : "";
     setIcon(a.iconUrl ? "/brand/icon-192.png" + v : null);
@@ -92,7 +92,7 @@ export function AppearanceSync({ title }: { title?: string }) {
   return null;
 }
 
-// InstanceMark is the instance's icon: its own, or the Passify mark.
+// InstanceMark is the instance's icon: its own, or the Boatyard mark.
 export function InstanceMark({ size = 28, appearance }: { size?: number; appearance?: Appearance }) {
   const live = useAppearance();
   const a = appearance ?? live;

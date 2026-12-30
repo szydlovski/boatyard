@@ -70,9 +70,9 @@ func TestSigninStaysOnTheServicesHosts(t *testing.T) {
 	}
 }
 
-// On a host services share, nobody but Passify answers /__passify: whatever
+// On a host services share, nobody but Boatyard answers /__passify: whatever
 // paths they list, over HTTPS and plain HTTP alike.
-func TestCaddyGatePagesBelongToPassify(t *testing.T) {
+func TestCaddyGatePagesBelongToBoatyard(t *testing.T) {
 	f := fullServer(t)
 	id := protectedApp(t, f, map[string]any{"paths": []string{"/admin"}, "access": "password"})
 	plain := addApp(t, f, "aaa", map[string]any{"host": "web.acme.dev", "paths": []string{"/zz"}, "access": "password", "https": false})
@@ -83,7 +83,7 @@ func TestCaddyGatePagesBelongToPassify(t *testing.T) {
 	}
 	r := newRig(t, f.h, "web.acme.dev", rs)
 	for _, svc := range []string{id, plain} {
-		if got := r.get("web.acme.dev", accessPath+"/"+svc+"/auth"); strings.Contains(got, "APP uri") || !strings.Contains(got, "Passify") {
+		if got := r.get("web.acme.dev", accessPath+"/"+svc+"/auth"); strings.Contains(got, "APP uri") || !strings.Contains(got, "Boatyard") {
 			t.Errorf("sign-in page: %.200s", got)
 		}
 	}

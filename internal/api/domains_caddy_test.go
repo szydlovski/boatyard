@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/proxy"
+	"boatyard/internal/proxy"
 )
 
 // stored puts a certificate where Caddy keeps the ones it got itself.
@@ -138,7 +138,7 @@ func TestCaddyLongestPathWins(t *testing.T) {
 	}
 }
 
-// A protected domain with a path longer than Passify's own can be signed in to.
+// A protected domain with a path longer than Boatyard's own can be signed in to.
 func TestCaddySigninPageWithLongPaths(t *testing.T) {
 	f := fullServer(t)
 	id := protectedApp(t, f, map[string]any{"access": "password", "paths": []string{"/", "/administration"}})
@@ -194,7 +194,7 @@ func TestCaddyWebsocketOutlivesAChange(t *testing.T) {
 }
 
 // Behind another proxy the visitor's address is the one it passes on, once
-// it is named in PASSIFY_TRUSTED_PROXIES; nobody else can claim one.
+// it is named in BOATYARD_TRUSTED_PROXIES; nobody else can claim one.
 func TestCaddyFrontProxyAddress(t *testing.T) {
 	f := fullServer(t)
 	protectedApp(t, f, map[string]any{"allow": []string{"203.0.113.0/24"}})
@@ -217,8 +217,8 @@ func TestCaddyFrontProxyAddress(t *testing.T) {
 	}
 }
 
-// Passify's own cookies on a host stay between the browser and Passify.
-func TestCaddyKeepsPassifysCookies(t *testing.T) {
+// Boatyard's own cookies on a host stay between the browser and Boatyard.
+func TestCaddyKeepsBoatyardsCookies(t *testing.T) {
 	f := fullServer(t)
 	id := protectedApp(t, f, map[string]any{"paths": []string{"/admin"}, "access": "password"})
 	addApp(t, f, "blog", map[string]any{"host": "web.acme.dev", "paths": []string{"/blog"}})

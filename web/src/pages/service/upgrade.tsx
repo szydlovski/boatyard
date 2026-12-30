@@ -43,7 +43,7 @@ export function DatabaseUpgrade({ s }: { s: Service }) {
         <div className="card-head">
           <div>
             <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>Version
-              <Help>A new major version can't read the old one's files, so Passify copies all data into a new volume and compares both before it switches. If anything fails, the old version starts again.</Help></div>
+              <Help>A new major version can't read the old one's files, so Boatyard copies all data into a new volume and compares both before it switches. If anything fails, the old version starts again.</Help></div>
             <div className="muted" style={{ fontSize: 13 }}>{ENGINE[engine]} {d.version}{d.image ? <>, image <span className="mono">{d.image}</span></> : null}</div>
           </div>
           {!readOnly && <button type="button" className="btn sm" disabled={!s.deployedRevision || !!s.activeOperationId} onClick={show}>Upgrade…</button>}
@@ -96,7 +96,7 @@ export function KeptCopies({ s }: { s: Service }) {
               run={() => api.restoreKept(s.id, k.id)} onStarted={(o) => nav(`../deployments?op=${o.id}`, { relative: "path" })} />}
             <button type="button" className="btn sm" onClick={() => ask({
               title: `Delete the ${k.label} copy?`, danger: true, confirmLabel: "Delete", busyLabel: "Deleting",
-              body: <>{k.external ? "Passify forgets it; its volume was there before Passify and stays." : "The old data is deleted for good. The service itself is not touched."}</>,
+              body: <>{k.external ? "Boatyard forgets it; its volume was there before Boatyard and stays." : "The old data is deleted for good. The service itself is not touched."}</>,
               run: async () => { await api.deleteKept(s.id, k.id); await qc.invalidateQueries({ queryKey: ["service", s.id, "kept"] }); },
             })}>Delete…</button>
           </div>}

@@ -1,8 +1,8 @@
-# Publishes a Passify release when a version tag is pushed:
+# Publishes a Boatyard release when a version tag is pushed:
 #   git tag v0.2.0 && git push origin v0.2.0
-# Each release carries passifyd-linux-<arch> (panel inside) with its .sha256,
-# which running Passify servers check for and install (Server → Passify),
-# and the passify CLI for Linux, macOS and Windows.
+# Each release carries boatyard-server-linux-<arch> (panel inside) with its .sha256,
+# which running Boatyard servers check for and install (Server → Boatyard),
+# and the boatyard CLI for Linux, macOS and Windows.
 #
 # Nothing is published unless the commit passed every test (tests.yml). When
 # ci.yml has seen it pass already they don't run again; otherwise they run
@@ -97,22 +97,22 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           # One version for the server, the MCP server and the CLI.
-          X="-X main.version=$VERSION -X passify/internal/mcp.Version=$VERSION"
+          X="-X main.version=$VERSION -X boatyard/internal/mcp.Version=$VERSION"
           mkdir -p dist
           if [ "$OS" = linux ]; then
             export GOOS=linux GOARCH="$ARCH"
-            go build -trimpath -tags embedpanel -ldflags "-s -w $X" -o "dist/passifyd-linux-$ARCH" ./cmd/passifyd
-            go build -trimpath -ldflags "-s -w $X" -o "dist/passify-mcp-linux-$ARCH" ./cmd/passify-mcp
-            go build -trimpath -ldflags "-s -w $X" -o "dist/passify-linux-$ARCH" ./cmd/passify
+            go build -trimpath -tags embedpanel -ldflags "-s -w $X" -o "dist/boatyard-server-linux-$ARCH" ./cmd/boatyard-server
+            go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-mcp-linux-$ARCH" ./cmd/boatyard-mcp
+            go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-linux-$ARCH" ./cmd/boatyard
           else
             for OS in darwin windows; do
               for ARCH in amd64 arm64; do
                 EXT=""; [ "$OS" = windows ] && EXT=".exe"
-                GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags "-s -w $X" -o "dist/passify-$OS-$ARCH$EXT" ./cmd/passify
+                GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-$OS-$ARCH$EXT" ./cmd/boatyard
               done
             done
           fi
-          if [ "$OS-$ARCH" = linux-amd64 ]; then ./dist/passifyd-linux-amd64 --version; fi
+          if [ "$OS-$ARCH" = linux-amd64 ]; then ./dist/boatyard-server-linux-amd64 --version; fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -146,7 +146,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # sg: this shell is from before the user could use Incus.
-        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/passifyd-linux-amd64 dist/passify-linux-amd64"
+        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64"
 
   # In a rehearsal it does everything but publish.
   publish:
@@ -170,7 +170,7 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # The release's text is its section in CHANGELOG.md, which Passify also
+      # The release's text is its section in CHANGELOG.md, which Boatyard also
       # shows before and after an update.
       - name: Release notes
         run: go run ./scripts/release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
@@ -187,14 +187,14 @@ jobs:
           cp scripts/install.sh dist/install.sh
           (cd dist && for f in *; do sha256sum "$f" > "$f.sha256"; done)
           ls -l dist
-          # passifyd and passify-mcp for two Linuxes, six CLIs, the installer.
+          # boatyard-server and boatyard-mcp for two Linuxes, six CLIs, the installer.
           test "$(find dist -type f ! -name '*.sha256' | wc -l)" = 11
 
       - name: Publish
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          name: Passify ${{ env.VERSION }}
+          name: Boatyard ${{ env.VERSION }}
           files: dist/*
           body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true

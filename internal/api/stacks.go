@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/github"
-	"passify/internal/mcp"
-	"passify/internal/spec"
-	"passify/internal/stack"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/github"
+	"boatyard/internal/mcp"
+	"boatyard/internal/spec"
+	"boatyard/internal/stack"
+	"boatyard/internal/store"
 )
 
-// An environment can follow a stack file (passify.json) in a repository,
-// or in a folder uploaded with passify up. Applying the file creates the
+// An environment can follow a stack file (boatyard.json) in a repository,
+// or in a folder uploaded with boatyard up. Applying the file creates the
 // services it names and sets the fields it names on them; everything else
 // (services it doesn't name, variables with values, custom domains added
 // in the panel) is left alone.
@@ -85,7 +85,7 @@ func (s *Server) readStack(ctx context.Context, src stackSource) ([]byte, string
 	if id, ok := engine.UploadID(src.Repo); ok {
 		b, err := s.eng.UploadFile(id, strings.TrimPrefix(src.Path, "/"))
 		if err != nil {
-			return nil, "", errf(404, "no_stack_file", "add a passify.json at the folder's root, or pass the file", "the upload has no %s", src.Path)
+			return nil, "", errf(404, "no_stack_file", "add a boatyard.json at the folder's root, or pass the file", "the upload has no %s", src.Path)
 		}
 		return b, id, nil
 	}
@@ -95,7 +95,7 @@ func (s *Server) readStack(ctx context.Context, src stackSource) ([]byte, string
 	}
 	b, sha, err := s.gh.FileAt(ctx, repo, src.Branch, src.Path)
 	if errors.Is(err, github.ErrNoFile) {
-		return nil, "", errf(404, "no_stack_file", "commit a passify.json (passify stack export writes one from what runs now)", "%s has no %s on %s", repo, src.Path, firstNonEmpty(src.Branch, "its default branch"))
+		return nil, "", errf(404, "no_stack_file", "commit a boatyard.json (boatyard stack export writes one from what runs now)", "%s has no %s on %s", repo, src.Path, firstNonEmpty(src.Branch, "its default branch"))
 	}
 	if err != nil {
 		return nil, "", githubErr(err)
@@ -622,7 +622,7 @@ func (s *Server) exportStack(w http.ResponseWriter, r *http.Request) error {
 	text := f.Marshal()
 	if r.URL.Query().Get("format") == "file" {
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Content-Disposition", `attachment; filename="passify.json"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="boatyard.json"`)
 		_, _ = w.Write(text)
 		return nil
 	}
@@ -630,13 +630,13 @@ func (s *Server) exportStack(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// createUpload stores a folder (a .tar.gz body) for passify up.
+// createUpload stores a folder (a .tar.gz body) for boatyard up.
 func (s *Server) createUpload(w http.ResponseWriter, r *http.Request) error {
 	id, size, err := s.eng.SaveUpload(http.MaxBytesReader(w, r.Body, engine.MaxUpload+1))
 	if err != nil {
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
-			return errf(413, "too_large", "leave build output and dependencies out (.passifyignore)", "the upload is too large")
+			return errf(413, "too_large", "leave build output and dependencies out (.boatyardignore)", "the upload is too large")
 		}
 		return errf(400, "bad_upload", "send the folder as a .tar.gz", "%s", err)
 	}
@@ -677,7 +677,7 @@ func (s *Server) pruneUploads(ctx context.Context, keepID string) {
 }
 
 // serviceEnv returns a service's variables with references resolved: what
-// its containers get. passify run and passify env pull use it; through the
+// its containers get. boatyard run and boatyard env pull use it; through the
 // MCP server the values are hidden.
 func (s *Server) serviceEnv(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.loadService(r.Context(), r.PathValue("id"))

@@ -9,14 +9,14 @@ import (
 	"time"
 )
 
-// Config is what "passify login" saves: one entry per server, and which one
+// Config is what "boatyard login" saves: one entry per server, and which one
 // commands use by default. It holds tokens, so it is written 0600.
 type Config struct {
 	Current string             `json:"current"`
 	Servers map[string]*Server `json:"servers"`
 }
 
-// Server is one Passify a person signed in to.
+// Server is one Boatyard a person signed in to.
 type Server struct {
 	URL      string    `json:"url"`
 	ClientID string    `json:"clientId,omitempty"` // OAuth app registration
@@ -28,14 +28,14 @@ type Server struct {
 }
 
 func configPath() (string, error) {
-	if p := os.Getenv("PASSIFY_CONFIG"); p != "" {
+	if p := os.Getenv("BOATYARD_CONFIG"); p != "" {
 		return p, nil
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "passify", "config.json"), nil
+	return filepath.Join(dir, "boatyard", "config.json"), nil
 }
 
 func loadConfig() (*Config, error) {
@@ -76,7 +76,7 @@ func (c *Config) save() error {
 	return os.Rename(tmp, p)
 }
 
-// normalizeURL turns "passify.example.com" into "https://passify.example.com".
+// normalizeURL turns "boatyard.example.com" into "https://boatyard.example.com".
 func normalizeURL(u string) string {
 	u = strings.TrimRight(strings.TrimSpace(u), "/")
 	if u != "" && !strings.Contains(u, "://") {

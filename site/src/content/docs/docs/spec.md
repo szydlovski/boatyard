@@ -3,7 +3,7 @@ title: Spec reference
 description: Every field of a service spec.
 ---
 
-A service spec is the JSON document behind every service. The panel edits it, the API and `passify.json` use it as-is.
+A service spec is the JSON document behind every service. The panel edits it, the API and `boatyard.json` use it as-is.
 
 ## Top level
 
@@ -26,7 +26,7 @@ A service spec is the JSON document behind every service. The panel edits it, th
 | `volumes` | object[] | `name` (named volume) or `source` (host path), `target`, `readOnly` |
 | `files` | object[] | `target`, `content`, `secret`, `mode` (default `0444`), `service` (compose) |
 | `domains` | object[] | `host`, `paths`, `port`, `target`, `https`, `proxied`. See [Domains](/docs/domains/) |
-| `tailscale` | object | `domains` `[{host, paths, port, target}]`: your own domains that only your own devices open. `private` `{name, port, target}`: a device of its own there, for separate Tailscale rules or a database. `reach` `["nas:9000"]`: devices the service may connect to. Set in the panel, CLI or API, never in `passify.json`. See [Tailscale](/docs/tailscale/) |
+| `tailscale` | object | `domains` `[{host, paths, port, target}]`: your own domains that only your own devices open. `private` `{name, port, target}`: a device of its own there, for separate Tailscale rules or a database. `reach` `["nas:9000"]`: devices the service may connect to. Set in the panel, CLI or API, never in `boatyard.json`. See [Tailscale](/docs/tailscale/) |
 | `health` | object | `path`, `port`, `timeout` (default 90 s), `stableFor` (default 5 s) |
 | `stopGrace` | int | Seconds for the old container to finish (default 10) |
 | `init` | bool | Run a tiny init as PID 1 that passes `SIGTERM` on (for apps that ignore it) |

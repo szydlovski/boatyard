@@ -13,8 +13,8 @@ import (
 	"syscall"
 )
 
-// HelperCommand is the hidden passifyd command behind folder locations (see
-// target_folder.go): `passifyd folder-helper '<request>'`.
+// HelperCommand is the hidden boatyard-server command behind folder locations (see
+// target_folder.go): `boatyard-server folder-helper '<request>'`.
 const HelperCommand = "folder-helper"
 
 type helperRequest struct {
@@ -52,7 +52,7 @@ func (r helperResult) err() error {
 func RunHelper(args []string) int {
 	var req helperRequest
 	if len(args) != 1 || json.Unmarshal([]byte(args[0]), &req) != nil {
-		fmt.Fprintln(os.Stderr, `{"error":"this command is only for passifyd itself"}`)
+		fmt.Fprintln(os.Stderr, `{"error":"this command is only for boatyard-server itself"}`)
 		return 2
 	}
 	say := json.NewEncoder(os.Stderr)
@@ -139,7 +139,7 @@ func checkFolder(req helperRequest) error {
 		}
 	}
 	if within(req.Root, req.DataDir) {
-		return errors.New("backups can't go inside Passify's own data folder; pick another one")
+		return errors.New("backups can't go inside Boatyard's own data folder; pick another one")
 	}
 	if req.Op == "mark" {
 		return nil
@@ -174,7 +174,7 @@ func writeMarker(root string) error {
 	if _, err := os.Stat(p); err == nil {
 		return nil
 	}
-	return folderError(os.WriteFile(p, []byte("Passify keeps backups in this folder. Leave this file here: without it Passify\nassumes the share is not mounted and writes nothing.\n"), 0o600))
+	return folderError(os.WriteFile(p, []byte("Boatyard keeps backups in this folder. Leave this file here: without it Boatyard\nassumes the share is not mounted and writes nothing.\n"), 0o600))
 }
 
 // syncEvery keeps the last wait short: without it a large file sits in memory
@@ -312,7 +312,7 @@ func folderError(err error) error {
 	case is(syscall.EROFS):
 		return &targetError{code: codeDenied, msg: "the folder is read-only", err: err}
 	case is(fs.ErrPermission):
-		return &targetError{code: codeDenied, msg: "Passify may not write in the folder", err: err}
+		return &targetError{code: codeDenied, msg: "Boatyard may not write in the folder", err: err}
 	case is(syscall.ENOTCONN, syscall.ESTALE, syscall.EIO, syscall.EHOSTDOWN, syscall.EHOSTUNREACH, syscall.ETIMEDOUT, syscall.ECONNABORTED, syscall.ECONNRESET):
 		return &targetError{code: codeUnreachable, msg: "the share behind the folder doesn't answer", err: err}
 	}

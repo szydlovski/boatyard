@@ -13,7 +13,7 @@ import (
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
 
-	"passify/internal/traffic"
+	"boatyard/internal/traffic"
 )
 
 // FollowAccessLogs reads the proxy's access log (written for every routed
@@ -44,7 +44,7 @@ func (e *Engine) FollowAccessLogs(ctx context.Context, seen func(traffic.Event))
 	}
 }
 
-// accessLine is the part of Caddy's JSON access log Passify reads.
+// accessLine is the part of Caddy's JSON access log Boatyard reads.
 type accessLine struct {
 	Logger  string  `json:"logger"`
 	TS      float64 `json:"ts"`
@@ -119,7 +119,7 @@ func readAccess(r io.Reader, seen func(traffic.Event)) {
 	}
 }
 
-// ProxyUpstream is how the proxy reaches passifyd (preview sign-in and
+// ProxyUpstream is how the proxy reaches boatyard-server (preview sign-in and
 // waking), or "" when it can't.
 func (e *Engine) ProxyUpstream() string {
 	if e.PanelReachable() != nil {

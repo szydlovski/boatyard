@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func newRunner(t *testing.T) (*Runner, *Hub) {

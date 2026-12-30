@@ -14,8 +14,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Databases inside compose stacks. A stack that runs an official database
@@ -73,7 +73,7 @@ func (e *Engine) SetAdopted(ctx context.Context, s store.Service, composeService
 		}
 		i := slices.IndexFunc(found, func(d ComposeDB) bool { return d.Service == composeService })
 		if i < 0 {
-			return fmt.Errorf("%s runs no database Passify knows", composeService)
+			return fmt.Errorf("%s runs no database Boatyard knows", composeService)
 		}
 		if found[i].Problem != "" {
 			return errors.New(found[i].Problem)
@@ -215,7 +215,7 @@ type dbList struct {
 }
 
 // ServerDatabases lists the databases on a database service's own server,
-// also those that an app made there and Passify has no part in. Unless
+// also those that an app made there and Boatyard has no part in. Unless
 // fresh is set, the answer may be a minute old or, while it is read again,
 // older, and a server that can't be asked now is no error.
 func (e *Engine) ServerDatabases(ctx context.Context, s store.Service, fresh bool) ([]string, error) {

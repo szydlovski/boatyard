@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // TestE2EFinishedOneShot: a stack whose migration ran and ended well is

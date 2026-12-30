@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 const optioned = `{"image":"nginx","domains":[

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // diskUse is what GET /servers/{id}/disk answers, as far as it is shown.
@@ -47,7 +47,7 @@ type diskUse struct {
 			Logs    int64  `json:"logs"`
 		} `json:"items"`
 	} `json:"containers"`
-	Passify *struct {
+	Boatyard *struct {
 		Bytes int64 `json:"bytes"`
 		Items []struct {
 			Name  string `json:"name"`
@@ -72,7 +72,7 @@ const diskTop = 15
 // cmdDisk shows what fills a server's disk, or cleans up.
 func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 	if len(args) > 1 {
-		return errors.New("usage: passify disk [server] | passify disk clean")
+		return errors.New("usage: boatyard disk [server] | boatyard disk clean")
 	}
 	if len(args) == 1 && args[0] == "clean" {
 		return a.diskClean(ctx, c)
@@ -90,7 +90,7 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 			}
 		}
 		if id == "" {
-			return fmt.Errorf("there is no server called %s: see passify machines", args[0])
+			return fmt.Errorf("there is no server called %s: see boatyard machines", args[0])
 		}
 	}
 	path := "/servers/" + url.PathEscape(id) + "/disk"
@@ -113,8 +113,8 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 	fmt.Fprintf(w, "Images\t%s\n", diskSize(u.Images.Bytes))
 	fmt.Fprintf(w, "Build cache\t%s\tthe daily cleanup leaves at most %s\n", diskSize(u.BuildCache.Bytes), diskSize(u.BuildCache.Limit))
 	fmt.Fprintf(w, "Containers and logs\t%s\n", diskSize(u.Containers.Bytes))
-	if u.Passify != nil {
-		fmt.Fprintf(w, "Passify's own files\t%s\n", diskSize(u.Passify.Bytes))
+	if u.Boatyard != nil {
+		fmt.Fprintf(w, "Boatyard's own files\t%s\n", diskSize(u.Boatyard.Bytes))
 	}
 	if u.Total > 0 {
 		fmt.Fprintf(w, "Everything else\t%s\n", diskSize(u.Other))
@@ -135,7 +135,7 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 		}
 		rows = append(rows, row{v.Bytes, "volume", v.Name, cmp.Or(what, "no container has it")})
 	}
-	states := map[string]string{"kept": "needed by a service, a rollback or Passify", "removable": "goes with the next cleanup", "other": "unused, not Passify's"}
+	states := map[string]string{"kept": "needed by a service, a rollback or Boatyard", "removable": "goes with the next cleanup", "other": "unused, not Boatyard's"}
 	for _, im := range u.Images.Items {
 		what := strings.Join(im.UsedBy, ", ")
 		rows = append(rows, row{im.Bytes, "image", cmp.Or(strings.Join(im.Names, ", "), "(no name)"), cmp.Or(what, states[im.State], im.State)})
@@ -143,9 +143,9 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 	for _, x := range u.Containers.Items {
 		rows = append(rows, row{x.Bytes, "container", x.Name, x.Service}, row{x.Logs, "logs", x.Name, x.Service})
 	}
-	if u.Passify != nil {
-		for _, p := range u.Passify.Items {
-			rows = append(rows, row{p.Bytes, "passify", p.Name, ""})
+	if u.Boatyard != nil {
+		for _, p := range u.Boatyard.Items {
+			rows = append(rows, row{p.Bytes, "boatyard", p.Name, ""})
 		}
 	}
 	slices.SortStableFunc(rows, func(x, y row) int { return cmp.Compare(y.bytes, x.bytes) })
@@ -161,7 +161,7 @@ func (a *app) cmdDisk(ctx context.Context, c *mcp.Client, args []string) error {
 		return err
 	}
 	if u.Removable > 0 {
-		fmt.Fprintf(a.out, "\nA cleanup would free up to %s: passify disk clean\n", diskSize(u.Removable))
+		fmt.Fprintf(a.out, "\nA cleanup would free up to %s: boatyard disk clean\n", diskSize(u.Removable))
 	}
 	return nil
 }

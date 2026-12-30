@@ -12,14 +12,14 @@ import (
 	"github.com/moby/moby/client"
 	"github.com/moby/moby/client/pkg/versions"
 
-	"passify/internal/mesh"
+	"boatyard/internal/mesh"
 )
 
 // Every build leaves an image (passify/<project>-<env>-<name>:<sha>-r<rev>)
 // and build cache behind, and every new version of a downloaded image leaves
 // the one before. Left alone, they fill the disk. Cleanup keeps the image
 // each service runs plus the newest few before it (for quick rollbacks) and
-// removes the rest: images Passify built, and those it downloaded (see
+// removes the rest: images Boatyard built, and those it downloaded (see
 // images.go). Then it drops dangling images and trims the build cache.
 
 // PruneReport says what a cleanup removed.

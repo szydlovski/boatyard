@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/routetest"
+	"boatyard/internal/routetest"
 )
 
 func TestSearch(t *testing.T) {
@@ -38,7 +38,7 @@ func TestRoutesMatchAPI(t *testing.T) {
 		"GET /api/v1/system/whats-new": true, "POST /api/v1/system/whats-new/seen": true, // what this person hasn't read yet
 		"GET /api/v1/previews/signin": true,                                       // a browser hop between the panel and a preview
 		"PUT /api/v1/uploads/{token}": true, "POST /api/v1/uploads/{token}": true, // curl from a shell, with an upload URL
-		// Connecting to Passify Bridge sends data elsewhere: people only.
+		// Connecting to Boatyard Bridge sends data elsewhere: people only.
 		"GET /api/v1/system/bridge": true, "POST /api/v1/system/bridge": true, "PUT /api/v1/system/bridge": true, "DELETE /api/v1/system/bridge": true,
 		"POST /api/v1/agent/report": true, "GET /api/v1/agent/binary": true, // other servers' agents, with agent tokens
 	}

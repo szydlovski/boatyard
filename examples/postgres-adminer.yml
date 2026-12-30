@@ -1,4 +1,4 @@
-# Example Compose stack for Passify: a Postgres database with Adminer, a
+# Example Compose stack for Boatyard: a Postgres database with Adminer, a
 # small web UI for it.
 #
 # New service → Compose stack → Paste YAML, then:

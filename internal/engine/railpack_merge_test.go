@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/ops"
+	"boatyard/internal/ops"
 )
 
 func TestRailpackBuildWithTheOlderImageStore(t *testing.T) {

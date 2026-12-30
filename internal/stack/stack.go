@@ -1,4 +1,4 @@
-// Package stack reads and writes passify.json, the stack file: a project's
+// Package stack reads and writes boatyard.json, the stack file: a project's
 // services described in its repository. The file sets the fields it names
 // and nothing else, so what the panel adds (a custom domain, a variable
 // with a secret value) survives the next sync. Values of secrets never go
@@ -18,24 +18,24 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/secret"
-	"passify/internal/spec"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
 )
 
-// FileName is where Passify looks for the stack file in a repository.
-const FileName = "passify.json"
+// FileName is where Boatyard looks for the stack file in a repository.
+const FileName = "boatyard.json"
 
 // SchemaURL is written into exported files so editors can complete them.
-const SchemaURL = "https://raw.githubusercontent.com/szydlovski/passify/main/docs/passify.schema.json"
+const SchemaURL = "https://raw.githubusercontent.com/szydlovski/boatyard/main/docs/boatyard.schema.json"
 
 // File is a parsed stack file.
 type File struct {
 	Schema string `json:"$schema,omitempty"`
-	// Name is the project a folder deploys to with passify up, and a
+	// Name is the project a folder deploys to with boatyard up, and a
 	// template's title.
 	Name        string `json:"name,omitempty"`
 	Description string `json:"description,omitempty"`
-	// Inputs are shared variables a person (or Passify) fills in: never in
+	// Inputs are shared variables a person (or Boatyard) fills in: never in
 	// the file, referenced by services as ${{env.NAME}}.
 	Inputs map[string]Input `json:"inputs,omitempty"`
 	// Services by name. Each is a service spec in the API's shape; only
@@ -318,7 +318,7 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 		}
 		if _, set := gitRepoSet(file); !set {
 			if src.Repo == "" {
-				return nil, nil, errors.New("builds from source, but there is no repository: link one, or deploy the folder with passify up")
+				return nil, nil, errors.New("builds from source, but there is no repository: link one, or deploy the folder with boatyard up")
 			}
 			sp.Git.Repo, sp.Git.Branch = src.Repo, src.Branch
 			if !slices.Contains(fields, "git") {
@@ -329,14 +329,14 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 	}
 	// A stack file may build a service only from the repository the file
 	// itself lives in. Letting git.repo name another repository would have
-	// Passify clone it with the owner's GitHub token, so whoever can push
+	// Boatyard clone it with the owner's GitHub token, so whoever can push
 	// this file (or open a preview from it) could read repositories they
 	// have no access to. Uploads ("upload:…") and an unlinked inline file
 	// (src.Repo == "") carry no such token and are left alone.
 	if src.Repo != "" && !strings.HasPrefix(src.Repo, uploadPrefix) &&
 		sp.Git != nil && sp.Git.Repo != "" && !strings.HasPrefix(sp.Git.Repo, uploadPrefix) &&
 		!sameRepo(sp.Git.Repo, src.Repo) {
-		return nil, nil, fmt.Errorf("git.repo %q is not the repository this passify.json comes from (%s): a stack file can only build from its own repository; add the service in the panel to build from another one",
+		return nil, nil, fmt.Errorf("git.repo %q is not the repository this boatyard.json comes from (%s): a stack file can only build from its own repository; add the service in the panel to build from another one",
 			NormRepo(sp.Git.Repo), NormRepo(src.Repo))
 	}
 	if mapHost != nil {
@@ -436,7 +436,7 @@ func keepValues(cur, sp *spec.Service) {
 			sp.Bucket.Region = cur.Bucket.Region
 		}
 	}
-	// A port the file leaves to Passify keeps the number it was given.
+	// A port the file leaves to Boatyard keeps the number it was given.
 	for i := range sp.Ports {
 		p := &sp.Ports[i]
 		for _, o := range cur.Ports {
@@ -514,7 +514,7 @@ type Named struct {
 // repository most services build from is left out (it is wherever the
 // file lives). Values never go in: database passwords, build secrets,
 // secret files and variables that hold a value rather than a reference
-// stay in Passify, and notes says which.
+// stay in Boatyard, and notes says which.
 func Export(name string, svcs []Named, inputs map[string]string) (*File, []string) {
 	f := &File{Schema: SchemaURL, Name: name, Services: map[string]json.RawMessage{}}
 	if len(inputs) > 0 {
@@ -535,7 +535,7 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 		var kept []string
 		sp.Env, kept = refsOnly(sp.Env)
 		if len(kept) > 0 {
-			notes = append(notes, fmt.Sprintf("%s: %s hold values, not references; they stay in Passify", n.Name, strings.Join(kept, ", ")))
+			notes = append(notes, fmt.Sprintf("%s: %s hold values, not references; they stay in Boatyard", n.Name, strings.Join(kept, ", ")))
 		}
 		if sp.Git != nil {
 			if sameRepo(sp.Git.Repo, primary) {
@@ -556,10 +556,10 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 			var args []string
 			b.Args, args = refsOnly(b.Args)
 			if len(args) > 0 {
-				notes = append(notes, fmt.Sprintf("%s: build arguments %s stay in Passify", n.Name, strings.Join(args, ", ")))
+				notes = append(notes, fmt.Sprintf("%s: build arguments %s stay in Boatyard", n.Name, strings.Join(args, ", ")))
 			}
 			if len(b.Secrets) > 0 {
-				notes = append(notes, fmt.Sprintf("%s: build secrets %s stay in Passify", n.Name, strings.Join(slices.Sorted(maps.Keys(b.Secrets)), ", ")))
+				notes = append(notes, fmt.Sprintf("%s: build secrets %s stay in Boatyard", n.Name, strings.Join(slices.Sorted(maps.Keys(b.Secrets)), ", ")))
 				b.Secrets = nil
 			}
 			if reflect.ValueOf(*b).IsZero() {
@@ -569,29 +569,29 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 		var vols []spec.Volume
 		for _, v := range sp.Volumes {
 			if v.External != "" {
-				notes = append(notes, fmt.Sprintf("%s: the existing volume %s stays in Passify", n.Name, v.External))
+				notes = append(notes, fmt.Sprintf("%s: the existing volume %s stays in Boatyard", n.Name, v.External))
 				continue
 			}
 			if v.Source != "" {
 				// A file can't carry host mounts (see noHostMounts).
-				notes = append(notes, fmt.Sprintf("%s: the host mount %s stays in Passify", n.Name, v.Source))
+				notes = append(notes, fmt.Sprintf("%s: the host mount %s stays in Boatyard", n.Name, v.Source))
 				continue
 			}
 			vols = append(vols, v)
 		}
 		sp.Volumes = vols
 		if len(sp.Networks) > 0 {
-			notes = append(notes, fmt.Sprintf("%s: the networks %s stay in Passify", n.Name, strings.Join(sp.Networks, ", ")))
+			notes = append(notes, fmt.Sprintf("%s: the networks %s stay in Boatyard", n.Name, strings.Join(sp.Networks, ", ")))
 			sp.Networks = nil
 		}
 		if sp.Tailscale != nil {
-			notes = append(notes, n.Name+": its Tailscale settings stay in Passify")
+			notes = append(notes, n.Name+": its Tailscale settings stay in Boatyard")
 			sp.Tailscale = nil
 		}
 		if sp.Compose != nil {
 			sp.Compose.Project = ""
 			if sp.Compose.Host {
-				notes = append(notes, n.Name+": host access stays in Passify; allow it on the service in the panel")
+				notes = append(notes, n.Name+": host access stays in Boatyard; allow it on the service in the panel")
 				sp.Compose.Host = false
 			}
 		}
@@ -618,7 +618,7 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 			}
 		}
 		if db := sp.Database; db != nil && db.Shared {
-			// Passify names it.
+			// Boatyard names it.
 			db.Password, db.Database, db.User = "", "", ""
 			if db.Connections == spec.SharedConnections {
 				db.Connections = 0
@@ -640,12 +640,12 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 			if len(sp.Volumes) == 1 && sp.Volumes[0].Name == db.DataVolume() && sp.Volumes[0].Target == db.DataDir() {
 				sp.Volumes = nil
 			}
-			db.Volume = "" // Passify keeps track of it
+			db.Volume = "" // Boatyard keeps track of it
 		}
 		var files []spec.File
 		for _, fl := range sp.Files {
 			if fl.Secret {
-				notes = append(notes, fmt.Sprintf("%s: secret file %s stays in Passify", n.Name, fl.Target))
+				notes = append(notes, fmt.Sprintf("%s: secret file %s stays in Boatyard", n.Name, fl.Target))
 				continue
 			}
 			files = append(files, fl)

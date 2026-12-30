@@ -126,7 +126,7 @@ func (l *lab) meanwhile(when, near string) {
 	}
 }
 
-// killAgent kills passifyd on the second server and waits for it to be back.
+// killAgent kills boatyard-server on the second server and waits for it to be back.
 func (l *lab) killAgent() error {
 	const pid = "cat /opt/passify/pid"
 	was, err := l.Sh("node2", pid)

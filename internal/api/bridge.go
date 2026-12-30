@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/brand"
-	"passify/internal/metrics"
-	"passify/internal/report"
-	"passify/internal/store"
+	"boatyard/internal/brand"
+	"boatyard/internal/metrics"
+	"boatyard/internal/report"
+	"boatyard/internal/store"
 )
 
-// Passify Bridge watches several instances from outside. This one reports
+// Boatyard Bridge watches several instances from outside. This one reports
 // to it (see internal/report); nothing comes back but "accepted".
 
 // reportSlow is what a report repeats for a few minutes, because finding it
@@ -36,7 +36,7 @@ func (s *Server) newBridge() *report.Sender {
 	return b
 }
 
-// BridgeLoop reports to Passify Bridge while this instance is connected to
+// BridgeLoop reports to Boatyard Bridge while this instance is connected to
 // one.
 func (s *Server) BridgeLoop(ctx context.Context) {
 	if s.bridge == nil {
@@ -270,7 +270,7 @@ func (s *Server) reportBackups(ctx context.Context) (report.Backups, bool) {
 		}
 	}
 	if b.System.Enabled {
-		j := report.BackupJob{What: "Passify"}
+		j := report.BackupJob{What: "Boatyard"}
 		for _, x := range b.System.Runs {
 			note(&j, x.FinishedAt, x.State, cmp.Or(x.Problem, x.Error))
 		}
@@ -353,7 +353,7 @@ type bridgeView struct {
 
 func (s *Server) bridgeOff() error {
 	if s.bridge == nil {
-		return errf(503, "bridge_unavailable", "", "Passify Bridge is not available on this server")
+		return errf(503, "bridge_unavailable", "", "Boatyard Bridge is not available on this server")
 	}
 	return nil
 }
@@ -398,9 +398,9 @@ func (s *Server) joinBridge(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	if err := s.bridge.Join(r.Context(), c); err != nil {
-		return errf(502, "join_failed", "a code works once, for an hour; make a new one in Passify Bridge if this one is used up", "%s", err)
+		return errf(502, "join_failed", "a code works once, for an hour; make a new one in Boatyard Bridge if this one is used up", "%s", err)
 	}
-	s.log.Info("connected to Passify Bridge", "url", c.URL, "by", actor(r))
+	s.log.Info("connected to Boatyard Bridge", "url", c.URL, "by", actor(r))
 	return s.writeBridge(w, r)
 }
 
@@ -416,12 +416,12 @@ func (s *Server) putBridge(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if l, _ := s.bridge.Link(r.Context()); l == nil || l.Removed {
-		return errf(409, "not_connected", "", "connect Passify Bridge first")
+		return errf(409, "not_connected", "", "connect Boatyard Bridge first")
 	}
 	if err := s.bridge.SetAlerts(r.Context(), req.Alerts); err != nil {
 		return err
 	}
-	s.log.Info("notifications through Passify Bridge", "on", req.Alerts, "by", actor(r))
+	s.log.Info("notifications through Boatyard Bridge", "on", req.Alerts, "by", actor(r))
 	return s.writeBridge(w, r)
 }
 
@@ -433,6 +433,6 @@ func (s *Server) leaveBridge(w http.ResponseWriter, r *http.Request) error {
 	if err := s.bridge.Leave(r.Context()); err != nil {
 		return err
 	}
-	s.log.Info("disconnected from Passify Bridge", "by", actor(r))
+	s.log.Info("disconnected from Boatyard Bridge", "by", actor(r))
 	return s.writeBridge(w, r)
 }

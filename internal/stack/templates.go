@@ -60,7 +60,7 @@ func Describe(id string, f *File, builtIn bool) Template {
 	return t
 }
 
-// BuiltIn lists the templates that ship with Passify.
+// BuiltIn lists the templates that ship with Boatyard.
 func BuiltIn() []Template {
 	entries, _ := builtin.ReadDir("templates")
 	var out []Template

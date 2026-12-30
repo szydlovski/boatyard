@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Databases inside compose stacks (see engine/composedb.go): listed, and

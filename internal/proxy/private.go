@@ -5,7 +5,7 @@ import (
 	"sort"
 )
 
-// Private services answer on the owner's Tailscale network only. passifyd is
+// Private services answer on the owner's Tailscale network only. boatyard-server is
 // the device there; it hands requests to the proxy through a socket next to
 // the admin one, which nothing else can reach, and names the service in a
 // header, or the domain, for one that only opens there. The proxy's public ports know nothing of these routes, so no
@@ -22,7 +22,7 @@ const (
 // PrivateSocketPath is the socket inside dir, see AdminSocketPath.
 func PrivateSocketPath(dir string) string { return filepath.Join(dir, privateSocketName) }
 
-// PrivateDomainKey is what passifyd puts in PrivateServiceHeader for a
+// PrivateDomainKey is what boatyard-server puts in PrivateServiceHeader for a
 // request to one of the owner's domains. No service id looks like it.
 func PrivateDomainKey(host string) string { return "domain:" + host }
 

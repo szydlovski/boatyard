@@ -1,7 +1,7 @@
 {
-  "name": "Passify Bridge",
+  "name": "Boatyard Bridge",
   "short_name": "Bridge",
-  "description": "Several Passify instances at a glance.",
+  "description": "Several Boatyard instances at a glance.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

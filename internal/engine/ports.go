@@ -11,14 +11,14 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/tcpfwd"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/tcpfwd"
 )
 
 // PortSettings say which server ports published TCP ports come from.
 type PortSettings struct {
-	// IPv4 are the port ranges Passify picks IPv4 ports from. Empty: any
+	// IPv4 are the port ranges Boatyard picks IPv4 ports from. Empty: any
 	// free port, the container's own port first. On a NAT server, list
 	// the ports the provider forwards.
 	IPv4 []PortRange `json:"ipv4,omitempty"`
@@ -66,7 +66,7 @@ func (ps PortSettings) External(port int) int {
 	return port
 }
 
-// reserved are ports Passify itself listens on.
+// reserved are ports Boatyard itself listens on.
 func (e *Engine) reserved() map[int]string {
 	out := map[int]string{
 		e.cfg.HTTPPort: "the proxy (HTTP)", e.cfg.HTTPSPort: "the proxy (HTTPS)", e.cfg.AdminPort: "the proxy's admin API",
@@ -75,7 +75,7 @@ func (e *Engine) reserved() map[int]string {
 	for _, a := range []string{e.cfg.Listen, e.cfg.ProxyListen} {
 		if _, p, err := net.SplitHostPort(a); err == nil {
 			if n, err := strconv.Atoi(p); err == nil {
-				out[n] = "the Passify panel"
+				out[n] = "the Boatyard panel"
 			}
 		}
 	}
@@ -83,7 +83,7 @@ func (e *Engine) reserved() map[int]string {
 }
 
 // AssignPorts fills in public ports a spec leaves at 0 and refuses ports
-// that another service or Passify already uses. A port the service had
+// that another service or Boatyard already uses. A port the service had
 // before keeps its number. selfID is "" for a new service.
 func (e *Engine) AssignPorts(ctx context.Context, selfID string, sp *spec.Service) error {
 	if len(sp.Ports) == 0 {
@@ -209,7 +209,7 @@ var errStopped = errors.New("the service is stopped")
 
 // upstream finds the container that takes a new connection: the live
 // container, or the compose service's, by its address on a bridge
-// network (passifyd runs on the host, which reaches them).
+// network (boatyard-server runs on the host, which reaches them).
 func (e *Engine) upstream(s store.Service, p spec.Port) func(context.Context) (string, error) {
 	id, kind, desired, target, port := s.ID, s.Kind, s.Desired, p.Target, p.Port
 	project := composeProject(s)

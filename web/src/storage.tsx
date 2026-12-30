@@ -7,11 +7,11 @@ import { ago, describeError, Sheet, useConfirm, useToast } from "./ui";
 import { Waiting } from "./loading";
 
 // Storage locations: buckets, SFTP servers and mounted folders, defined once
-// (Settings → Backups) and picked by Passify's backups and by app backups.
+// (Settings → Backups) and picked by Boatyard's backups and by app backups.
 
 export const useStorage = () => useQuery({ queryKey: ["storage"], queryFn: api.storage });
 
-const USED: Record<string, string> = { system: "Passify's backups", apps: "App backups" };
+const USED: Record<string, string> = { system: "Boatyard's backups", apps: "App backups" };
 
 const where = (l: StorageLocation) =>
   l.type === "folder" ? l.folder?.path : l.type === "sftp" ? `${l.sftp?.host}:${l.sftp?.path}` : `${l.bucket}/${l.prefix}`;
@@ -116,7 +116,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
         await api.saveStorage(loc?.id ?? null, inputOf(f));
         await qc.invalidateQueries({ queryKey: ["storage"] });
         await qc.invalidateQueries({ queryKey: ["backups"] });
-        toast({ title: loc ? "Location saved" : "Location added", body: loc ? undefined : "Now pick it below, for Passify's backup, for app backups or both." });
+        toast({ title: loc ? "Location saved" : "Location added", body: loc ? undefined : "Now pick it below, for Boatyard's backup, for app backups or both." });
         onClose();
       }
     } catch (e) {
@@ -133,7 +133,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
     if (!loc) return;
     const ok = await ask({
       title: `Remove ${loc.name}?`, danger: true, confirmLabel: "Remove", busyLabel: "Removing",
-      body: <>Passify forgets this place and its copies. Files already there are left alone.</>,
+      body: <>Boatyard forgets this place and its copies. Files already there are left alone.</>,
       run: async () => {
         await api.deleteStorage(loc.id);
         await qc.invalidateQueries({ queryKey: ["storage"] });
@@ -157,7 +157,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
           {TYPES.map((t) => <button key={t.type} type="button" role="radio" aria-checked={f.type === t.type} className={f.type === t.type ? "on" : ""} onClick={() => put({ type: t.type })}>{t.label}</button>)}
         </div>
       )}
-      <div className="muted" style={{ fontSize: 13 }}>{TYPES.find((t) => t.type === f.type)!.about} Give each Passify its own folder.</div>
+      <div className="muted" style={{ fontSize: 13 }}>{TYPES.find((t) => t.type === f.type)!.about} Give each Boatyard its own folder.</div>
       <label className="field"><span>Name</span><input className="input" value={f.name} onChange={set("name")} placeholder={f.type === "s3" ? "Cloud backups" : "NAS"} /></label>
       {f.type === "s3" && <>
         <label className="field"><span>Endpoint</span>
@@ -173,8 +173,8 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
       </>}
       {f.type === "folder" && <>
         <label className="field"><span>Folder on this server</span>
-          <input className="input mono" value={f.path} onChange={set("path")} placeholder="/mnt/nas/passify" />
-          <small>Passify leaves a small marker file there. Without it, the share counts as not mounted and nothing is written.</small></label>
+          <input className="input mono" value={f.path} onChange={set("path")} placeholder="/mnt/nas/boatyard" />
+          <small>Boatyard leaves a small marker file there. Without it, the share counts as not mounted and nothing is written.</small></label>
         <label className="check"><input type="checkbox" checked={f.sameDisk} onChange={(e) => put({ sameDisk: e.target.checked })} /> Allow a folder on this server's own disk</label>
         {f.sameDisk && <div className="error-box">Copies on this server's own disk are lost together with the server.</div>}
       </>}
@@ -183,7 +183,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
           <label className="field" style={{ flex: 1 }}><span>Host</span><input className="input mono" value={f.host} onChange={setServer("host")} placeholder="nas.example.com" list="tailnet-devices" /></label>
           <label className="field" style={{ flex: "0 0 90px" }}><span>Port</span><input className="input mono" inputMode="numeric" value={f.port} onChange={(e) => { e.target.value = e.target.value.replace(/\D/g, ""); setServer("port")(e); }} /></label>
         </div>
-        <label className="field"><span>User</span><input className="input mono" autoComplete="off" value={f.user} onChange={set("user")} placeholder="passify" /></label>
+        <label className="field"><span>User</span><input className="input mono" autoComplete="off" value={f.user} onChange={set("user")} placeholder="boatyard" /></label>
         <div className="seg sm" style={{ flexShrink: 0 }} role="radiogroup" aria-label="Sign in with">
           {(["password", "key"] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={f.auth === a} className={f.auth === a ? "on" : ""} onClick={() => put({ auth: a })}>{a === "key" ? "Private key" : "Password"}</button>)}
         </div>
@@ -192,7 +192,7 @@ function LocationSheet({ loc, onClose }: { loc: StorageLocation | null; onClose:
           : <label className="field"><span>Private key</span>
             <textarea className="input mono" rows={5} spellCheck={false} value={f.privateKey} onChange={(e) => put({ privateKey: e.target.value })} placeholder={keepLogin ? "Unchanged" : "-----BEGIN OPENSSH PRIVATE KEY-----"} />
             <small>Without a passphrase, made just for backups.</small></label>}
-        <label className="field"><span>Folder there</span><input className="input mono" value={f.remotePath} onChange={set("remotePath")} placeholder="backups/passify" />
+        <label className="field"><span>Folder there</span><input className="input mono" value={f.remotePath} onChange={set("remotePath")} placeholder="backups/boatyard" />
           <small>Made if it's missing. A path without a leading / starts where the user lands.</small></label>
         {f.fingerprint && !seen && <div className="muted" style={{ fontSize: 13 }}>Confirmed server <span className="mono finger">{f.fingerprint}</span></div>}
         {seen && (

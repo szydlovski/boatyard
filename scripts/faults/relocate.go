@@ -7,7 +7,7 @@ import (
 )
 
 // killMove moves a database and an app with a volume to the other server
-// and back, over and over, and kills passifyd or cuts the link on the way.
+// and back, over and over, and kills boatyard-server or cuts the link on the way.
 // Whatever happens, one server runs the service, with everything that was
 // written to it last.
 func killMove(l *lab) error {
@@ -156,7 +156,7 @@ func killMove(l *lab) error {
 				return err
 			}
 			if !l.back(when) {
-				return fmt.Errorf("Passify doesn't start again")
+				return fmt.Errorf("Boatyard doesn't start again")
 			}
 			l.ended(when, op)
 			if err := after(when); err != nil {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestStackV08Fields(t *testing.T) {

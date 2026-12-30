@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/api"
-	"passify/internal/ops"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/api"
+	"boatyard/internal/ops"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func testAPI(t *testing.T) *httptest.Server {
@@ -36,9 +36,9 @@ func testAPI(t *testing.T) *httptest.Server {
 	srv := api.New(st, nil, nil, ops.NewHub(), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), "tok_123", "").With(api.Options{})
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
-	t.Setenv("PASSIFY_CONFIG", filepath.Join(dir, "cli.json"))
-	t.Setenv("PASSIFY_TOKEN", "")
-	t.Setenv("PASSIFY_SERVER", "")
+	t.Setenv("BOATYARD_CONFIG", filepath.Join(dir, "cli.json"))
+	t.Setenv("BOATYARD_TOKEN", "")
+	t.Setenv("BOATYARD_SERVER", "")
 	return hs
 }
 
@@ -85,7 +85,7 @@ func run(t *testing.T, a *app, args ...string) string {
 	var out bytes.Buffer
 	a.out = &out
 	if err := a.main(context.Background(), args); err != nil {
-		t.Fatalf("passify %s: %v", strings.Join(args, " "), err)
+		t.Fatalf("boatyard %s: %v", strings.Join(args, " "), err)
 	}
 	return out.String()
 }
@@ -163,8 +163,8 @@ func TestLoginAndCommands(t *testing.T) {
 
 func TestAPITokenFromEnv(t *testing.T) {
 	hs := testAPI(t)
-	t.Setenv("PASSIFY_SERVER", hs.URL)
-	t.Setenv("PASSIFY_TOKEN", "tok_123")
+	t.Setenv("BOATYARD_SERVER", hs.URL)
+	t.Setenv("BOATYARD_TOKEN", "tok_123")
 	if out := run(t, newApp(nil), "--json", "op", "projects.list"); !strings.Contains(out, "[]") {
 		t.Errorf("projects.list: %s", out)
 	}

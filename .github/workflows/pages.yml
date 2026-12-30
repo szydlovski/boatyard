@@ -1,5 +1,5 @@
 # Builds the landing page and docs in site/ and publishes them to GitHub
-# Pages at https://szydlovski.github.io/passify/. Runs on GitHub's hosted
+# Pages at https://szydlovski.github.io/boatyard/. Runs on GitHub's hosted
 # runners. release.yml starts it after
 # each release, so the docs never describe a version that isn't out yet; for
 # a correction in between, run it by hand on a branch that holds only that.
@@ -46,13 +46,13 @@ jobs:
         run: |
           v=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
           test -n "$v"
-          echo "PASSIFY_VERSION=${v#v}" >> "$GITHUB_ENV"
+          echo "BOATYARD_VERSION=${v#v}" >> "$GITHUB_ENV"
 
       - name: Build
         run: pnpm build
         env:
           SITE_URL: https://szydlovski.github.io
-          BASE_PATH: /passify
+          BASE_PATH: /boatyard
 
       - uses: actions/upload-pages-artifact@v3
         with:

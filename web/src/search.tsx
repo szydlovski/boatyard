@@ -20,9 +20,9 @@ const PAGES: Omit<Hit, "key" | "kind">[] = [
   { title: "Settings · Backups", to: "/settings/backups", words: "storage s3 schedule key encryption recovery restore" },
   { title: "Settings · Integrations", to: "/settings/integrations", words: "github app logs history" },
   { title: "Settings · Alerts", to: "/settings/alerts", words: "email smtp webhook notifications" },
-  { title: "Settings · Passify Bridge", to: "/settings/bridge", words: "bridge join code connect several instances overview monitoring" },
+  { title: "Settings · Boatyard Bridge", to: "/settings/bridge", words: "bridge join code connect several instances overview monitoring" },
   { title: "What every version changed", to: "/update/versions", words: "release notes changelog whats new history versions" },
-  { title: "Update Passify", to: "/update", words: "update upgrade version release new auto automatic install" },
+  { title: "Update Boatyard", to: "/update", words: "update upgrade version release new auto automatic install" },
   { title: "Settings · Servers & updates", to: "/settings/servers", words: "update version agents add server" },
 ];
 

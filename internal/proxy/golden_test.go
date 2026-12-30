@@ -44,7 +44,7 @@ func TestExistingRoutesRenderAsBefore(t *testing.T) {
 	}
 }
 
-// sameAs164 takes out the redirects to HTTPS that Passify now makes itself,
+// sameAs164 takes out the redirects to HTTPS that Boatyard now makes itself,
 // the time websockets stay open, and the split into one route per path.
 func sameAs164(t *testing.T, raw []byte) string {
 	t.Helper()

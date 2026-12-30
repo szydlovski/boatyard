@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // OAuth grants: only hashes are stored, expired tokens don't open
@@ -295,7 +295,7 @@ func TestEnvironmentStateAndDelete(t *testing.T) {
 	if err := st.SetPreview(ctx, pr.ID, &Preview{Repo: "acme/app", Number: 7, Branch: "feat", State: "ready"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetStack(ctx, pr.ID, &Stack{Repo: "acme/app", Path: "passify.json"}); err != nil {
+	if err := st.SetStack(ctx, pr.ID, &Stack{Repo: "acme/app", Path: "boatyard.json"}); err != nil {
 		t.Fatal(err)
 	}
 	e, err := st.Environment(ctx, pr.ID)

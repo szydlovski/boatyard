@@ -202,7 +202,7 @@ func (m *Manager) open(l Location) (target, error) {
 	return newS3(l.S3Config), nil
 }
 
-// TargetsOf is where a service's items go ("" for Passify's own data).
+// TargetsOf is where a service's items go ("" for Boatyard's own data).
 func (c AppConfig) TargetsOf(serviceID string) []Target {
 	for _, p := range c.Policies {
 		if p.ServiceID == serviceID && p.Targets != nil {

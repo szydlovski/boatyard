@@ -21,8 +21,8 @@ import (
 
 	"tailscale.com/envknob"
 
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
 // Service is a service with an address on the network.
@@ -35,7 +35,7 @@ type Service struct {
 	Dial func(ctx context.Context) (net.Conn, error)
 }
 
-// Manager runs Passify's devices.
+// Manager runs Boatyard's devices.
 type Manager struct {
 	st  *store.Store
 	dir string
@@ -346,7 +346,7 @@ type Status struct {
 	Network string `json:"network,omitempty"`
 }
 
-// Status of every device. Passify's own services are not among Devices.
+// Status of every device. Boatyard's own services are not among Devices.
 func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -372,7 +372,7 @@ func (m *Manager) Status() Status {
 	return s
 }
 
-// Enabled reports whether Passify should be on the network.
+// Enabled reports whether Boatyard should be on the network.
 func (m *Manager) Enabled() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -454,7 +454,7 @@ func Inside(host string) bool {
 	return err == nil && slices.ContainsFunc(ownRanges, func(p netip.Prefix) bool { return p.Contains(ip.Unmap()) })
 }
 
-// ownTailscale: the server itself runs Tailscale, next to Passify. Without
+// ownTailscale: the server itself runs Tailscale, next to Boatyard. Without
 // it an address that is only meant for that network leads who knows where.
 var ownTailscale = func() bool {
 	_, err := net.InterfaceByName("tailscale0")
@@ -523,7 +523,7 @@ func withService(h http.Handler, id string) http.Handler {
 }
 
 // siteHandler passes requests to the proxy's own entrance for private
-// services, which only passifyd can reach, and says there who asks for what.
+// services, which only boatyard-server can reach, and says there who asks for what.
 func siteHandler(dial func(ctx context.Context) (net.Conn, error)) http.Handler {
 	target := &url.URL{Scheme: "http", Host: "private"}
 	return &httputil.ReverseProxy{

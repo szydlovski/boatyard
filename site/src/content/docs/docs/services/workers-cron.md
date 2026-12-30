@@ -21,8 +21,8 @@ Each run is a one-off container of the deployed image, with the service's variab
 The **Cron jobs** section shows the last runs with their logs and has **Run now**. From the CLI:
 
 ```sh
-passify jobs acme.production.api
-passify jobs run acme.production.api nightly-report
+boatyard jobs acme.production.api
+boatyard jobs run acme.production.api nightly-report
 ```
 
 A failed run sends the "operation failed" alert.

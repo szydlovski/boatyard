@@ -16,14 +16,14 @@ import (
 
 // TestLinkLifecycle brings the real interface up, configures it twice and
 // removes it. It changes the machine's network, so it runs only when asked
-// (PASSIFY_E2E_NET=1), as root, with no passify0 already there: in a
+// (BOATYARD_E2E_NET=1), as root, with no passify0 already there: in a
 // throwaway network namespace, e.g.
 //
 //	go test -c -o /tmp/mesh.test ./internal/mesh/ &&
-//	sudo PASSIFY_E2E_NET=1 unshare -n /tmp/mesh.test -test.run TestLink -test.v
+//	sudo BOATYARD_E2E_NET=1 unshare -n /tmp/mesh.test -test.run TestLink -test.v
 func TestLinkLifecycle(t *testing.T) {
-	if os.Getenv("PASSIFY_E2E_NET") == "" {
-		t.Skip("set PASSIFY_E2E_NET=1 (as root, in a scratch network namespace) to run")
+	if os.Getenv("BOATYARD_E2E_NET") == "" {
+		t.Skip("set BOATYARD_E2E_NET=1 (as root, in a scratch network namespace) to run")
 	}
 	if os.Geteuid() != 0 {
 		t.Skip("needs root")

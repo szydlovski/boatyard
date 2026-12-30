@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestResolveBuilder(t *testing.T) {

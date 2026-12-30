@@ -13,10 +13,10 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"passify/internal/engine"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Protected domains: domain.access and domain.allow in a service's spec.
@@ -28,7 +28,7 @@ const (
 	accessPath   = gatePath + "/access"
 	keyAccess    = "access." // + service id
 	probeCookie  = "passify_probe"
-	noPassword   = "No password is set yet, so nobody can sign in. Set one in Passify, on the service's Domains tab."
+	noPassword   = "No password is set yet, so nobody can sign in. Set one in Boatyard, on the service's Domains tab."
 	minAccessPwd = 8
 )
 
@@ -61,13 +61,13 @@ func (s *Server) ProbeToken(ctx context.Context, serviceID, host string) string 
 }
 
 // accessRoutes puts the check in front of every protected domain. When the
-// proxy can't reach passifyd the guarded routes keep no check, and the
+// proxy can't reach boatyard-server the guarded routes keep no check, and the
 // proxy answers 503 for them (proxy.Refuse).
 func (s *Server) accessRoutes(ctx context.Context, routes []proxy.Route) []proxy.Route {
 	gates := map[string]gate{}
 	var extra []proxy.Route
 	up := s.eng.ProxyUpstream()
-	// One route for Passify's own pages per host, for HTTPS and for plain
+	// One route for Boatyard's own pages per host, for HTTPS and for plain
 	// HTTP each.
 	type side struct {
 		host string
@@ -220,7 +220,7 @@ func (s *Server) accessFront(w http.ResponseWriter, r *http.Request) {
 	id, page, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, accessPath+"/"), "/")
 	g, ok := s.accessGate(r.Host, id)
 	if !ok || page != "check" && page != "auth" {
-		http.Error(w, "Passify can't check who you are right now. Try again in a minute.", http.StatusServiceUnavailable)
+		http.Error(w, "Boatyard can't check who you are right now. Try again in a minute.", http.StatusServiceUnavailable)
 		return
 	}
 	if page == "check" {
@@ -321,7 +321,7 @@ func (s *Server) accessWarnings(ctx context.Context, serviceID string, sp *spec.
 			password = password || g.Mode == spec.AccessPassword
 			signin = signin || g.Mode == spec.AccessSignin
 			if len(g.Allow) > 0 && d.Proxied && !s.throughTunnel(ctx, d.Host) {
-				out = append(out, fmt.Sprintf("%s goes through Cloudflare's proxy, so Passify sees Cloudflare's address instead of the visitor's: allow would shut everyone out", d.Host))
+				out = append(out, fmt.Sprintf("%s goes through Cloudflare's proxy, so Boatyard sees Cloudflare's address instead of the visitor's: allow would shut everyone out", d.Host))
 			}
 		case !d.Platform() || d.Access == spec.AccessPublic:
 			open = append(open, name)
@@ -335,11 +335,11 @@ func (s *Server) accessWarnings(ctx context.Context, serviceID string, sp *spec.
 	}
 	if password {
 		if a, err := s.accessSecret(ctx, serviceID); err == nil && a.Hash == "" {
-			out = append(out, "no password is set, so nobody can open the protected domains: set one on the Domains tab, or with passify domains password <service>")
+			out = append(out, "no password is set, so nobody can open the protected domains: set one on the Domains tab, or with boatyard domains password <service>")
 		}
 	}
 	if signin && s.eng.PanelHost(ctx) == "" {
-		out = append(out, "Passify sign-in needs the panel to have a domain (Settings → Domains)")
+		out = append(out, "Boatyard sign-in needs the panel to have a domain (Settings → Domains)")
 	}
 	return out
 }

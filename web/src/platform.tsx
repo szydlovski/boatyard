@@ -32,7 +32,7 @@ export function PlatformDomainCard() {
       body: d
         ? <>Every service with a domain, and every static site, answers at <span className="mono">&lt;service&gt;-&lt;environment&gt;-&lt;project&gt;.{d}</span>, and previews get their addresses there.
           {v.covered || dns?.connections.some((c) => c.zones.some((z) => d === z || d.endsWith("." + z)))
-            ? <> Passify creates the record <span className="mono">*.{d}</span> (through the Cloudflare Tunnel when it's on, else DNS only) and gets a wildcard certificate through a Cloudflare DNS challenge. Custom domains under it keep their own records.</>
+            ? <> Boatyard creates the record <span className="mono">*.{d}</span> (through the Cloudflare Tunnel when it's on, else DNS only) and gets a wildcard certificate through a Cloudflare DNS challenge. Custom domains under it keep their own records.</>
             : <> Point <span className="mono">*.{d}</span> at this server yourself; the wildcard certificate needs the zone connected in Cloudflare.</>}</>
         : <>Generated addresses stop working, and previews lose theirs. Custom domains are not affected.</>,
       run: async () => { qc.setQueryData(["platform"], await api.setPlatform(d)); after(); },
@@ -80,7 +80,7 @@ export function PlatformDomainCard() {
             {!v.issuing && c.state !== "issuing" && v.covered && <button type="button" className="btn sm" disabled={renewing} onClick={renew}>{c.state === "ok" ? "Renew now" : "Try again"}</button>}
           </span>
           {v.hosts.length > 0 && <span>{v.hosts.length} generated {v.hosts.length === 1 ? "address" : "addresses"} in use.</span>}
-          {v.hosts.some((h) => h.shadowed) && <span style={{ color: "var(--warn)" }}>Shadowed by records Passify didn't make: <span className="mono">{v.hosts.filter((h) => h.shadowed).map((h) => h.host).join(", ")}</span>. Rename the service or remove those records.</span>}
+          {v.hosts.some((h) => h.shadowed) && <span style={{ color: "var(--warn)" }}>Shadowed by records Boatyard didn't make: <span className="mono">{v.hosts.filter((h) => h.shadowed).map((h) => h.host).join(", ")}</span>. Rename the service or remove those records.</span>}
         </div>
       )}
     </div>

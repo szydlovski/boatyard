@@ -1,4 +1,4 @@
-// Package bridge is Passify Bridge: it oversees several Passify instances.
+// Package bridge is Boatyard Bridge: it oversees several Boatyard instances.
 // Each reports to it (see internal/report); it shows what they said, sends
 // their alerts when they are set to, and tells when one goes quiet. It can't
 // ask or tell an instance anything.
@@ -17,10 +17,10 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/report"
-	"passify/internal/secret"
-	"passify/internal/settings"
+	"boatyard/internal/alert"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
 )
 
 const (
@@ -81,7 +81,7 @@ func New(ctx context.Context, st *Store, url string, log *slog.Logger) (*Bridge,
 	}
 	b.Alerts = alert.New(st, log)
 	b.Alerts.PanelURL = b.URL
-	b.Alerts.Instance = func() string { return "Passify Bridge" }
+	b.Alerts.Instance = func() string { return "Boatyard Bridge" }
 	b.Alerts.OnSent = b.sentOwn
 	b.Alerts.Now = func() time.Time { return b.now() }
 	return b, nil
@@ -122,13 +122,13 @@ func (b *Bridge) JoinCode(ctx context.Context, origin string) (string, time.Time
 	return c.String(), now.Add(joinFor), b.st.addJoin(ctx, hash(c.Secret), now, now.Add(joinFor))
 }
 
-var errCode = errors.New("this join code was used already or has expired: make a new one in Passify Bridge")
+var errCode = errors.New("this join code was used already or has expired: make a new one in Boatyard Bridge")
 
 func (b *Bridge) join(ctx context.Context, h report.Hello) (report.Welcome, error) {
 	token, now := "pfr_"+secret.Token(40), b.now()
 	r := instanceRow{ID: "ins_" + secret.Hex(8), Name: line(h.Name, 80), TokenHash: hash(token), Joined: now, LastSeen: now}
 	if r.Name == "" {
-		r.Name = "Passify"
+		r.Name = "Boatyard"
 	}
 	ok, err := b.st.join(ctx, hash(h.Secret), r)
 	if err != nil {
@@ -412,7 +412,7 @@ func (b *Bridge) watch(ctx context.Context) {
 
 func (b *Bridge) raiseQuiet(ctx context.Context, x silence) {
 	b.Alerts.Raise(ctx, keyQuiet+x.id, x.seen, alert.Alert{Own: true, Ref: x.id, Kind: "instance_quiet", Severity: "critical", Title: x.name + " is quiet", Link: x.link,
-		Message: fmt.Sprintf("Bridge last heard from it at %s. Its server or Passify may be down, or its connection; if it runs, it sends its own alerts meanwhile.", x.seen.UTC().Format("2 Jan 15:04 UTC"))})
+		Message: fmt.Sprintf("Bridge last heard from it at %s. Its server or Boatyard may be down, or its connection; if it runs, it sends its own alerts meanwhile.", x.seen.UTC().Format("2 Jan 15:04 UTC"))})
 }
 
 func (b *Bridge) raiseAll(ctx context.Context, since time.Time) {
@@ -466,7 +466,7 @@ func (b *Bridge) deliver(ctx context.Context) {
 
 func (b *Bridge) deliverOne(ctx context.Context, a alertRow) {
 	b.mu.Lock()
-	name, link := "Passify", a.Link
+	name, link := "Boatyard", a.Link
 	if in := b.instances[a.Instance]; in != nil {
 		name = in.Name
 		if link == "" {

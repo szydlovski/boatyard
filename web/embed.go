@@ -1,6 +1,6 @@
 //go:build embedpanel
 
-// Package web holds the built panel when passifyd is built with
+// Package web holds the built panel when boatyard-server is built with
 // -tags embedpanel (after `npm run build`), so a release is one file.
 package web
 

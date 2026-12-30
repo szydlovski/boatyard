@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 type writtenFile struct{ host, target, service string }
@@ -68,7 +68,7 @@ func (e *Engine) pruneFiles(serviceID string, keep int) {
 	}
 }
 
-// removeFiles deletes every file Passify wrote for a service.
+// removeFiles deletes every file Boatyard wrote for a service.
 func (e *Engine) removeFiles(serviceID string) {
 	_ = os.RemoveAll(filepath.Join(e.cfg.DataDir, "files", serviceID))
 }

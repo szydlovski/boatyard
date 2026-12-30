@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
 # Fresh-machine end-to-end test: what a new user does, on clean Ubuntu
-# machines, driven through the passify CLI.
+# machines, driven through the boatyard CLI.
 #
 #   1. Launch two clean Ubuntu 24.04 machines (Incus system containers:
 #      real systemd, apt, their own network; Docker runs inside).
 #   2. Install the previous release on "main" with this checkout's
 #      install.sh, as the README one-liner will once this is released
 #      (Docker from apt included).
-#   3. Deploy a stack with `passify up`: a Dockerfile app, a static site
+#   3. Deploy a stack with `boatyard up`: a Dockerfile app, a static site
 #      and a Postgres database; check they answer through the proxy and
 #      write a row to the database.
-#   4. `passify update --file` to the build under test; check it restarted
+#   4. `boatyard update --file` to the build under test; check it restarted
 #      as that version, nothing went down and the row is still there.
 #   5. Add "node2" (servers.add) and run this build's install.sh --agent
 #      on it; wait for the WireGuard mesh (kernel mode) to connect.
-#   6. Move the app to node2 (its passify.json names the server; the
+#   6. Move the app to node2 (its boatyard.json names the server; the
 #      environment follows the file): it must still answer through the
 #      main server's proxy and reach the database on main by name.
 #
-# Usage: scripts/e2e-fresh/run.sh <passifyd-linux-amd64> <passify CLI>
+# Usage: scripts/e2e-fresh/run.sh <boatyard-server-linux-amd64> <boatyard CLI>
 #
 #   FROM_VERSION   release to install first (default: the latest release;
 #                  "none" installs the build under test with this
 #                  checkout's install.sh and skips the update step)
 #   GITHUB_TOKEN   reads the (private) repository's releases
-#   PASSIFY_REPO   owner/name (default szydlovski/passify)
+#   BOATYARD_REPO   owner/name (default szydlovski/boatyard)
 #   E2E_IMAGE      Incus image (default images:ubuntu/24.04)
 #   E2E_NAME       machine name prefix (default pfe-<random>)
 #   E2E_PREP       a script run as root in each machine before installing
@@ -39,13 +39,13 @@
 # python3 on this machine.
 set -euo pipefail
 
-BIN="${1:?usage: run.sh <passifyd-linux-amd64> <passify CLI>}"
-CLI="${2:?usage: run.sh <passifyd-linux-amd64> <passify CLI>}"
+BIN="${1:?usage: run.sh <boatyard-server-linux-amd64> <boatyard CLI>}"
+CLI="${2:?usage: run.sh <boatyard-server-linux-amd64> <boatyard CLI>}"
 BIN="$(realpath "$BIN")"
 CLI="$(realpath "$CLI")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-REPO="${PASSIFY_REPO:-szydlovski/passify}"
+REPO="${BOATYARD_REPO:-szydlovski/boatyard}"
 IMAGE="${E2E_IMAGE:-images:ubuntu/24.04}"
 NAME="${E2E_NAME:-pfe-$(printf "%04x%04x" $RANDOM $RANDOM)}"
 MAIN="$NAME-main"
@@ -54,7 +54,7 @@ WG_MODE="${E2E_WG_MODE:-kernel}"
 INCUS="$(command -v incus || command -v lxc || true)"
 [ -n "$INCUS" ] || { echo "Incus isn't installed: run scripts/e2e-fresh/setup-host.sh once (sudo)." >&2; exit 2; }
 WORK="$(mktemp -d)"
-export PASSIFY_CONFIG="$WORK/cli.json"
+export BOATYARD_CONFIG="$WORK/cli.json"
 echo N > "$WORK/apparmor-off"
 chmod 755 "$WORK"
 START=$SECONDS
@@ -84,11 +84,11 @@ cleanup() {
       echo "── $m: network ──"
       vm "$m" sh -c 'ip -br addr; ip route; getent ahosts api.github.com; curl -sS -o /dev/null -w "%{remote_ip} %{http_code}\n" --max-time 10 https://api.github.com/zen' 2>&1 || true
       echo "── $m: journal ──"
-      vm "$m" journalctl -u passify -u passify-agent --no-pager -n 80 2>/dev/null || true
+      vm "$m" journalctl -u boatyard -u boatyard-agent --no-pager -n 80 2>/dev/null || true
       echo "── $m: containers ──"
       vm "$m" docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' 2>/dev/null || true
     done
-    [ -n "${PASSIFY_TOKEN:-}" ] && { echo "── passify status ──"; p status 2>&1 || true; echo "── ops ──"; p ops 2>&1 | head -20 || true; }
+    [ -n "${BOATYARD_TOKEN:-}" ] && { echo "── boatyard status ──"; p status 2>&1 || true; echo "── ops ──"; p ops 2>&1 | head -20 || true; }
   fi
   if [ "${KEEP:-}" = 1 ] || { [ "${KEEP:-}" = fail ] && [ $code -ne 0 ]; }; then
     echo "Kept $MAIN and $NODE (incus delete -f $MAIN $NODE when done)."
@@ -160,7 +160,7 @@ if [ -z "$FROM" ]; then
   FROM="$(gh_api releases/latest | json "j['tag_name']")"
 fi
 FROM="${FROM#v}"
-echo "Build under test: passifyd $CANDIDATE ($(basename "$BIN")); CLI $("$CLI" version | sed -n 1p)"
+echo "Build under test: boatyard-server $CANDIDATE ($(basename "$BIN")); CLI $("$CLI" version | sed -n 1p)"
 echo "Machines: $MAIN, $NODE ($IMAGE); first install: ${FROM/none/the build under test}"
 
 # ---------------------------------------------------------------- machines
@@ -178,36 +178,36 @@ ok "$MAIN at $MAIN_IP, $NODE at $NODE_IP"
 if [ "$FROM" = none ]; then
   step "Installing the build under test with this checkout's install.sh"
   "$INCUS" file push "$ROOT/scripts/install.sh" "$MAIN/root/install.sh" -q
-  "$INCUS" file push "$BIN" "$MAIN/root/passifyd" -q
-  vm "$MAIN" env PASSIFY_LISTEN=0.0.0.0:7171 bash /root/install.sh /root/passifyd
+  "$INCUS" file push "$BIN" "$MAIN/root/boatyard-server" -q
+  vm "$MAIN" env BOATYARD_LISTEN=0.0.0.0:7171 bash /root/install.sh /root/boatyard-server
 else
   # This checkout's install.sh is what releases/latest/download/install.sh
   # serves once this build is released; it installs the previous release.
-  step "Installing Passify $FROM with install.sh (the README one-liner)"
+  step "Installing Boatyard $FROM with install.sh (the README one-liner)"
   "$INCUS" file push "$ROOT/scripts/install.sh" "$MAIN/root/install.sh" -q
-  vm "$MAIN" env PASSIFY_LISTEN=0.0.0.0:7171 PASSIFY_GITHUB_TOKEN="${GITHUB_TOKEN:-}" PASSIFY_REPO="$REPO" \
+  vm "$MAIN" env BOATYARD_LISTEN=0.0.0.0:7171 BOATYARD_GITHUB_TOKEN="${GITHUB_TOKEN:-}" BOATYARD_REPO="$REPO" \
     bash /root/install.sh --version "$FROM"
 fi
 } 2>&1 | tee "$WORK/install.log"
 grep -qF "Panel:     http://$MAIN_IP:7171" "$WORK/install.log" || fail "install.sh didn't print the panel's address (http://$MAIN_IP:7171)"
-vm "$MAIN" systemctl is-active --quiet passify || fail "passify.service isn't running"
+vm "$MAIN" systemctl is-active --quiet boatyard || fail "boatyard.service isn't running"
 vm "$MAIN" docker info >/dev/null || fail "Docker doesn't run on $MAIN"
-export PASSIFY_SERVER="http://$MAIN_IP:7171"
-PASSIFY_TOKEN="$(vm "$MAIN" cat /opt/passify/data/api-token)"
-export PASSIFY_TOKEN
-retry 60 p status || fail "the API doesn't answer at $PASSIFY_SERVER"
+export BOATYARD_SERVER="http://$MAIN_IP:7171"
+BOATYARD_TOKEN="$(vm "$MAIN" cat /opt/boatyard/data/api-token)"
+export BOATYARD_TOKEN
+retry 60 p status || fail "the API doesn't answer at $BOATYARD_SERVER"
 RUNNING="$(p --json api GET /system | json "j['version']")"
 WANT="$CANDIDATE"; [ "$FROM" = none ] || WANT="$FROM"
 [ "$RUNNING" = "$WANT" ] || fail "main runs $RUNNING, expected $WANT"
-ok "Passify $RUNNING answers at $PASSIFY_SERVER"
+ok "Boatyard $RUNNING answers at $BOATYARD_SERVER"
 curl -fsS --max-time 5 "http://$MAIN_IP:7171/" | grep -qi '<html' || fail "the panel doesn't load"
 ok "the panel loads"
 
 # ------------------------------------------------------------------ deploy
-step "Deploying a stack with passify up (Dockerfile app, static site, Postgres)"
+step "Deploying a stack with boatyard up (Dockerfile app, static site, Postgres)"
 STACK="$WORK/fresh"
 mkdir -p "$STACK/web" "$STACK/site"
-cat > "$STACK/passify.json" <<'JSON'
+cat > "$STACK/boatyard.json" <<'JSON'
 {
   "name": "fresh",
   "services": {
@@ -251,13 +251,13 @@ ok "wrote a row to Postgres"
 
 # ------------------------------------------------------------------ update
 if [ "$FROM" != none ]; then
-  step "Updating $FROM → $CANDIDATE with passify update --file"
+  step "Updating $FROM → $CANDIDATE with boatyard update --file"
   p update --file "$BIN"
   RUNNING="$(p --json api GET /system | json "j['version']")"
   [ "$RUNNING" = "$CANDIDATE" ] || fail "after the update main runs $RUNNING"
-  vm "$MAIN" test ! -e /opt/passify/passifyd.pending || fail "passifyd.pending is still there after a good start"
-  vm "$MAIN" test -x /opt/passify/passifyd.prev || fail "the previous binary wasn't kept"
-  ok "running $CANDIDATE, $FROM kept as passifyd.prev"
+  vm "$MAIN" test ! -e /opt/boatyard/boatyard-server.pending || fail "boatyard-server.pending is still there after a good start"
+  vm "$MAIN" test -x /opt/boatyard/boatyard-server.prev || fail "the previous binary wasn't kept"
+  ok "running $CANDIDATE, $FROM kept as boatyard-server.prev"
   answers web.fresh.test fresh-web-ok || fail "the app stopped answering after the update"
   answers site.fresh.test fresh-site-ok || fail "the static site stopped answering after the update"
   [ "$(psql "$MAIN" "select v from e2e")" = kept-across-update ] || fail "the database row is gone after the update"
@@ -271,9 +271,9 @@ AGENT_TOKEN="$(echo "$ADD" | json "j['token']")"
 [ -n "$AGENT_TOKEN" ] || fail "servers.add returned no token: $ADD"
 # The one-liner Servers → Add server prints: main serves install.sh itself.
 INSTALL="$(echo "$ADD" | json "j['install']")"
-case "$INSTALL" in "curl -fsSL $PASSIFY_SERVER/install.sh | sudo bash -s -- --agent "*) ;; *) fail "unexpected install line: $INSTALL";; esac
+case "$INSTALL" in "curl -fsSL $BOATYARD_SERVER/install.sh | sudo bash -s -- --agent "*) ;; *) fail "unexpected install line: $INSTALL";; esac
 vm "$NODE" bash -c "${INSTALL/sudo /}"
-vm "$NODE" systemctl is-active --quiet passify-agent || fail "passify-agent isn't running on $NODE"
+vm "$NODE" systemctl is-active --quiet boatyard-agent || fail "boatyard-agent isn't running on $NODE"
 node() { p --json machines | json "next(m for m in j if m['name']=='node2')"; }
 connected() {
   node | python3 -c "import json,sys; m=json.load(sys.stdin); h=(m.get('mesh') or {}).get('handshake'); sys.exit(0 if m['status']=='online' and h is not None and 0 <= h < 180 else 1)"
@@ -290,13 +290,13 @@ if [ "$WG_MODE" != any ]; then
   [ "$MAIN_MODE" = "$WG_MODE" ] || fail "main's WireGuard runs in ${MAIN_MODE:-unknown} mode, expected $WG_MODE"
 fi
 ok "node2 online, mesh connected (main: $MAIN_MODE, node2: $MODE)"
-[ "$(vm "$NODE" /opt/passify/passifyd --version)" = "$CANDIDATE" ] || fail "the agent isn't $CANDIDATE"
+[ "$(vm "$NODE" /opt/boatyard/boatyard-server --version)" = "$CANDIDATE" ] || fail "the agent isn't $CANDIDATE"
 ok "the agent runs $CANDIDATE, as main does"
 
-# The environment follows the uploaded passify.json, so the move goes
-# through the file (passify move is refused there: managed_by_file).
-step "Moving the app to node2 (\"server\": \"node2\" in passify.json, passify up)"
-python3 - "$STACK/passify.json" <<'PY'
+# The environment follows the uploaded boatyard.json, so the move goes
+# through the file (boatyard move is refused there: managed_by_file).
+step "Moving the app to node2 (\"server\": \"node2\" in boatyard.json, boatyard up)"
+python3 - "$STACK/boatyard.json" <<'PY'
 import json, sys
 f = sys.argv[1]; j = json.load(open(f)); j["services"]["web"]["server"] = "node2"
 json.dump(j, open(f, "w"), indent=2)

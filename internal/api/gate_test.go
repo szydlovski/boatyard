@@ -1,10 +1,10 @@
 package api
 
 import (
+	"boatyard/internal/oidc"
 	"context"
 	"fmt"
 	"net/url"
-	"passify/internal/oidc"
 	"sync"
 	"testing"
 )

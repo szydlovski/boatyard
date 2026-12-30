@@ -15,17 +15,17 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/brand"
-	"passify/internal/httpx"
-	"passify/internal/oidc"
-	"passify/internal/report"
-	"passify/internal/secret"
-	"passify/internal/settings"
+	"boatyard/internal/alert"
+	"boatyard/internal/brand"
+	"boatyard/internal/httpx"
+	"boatyard/internal/oidc"
+	"boatyard/internal/report"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
 )
 
 // Server is Bridge on the web: the instances' three calls, sign-in, and the
-// panel with its API. Where the panel's pages are the same as Passify's
+// panel with its API. Where the panel's pages are the same as Boatyard's
 // (sign-in, notifications, look), so are the paths and answers.
 type Server struct {
 	b       *Bridge
@@ -126,7 +126,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/auth/oidc/start", s.oidc.Start)
 	m.HandleFunc("GET /api/v1/auth/oidc/callback", s.oidc.Callback)
 	open("GET /api/v1/appearance", s.getAppearance)
-	look := brand.Web{Store: s.b.st, Panel: s.panel, About: ", Passify Bridge: several Passify instances at a glance.", Log: s.log}
+	look := brand.Web{Store: s.b.st, Panel: s.panel, About: ", Boatyard Bridge: several Boatyard instances at a glance.", Log: s.log}
 	open("GET /brand/{file}", look.Icon)
 	if s.panel != nil {
 		open("GET /manifest.json", look.Manifest)
@@ -233,7 +233,7 @@ func bearer(r *http.Request) string {
 func (s *Server) reporting(r *http.Request) (*instance, error) {
 	in := s.b.byBearer(bearer(r))
 	if in == nil {
-		return nil, errf(401, report.CodeRemoved, "", "Passify Bridge doesn't know this instance (any more)")
+		return nil, errf(401, report.CodeRemoved, "", "Boatyard Bridge doesn't know this instance (any more)")
 	}
 	return in, nil
 }
@@ -252,7 +252,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 	}
 	ans, err := s.b.Accept(r.Context(), in, rep)
 	if errors.Is(err, settings.ErrNotFound) { // removed this moment
-		return errf(401, report.CodeRemoved, "", "Passify Bridge doesn't know this instance any more")
+		return errf(401, report.CodeRemoved, "", "Boatyard Bridge doesn't know this instance any more")
 	} else if err != nil {
 		return err
 	}
@@ -661,7 +661,7 @@ func Setup(ctx context.Context, st *Store) error {
 		return err
 	}
 	a := brand.Default()
-	a.Name = "Passify Bridge"
+	a.Name = "Boatyard Bridge"
 	if _, err := brand.Save(ctx, st, a); err != nil {
 		return err
 	}

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/routetest"
+	"boatyard/internal/routetest"
 )
 
 // TestEveryRouteNeedsSignIn reads the routes Handler registers with h(…)

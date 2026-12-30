@@ -12,7 +12,7 @@ import (
 // ZoneRecord is one record of a connected zone as the panel lists it.
 type ZoneRecord struct {
 	Record
-	Managed bool   `json:"managed"`           // made by this Passify
+	Managed bool   `json:"managed"`           // made by this Boatyard
 	Service string `json:"service,omitempty"` // the service id it was made for
 }
 
@@ -36,7 +36,7 @@ func (m *Manager) findZone(ctx context.Context, name string) (zoneRef, error) {
 }
 
 // ZoneRecords lists every record in a connected zone, saying which ones
-// Passify made.
+// Boatyard made.
 func (m *Manager) ZoneRecords(ctx context.Context, zone string) ([]ZoneRecord, error) {
 	ref, err := m.findZone(ctx, zone)
 	if err != nil {
@@ -79,7 +79,7 @@ func (m *Manager) ZoneRecords(ctx context.Context, zone string) ([]ZoneRecord, e
 	return out, nil
 }
 
-// DeleteRecord removes one record from a connected zone. Records Passify
+// DeleteRecord removes one record from a connected zone. Records Boatyard
 // manages come back on the next sync while a service still routes them.
 func (m *Manager) DeleteRecord(ctx context.Context, zone, id string) (Record, error) {
 	ref, err := m.findZone(ctx, zone)
@@ -112,7 +112,7 @@ func (m *Manager) DeleteRecord(ctx context.Context, zone, id string) (Record, er
 
 // SetTXT adds a TXT record (an ACME DNS-01 challenge) through whichever
 // connection holds name's zone, and returns a function that removes it.
-// The record is not tagged as Passify's, so a sync running meanwhile never
+// The record is not tagged as Boatyard's, so a sync running meanwhile never
 // removes it.
 func (m *Manager) SetTXT(ctx context.Context, name, value string) (func(context.Context), error) {
 	cs, err := m.connections(ctx)
@@ -128,7 +128,7 @@ func (m *Manager) SetTXT(ctx context.Context, name, value string) (func(context.
 	if err != nil {
 		return nil, err
 	}
-	if err := p.Create(ctx, ref.zone.ID, Record{Type: "TXT", Name: name, Content: value, Comment: "ACME challenge, removed by Passify"}); err != nil {
+	if err := p.Create(ctx, ref.zone.ID, Record{Type: "TXT", Name: name, Content: value, Comment: "ACME challenge, removed by Boatyard"}); err != nil {
 		return nil, fmt.Errorf("create TXT %s in %s: %w", name, ref.conn.Name, err)
 	}
 	return func(ctx context.Context) {

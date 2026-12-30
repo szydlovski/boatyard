@@ -1,5 +1,5 @@
-// Package github connects Passify to GitHub through a GitHub App that
-// Passify creates for its owner (the manifest flow): no personal tokens.
+// Package github connects Boatyard to GitHub through a GitHub App that
+// Boatyard creates for its owner (the manifest flow): no personal tokens.
 //
 // The App's private key and webhook secret are stored sealed in the store.
 // Git clones and image pulls use short-lived installation tokens, minted per
@@ -27,8 +27,8 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 const settingKey = "github.app"
@@ -168,7 +168,7 @@ func (c *Client) Manifest(r ManifestRequest) (ManifestForm, error) {
 	}
 	name := strings.TrimSpace(r.Name)
 	if name == "" {
-		name = "Passify " + secret.Token(4)
+		name = "Boatyard " + secret.Token(4)
 	}
 	m := map[string]any{
 		"name":            name,
@@ -190,7 +190,7 @@ func (c *Client) Manifest(r ManifestRequest) (ManifestForm, error) {
 		m["default_events"] = append([]string{"push"}, PreviewEvents...)
 	} else {
 		// GitHub requires hook attributes; an inactive hook sends nothing.
-		m["hook_attributes"] = map[string]any{"url": "https://example.invalid/passify", "active": false}
+		m["hook_attributes"] = map[string]any{"url": "https://example.invalid/boatyard", "active": false}
 	}
 	raw, _ := json.Marshal(m)
 
@@ -366,7 +366,7 @@ func newer(at, since string) bool {
 }
 
 // SetWebhook points the App's webhook at publicURL (https) and gives it this
-// Passify's secret, making one if the App has none.
+// Boatyard's secret, making one if the App has none.
 func (c *Client) SetWebhook(ctx context.Context, publicURL string) (Info, error) {
 	a, err := c.load(ctx)
 	if err != nil {
@@ -615,7 +615,7 @@ func (c *Client) do(ctx context.Context, method, path, auth string, body, out an
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("User-Agent", "passify")
+	req.Header.Set("User-Agent", "boatyard")
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}

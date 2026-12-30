@@ -55,7 +55,7 @@ export const pressing = (xs: Item[]) => xs.filter((i) => i.level !== "hint").sor
 // Attention is one thing to look at. "at" names the instance where that
 // isn't clear from the page.
 export function Attention({ x, at }: { x: Item; at: Instance | { panel?: string; name?: undefined; id?: undefined } }) {
-  const what = x.what || kinds[x.kind] || "Passify";
+  const what = x.what || kinds[x.kind] || "Boatyard";
   return (
     <Line tone={x.level === "bad" ? "bad" : "warn"} label={x.what ? kinds[x.kind] ?? "" : ""}
       title={<>{at.name && <><Link to={`/instances/${at.id}`} className="muted">{at.name}</Link><span className="faint"> / </span></>}

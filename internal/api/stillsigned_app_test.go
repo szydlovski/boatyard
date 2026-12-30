@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // TestStillSignedTracksAppGrant: a long-lived stream (terminal, events)

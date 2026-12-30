@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"passify/internal/sqlitefile"
+	"boatyard/internal/sqlitefile"
 )
 
 // SQLiteFile is a SQLite database in one of a service's volumes.
@@ -62,9 +62,9 @@ func (e *Engine) DumpSQLite(ctx context.Context, serviceID, vol, path string, w 
 		return err
 	}
 	defer self.Close()
-	err = e.inVolume(ctx, vol, true, self, w, `cat > /passifyd && chmod 700 /passifyd && exec /passifyd `+sqlitefile.DumpArg+` "/v/$1"`, path)
+	err = e.inVolume(ctx, vol, true, self, w, `cat > /boatyard-server && chmod 700 /boatyard-server && exec /boatyard-server `+sqlitefile.DumpArg+` "/v/$1"`, path)
 	if err != nil && strings.Contains(err.Error(), "Exec format error") {
-		return errors.New("the app's server has another processor type than Passify's, so its SQLite databases can't be copied; back up the whole volume instead")
+		return errors.New("the app's server has another processor type than Boatyard's, so its SQLite databases can't be copied; back up the whole volume instead")
 	}
 	return err
 }

@@ -1,7 +1,7 @@
 import { isRouteErrorResponse, Link, useLocation, useRouteError } from "react-router";
 
 // Crash replaces a page that threw while rendering. Inside the shell the
-// sidebar stays, so the rest of Passify is one click away.
+// sidebar stays, so the rest of Boatyard is one click away.
 export function Crash() {
   const err = useRouteError();
   const loc = useLocation();

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
 const (
@@ -96,7 +96,7 @@ func (l *lab) says(host string, texts ...string) func() error {
 	}
 }
 
-// serves waits for ok. When it stays wrong, a service that Passify calls
+// serves waits for ok. When it stays wrong, a service that Boatyard calls
 // running is a lie; one it calls down is an outage.
 func (l *lab) serves(when, id string, limit time.Duration, ok func() error) bool {
 	err := within(limit, ok)
@@ -108,7 +108,7 @@ func (l *lab) serves(when, id string, limit time.Duration, ok func() error) bool
 	case serr != nil:
 		l.problem("%s: %v, and its status can't be read: %v", when, err, serr)
 	case s.Status.State == "running":
-		l.problem("%s: Passify shows it as running, but %v", when, err)
+		l.problem("%s: Boatyard shows it as running, but %v", when, err)
 	default:
 		l.outage("%s: it stays down (shown as %s): %v", when, s.Status.State, err)
 	}
@@ -157,7 +157,7 @@ func (l *lab) rows(id string, want string) func() error {
 	}
 }
 
-// killEverywhere kills passifyd at every moment of an operation and calls
+// killEverywhere kills boatyard-server at every moment of an operation and calls
 // after for each, then once more all is well checks what piled up.
 func (l *lab) killEverywhere(what, service string, prepare func(i int) error, start func() (string, error), after func(when string) error) error {
 	if err := prepare(0); err != nil {
@@ -184,7 +184,7 @@ func (l *lab) killEverywhere(what, service string, prepare func(i int) error, st
 			return fmt.Errorf("%s: %w", when, err)
 		}
 		if !l.back(when) {
-			return fmt.Errorf("Passify doesn't start again")
+			return fmt.Errorf("Boatyard doesn't start again")
 		}
 		l.ended(when, id)
 		if err := after(when); err != nil {
@@ -244,7 +244,7 @@ func killBroken(l *lab) error {
 			return err
 		}
 		if !l.back(when) {
-			return fmt.Errorf("Passify doesn't start again")
+			return fmt.Errorf("Boatyard doesn't start again")
 		}
 		l.ended(when, op)
 		l.serves(when, id, 15*time.Second, l.says("web.faults.test", "good."))
@@ -357,7 +357,7 @@ func killLifecycle(l *lab) error {
 			}, op(what),
 			func(when string) error {
 				// A stop that was cut short may have stopped it or not, but
-				// what Passify says must be so.
+				// what Boatyard says must be so.
 				s, err := l.status(id)
 				if err != nil {
 					return err
@@ -373,7 +373,7 @@ func killLifecycle(l *lab) error {
 						return nil
 					})
 					if err != nil {
-						l.problem("%s: Passify shows it as %s, and it answers %d", when, s.Status.State, code)
+						l.problem("%s: Boatyard shows it as %s, and it answers %d", when, s.Status.State, code)
 					}
 				}
 				if s.Status.State != "running" {
@@ -433,7 +433,7 @@ func killDelete(l *lab) error {
 			return err
 		}
 		if !l.back(when) {
-			return fmt.Errorf("Passify doesn't start again")
+			return fmt.Errorf("Boatyard doesn't start again")
 		}
 		l.ended(when, op)
 		if _, err := l.status(id); err != nil && strings.Contains(err.Error(), ": 404") {

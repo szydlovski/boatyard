@@ -22,9 +22,9 @@ import (
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/tailnet"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/tailnet"
 )
 
 // withTailscale gives the server a Tailscale network of its own to join.
@@ -38,7 +38,7 @@ func withTailscale(t *testing.T, f *full) *testcontrol.Server {
 	c.HTTPTestServer = httptest.NewUnstartedServer(c)
 	c.HTTPTestServer.Start()
 	t.Cleanup(c.HTTPTestServer.Close)
-	t.Setenv("PASSIFY_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
+	t.Setenv("BOATYARD_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
 	tn, err := tailnet.New(f.st, t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestTailscaleSettings(t *testing.T) {
 	if v.KeyKind != "oauth" || !v.Panel {
 		t.Fatalf("%+v", v)
 	}
-	f.want(200, "PUT", at, map[string]any{"key": "", "enabled": true, "hostname": "passify-x"}, &v)
+	f.want(200, "PUT", at, map[string]any{"key": "", "enabled": true, "hostname": "boatyard-x"}, &v)
 	for end := time.Now().Add(30 * time.Second); v.Main.LoginURL == "" && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 		f.want(200, "GET", at, nil, &v)
 	}
@@ -88,7 +88,7 @@ func TestTailscaleSettings(t *testing.T) {
 	for end := time.Now().Add(30 * time.Second); v.Main.State != tailnet.StateRunning && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 		f.want(200, "GET", at, nil, &v)
 	}
-	if v.PanelURL != "http://passify-x.tail-test.ts.net" || v.Network != "tail-test.ts.net" {
+	if v.PanelURL != "http://boatyard-x.tail-test.ts.net" || v.Network != "tail-test.ts.net" {
 		t.Errorf("%+v", v)
 	}
 	f.want(200, "DELETE", at, nil, &v)
@@ -101,15 +101,15 @@ func TestAccessPolicy(t *testing.T) {
 	find := func(h string) (tailnet.Device, bool) {
 		return tailnet.Device{Name: "nas", IPs: []string{"fd7a:115c:a1e0::1", "100.64.0.9"}}, h == "nas"
 	}
-	got := accessPolicy([]string{"tag:passify"}, []tailscaleReach{{From: "a", Device: "nas", Port: 9000}, {Device: "nas", Port: 22}, {Device: "nas", Port: 9000}, {Device: "gone", Port: 1}}, find)
-	for _, want := range []string{`"tag:passify": ["autogroup:admin"]`, `{"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]}`,
-		`{"src": ["tag:passify"], "dst": ["100.64.0.9"], "ip": ["tcp:22", "tcp:9000"]}`, "// gone isn't on the network yet"} {
+	got := accessPolicy([]string{"tag:boatyard"}, []tailscaleReach{{From: "a", Device: "nas", Port: 9000}, {Device: "nas", Port: 22}, {Device: "nas", Port: 9000}, {Device: "gone", Port: 1}}, find)
+	for _, want := range []string{`"tag:boatyard": ["autogroup:admin"]`, `{"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]}`,
+		`{"src": ["tag:boatyard"], "dst": ["100.64.0.9"], "ip": ["tcp:22", "tcp:9000"]}`, "// gone isn't on the network yet"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %s in\n%s", want, got)
 		}
 	}
 	if strings.Count(got, `"dst": ["*"]`) != 1 {
-		t.Error("Passify may reach everything")
+		t.Error("Boatyard may reach everything")
 	}
 }
 

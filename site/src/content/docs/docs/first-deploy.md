@@ -7,7 +7,7 @@ This walks through deploying an app from GitHub with the panel. The same thing w
 
 ## 1. Connect GitHub
 
-Open **Settings → Integrations** and press **Create GitHub App**. Passify creates a private GitHub App for this server through GitHub's manifest flow, then sends you to install it on the accounts and repositories you choose. Pushes to those repositories now reach Passify, and private repositories clone with short-lived installation tokens.
+Open **Settings → Integrations** and press **Create GitHub App**. Boatyard creates a private GitHub App for this server through GitHub's manifest flow, then sends you to install it on the accounts and repositories you choose. Pushes to those repositories now reach Boatyard, and private repositories clone with short-lived installation tokens.
 
 ## 2. Create a project
 
@@ -17,14 +17,14 @@ Open **Settings → Integrations** and press **Create GitHub App**. Passify crea
 
 In the project, press **New service** and pick **GitHub repository**. Choose the repository and branch.
 
-- With a `Dockerfile` in the repository, Passify builds it. Set a different path, a build context or a multi-stage target if you need to.
+- With a `Dockerfile` in the repository, Boatyard builds it. Set a different path, a build context or a multi-stage target if you need to.
 - With no Dockerfile, Railpack detects the language (Node, Python, Go, Ruby, PHP, Java, and more) and builds an image anyway.
 
 Add a domain: the host name and the port the app listens on. Leave **Deploy automatically when main changes** ticked.
 
 ## 4. Point DNS
 
-Create an `A` (and `AAAA`) record for the host pointing at the server. With Cloudflare connected, Passify writes the records for you. With a [platform domain](/docs/domains/#platform-domain) set, every service also gets an address that needs no DNS work at all.
+Create an `A` (and `AAAA`) record for the host pointing at the server. With Cloudflare connected, Boatyard writes the records for you. With a [platform domain](/docs/domains/#platform-domain) set, every service also gets an address that needs no DNS work at all.
 
 ## 5. Deploy
 

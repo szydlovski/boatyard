@@ -43,7 +43,7 @@ type Route struct {
 	// Static serves a static site's files instead of proxying.
 	Static *StaticSite `json:"static,omitempty"`
 	// First goes before every other route of its host, whatever their paths:
-	// Passify's own pages and the panel, which no service may answer for.
+	// Boatyard's own pages and the panel, which no service may answer for.
 	First bool `json:"-"`
 	// AccessLog logs requests to this host (previews: idle detection).
 	AccessLog bool `json:"-"`
@@ -51,21 +51,21 @@ type Route struct {
 	Redirect *Redirect `json:"redirect,omitempty"`
 	// Guard is who may use the route; nil is everyone.
 	Guard *Guard `json:"guard,omitempty"`
-	// Headers are set on every response but Passify's own pages.
+	// Headers are set on every response but Boatyard's own pages.
 	Headers map[string]string `json:"headers,omitempty"`
-	// HideCookies keeps the cookies Passify itself sets on this host from
+	// HideCookies keeps the cookies Boatyard itself sets on this host from
 	// the service.
 	HideCookies bool `json:"-"`
-	// Uptime is what Passify's uptime check asks this route for.
+	// Uptime is what Boatyard's uptime check asks this route for.
 	Uptime *Uptime `json:"-"`
 }
 
-// PEMCert is a certificate Passify obtained itself (the platform
+// PEMCert is a certificate Boatyard obtained itself (the platform
 // domain's wildcard) and hands to Caddy instead of letting it issue one.
 type PEMCert struct {
 	Cert  string
 	Key   string
-	Names []string // the names it covers, e.g. *.passify.example.com
+	Names []string // the names it covers, e.g. *.boatyard.example.com
 	// NotAfter is when it ends, for whoever lists it.
 	NotAfter time.Time
 }
@@ -110,7 +110,7 @@ type Caddy struct {
 	private []Route // see SetPrivate
 }
 
-// SetCertificates replaces the certificates Passify loads into Caddy.
+// SetCertificates replaces the certificates Boatyard loads into Caddy.
 // Hosts they cover are not issued certificates of their own.
 func (c *Caddy) SetCertificates(certs []PEMCert) {
 	c.mu.Lock()
@@ -128,7 +128,7 @@ func (c *Caddy) SetTrustedProxies(cidrs []string) {
 }
 
 // SetFrontProxies names the proxies someone runs in front of this one
-// (PASSIFY_TRUSTED_PROXIES), whose X-Forwarded-* Caddy passes on.
+// (BOATYARD_TRUSTED_PROXIES), whose X-Forwarded-* Caddy passes on.
 func (c *Caddy) SetFrontProxies(cidrs []string) {
 	c.mu.Lock()
 	c.front = append([]string(nil), cidrs...)
@@ -246,7 +246,7 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 			handlers = append(handlers, hideCookies())
 		}
 		// After the check: a Cache-Control meant for the app must not make
-		// browsers keep Passify's own redirect to the sign-in page.
+		// browsers keep Boatyard's own redirect to the sign-in page.
 		if len(r.Headers) > 0 && (r.Guard == nil || len(r.Before) > 0) {
 			handlers = append(handlers, responseHeaders(r.Headers))
 		}

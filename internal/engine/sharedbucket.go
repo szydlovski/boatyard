@@ -19,14 +19,14 @@ import (
 	"github.com/moby/moby/client"
 	"golang.org/x/sync/errgroup"
 
-	"passify/internal/ops"
-	"passify/internal/s3"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/s3"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
-// Shared buckets live on one storage server Passify runs for the whole
+// Shared buckets live on one storage server Boatyard runs for the whole
 // instance, on the main server, as shared databases live on one Postgres
 // (sharedpg.go). Each bucket service gets a bucket and a key there that
 // opens nothing else. The server joins every environment that has one,
@@ -391,10 +391,10 @@ func (e *Engine) emptyBucket(ctx context.Context, b *spec.Bucket) (n int, err er
 	return n, err
 }
 
-// bucketConns is how many requests Passify sends a storage server at once.
+// bucketConns is how many requests Boatyard sends a storage server at once.
 const bucketConns = 4
 
-// openBucket gives Passify itself access to a bucket on this view's server,
+// openBucket gives Boatyard itself access to a bucket on this view's server,
 // with a key of its own that done deletes: the service's may be closed.
 func (e *Engine) openBucket(ctx context.Context, ctr string, b *spec.Bucket) (*s3.Client, func(), error) {
 	key, sec := "GK"+secret.Hex(12), secret.Hex(32)

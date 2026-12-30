@@ -30,18 +30,18 @@ Railpack finds Vite, Astro, Create React App, Angular or plain HTML and knows wh
 
 ## Uploading a built site
 
-A folder that is already a finished site (an `index.html` at the top and nothing to build, no `package.json`) is published as it is, without a build step. Build it yourself and upload the output with [`passify up`](/docs/cli/#the-local-loop):
+A folder that is already a finished site (an `index.html` at the top and nothing to build, no `package.json`) is published as it is, without a build step. Build it yourself and upload the output with [`boatyard up`](/docs/cli/#the-local-loop):
 
 ```sh
 npm run build
 cd dist
-echo '{"services":{"www":{"kind":"static","domains":[{"host":"www.acme.com"}]}}}' > passify.json
-passify link acme
-passify up --plan     # what it would change
-passify up
+echo '{"services":{"www":{"kind":"static","domains":[{"host":"www.acme.com"}]}}}' > boatyard.json
+boatyard link acme
+boatyard up --plan     # what it would change
+boatyard up
 ```
 
-Passify's own `passify.json` and `.passifyignore` are left out of the published files. Without a `passify.json`, `passify up` creates one service for the folder; add its domain afterwards with `passify domains add acme.production.dist www.acme.com`.
+Boatyard's own `boatyard.json` and `.boatyardignore` are left out of the published files. Without a `boatyard.json`, `boatyard up` creates one service for the folder; add its domain afterwards with `boatyard domains add acme.production.dist www.acme.com`.
 
 ## Drop
 
@@ -51,7 +51,7 @@ Each drop is a static service in the `drops` project with `"build": {"builder": 
 
 ## Rollback
 
-Passify keeps the last five builds of each site. Rolling back only points the proxy at an earlier build, so it takes a moment.
+Boatyard keeps the last five builds of each site. Rolling back only points the proxy at an earlier build, so it takes a moment.
 
 :::note
 A site can be served from another server too: see [More servers](/docs/multi-server/).

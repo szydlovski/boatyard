@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// A target is a place outside Passify's data directory that keeps copies of
+// A target is a place outside Boatyard's data directory that keeps copies of
 // backup files: an S3 bucket, a folder (a mounted NAS share), or a folder
 // reached over SFTP. Names are slash-separated and relative to the target's
 // own folder: "apps/20261210-030000/pg-acme.production.db-db.dump.pfyb".
@@ -220,8 +220,8 @@ func (b *watchedBody) Close() error {
 // probe is Check for every kind of target: write a small file, find it in
 // the listing, read it back and delete it.
 func probe(ctx context.Context, t target) error {
-	want := []byte("passify write test " + time.Now().UTC().Format(time.RFC3339Nano) + "\n")
-	f, err := os.CreateTemp("", "passify-probe-")
+	want := []byte("boatyard write test " + time.Now().UTC().Format(time.RFC3339Nano) + "\n")
+	f, err := os.CreateTemp("", "boatyard-probe-")
 	if err != nil {
 		return err
 	}

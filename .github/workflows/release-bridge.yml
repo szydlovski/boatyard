@@ -1,10 +1,10 @@
-# Publishes a Passify Bridge release when its tag is pushed:
+# Publishes a Boatyard Bridge release when its tag is pushed:
 #   git tag bridge-v0.1.0 && git push origin bridge-v0.1.0
-# The release carries passify-bridge-linux-<arch> with its .sha256, which
+# The release carries boatyard-bridge-linux-<arch> with its .sha256, which
 # scripts/install-bridge.sh installs.
 #
-# Bridge's releases must never be GitHub's "latest": Passify servers and
-# install.sh take that one for the newest Passify. The last step checks.
+# Bridge's releases must never be GitHub's "latest": Boatyard servers and
+# install.sh take that one for the newest Boatyard. The last step checks.
 #
 # Run by hand (Actions → release-bridge → Run workflow), it is a rehearsal:
 # every step for the version given, but nothing is published.
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to rehearse, such as 0.1.0; it needs its section in cmd/passify-bridge/CHANGELOG.md'
+        description: 'Version to rehearse, such as 0.1.0; it needs its section in cmd/boatyard-bridge/CHANGELOG.md'
         required: true
 
 permissions:
@@ -66,21 +66,21 @@ jobs:
           mkdir -p dist build
           for ARCH in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -tags embedbridge \
-              -ldflags "-s -w -X main.version=$VERSION" -o dist/passify-bridge-linux-$ARCH ./cmd/passify-bridge
+              -ldflags "-s -w -X main.version=$VERSION" -o dist/boatyard-bridge-linux-$ARCH ./cmd/boatyard-bridge
           done
           for f in dist/*; do (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256"); done
-          test "$(./dist/passify-bridge-linux-amd64 version)" = "$VERSION"
-          CGO_ENABLED=0 go build -tags embedbridge -ldflags "-X main.version=99.0.0" -o build/passify-bridge-later ./cmd/passify-bridge
-          CGO_ENABLED=0 go build -tags embedpanel -o build/passifyd ./cmd/passifyd
-          CGO_ENABLED=0 go build -o build/passify ./cmd/passify
+          test "$(./dist/boatyard-bridge-linux-amd64 version)" = "$VERSION"
+          CGO_ENABLED=0 go build -tags embedbridge -ldflags "-X main.version=99.0.0" -o build/boatyard-bridge-later ./cmd/boatyard-bridge
+          CGO_ENABLED=0 go build -tags embedpanel -o build/boatyard-server ./cmd/boatyard-server
+          CGO_ENABLED=0 go build -o build/boatyard ./cmd/boatyard
 
       # Release gates: it installs and upgrades on clean systems, and two real
-      # Passify servers join it, report, go quiet and send through it.
+      # Boatyard servers join it, report, go quiet and send through it.
       - name: Install on Alpine and Ubuntu
-        run: scripts/e2e-bridge/install.sh dist/passify-bridge-linux-amd64 build/passify-bridge-later
+        run: scripts/e2e-bridge/install.sh dist/boatyard-bridge-linux-amd64 build/boatyard-bridge-later
 
-      - name: With two Passify servers
-        run: scripts/e2e-bridge/run.sh build/passifyd build/passify dist/passify-bridge-linux-amd64
+      - name: With two Boatyard servers
+        run: scripts/e2e-bridge/run.sh build/boatyard-server build/boatyard dist/boatyard-bridge-linux-amd64
 
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/bridge-v')
@@ -88,10 +88,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" dist/* --verify-tag --latest=false \
-            --title "Passify Bridge $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+            --title "Boatyard Bridge $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
 
       # A pre-release can't be the latest one, so that takes it back.
-      - name: Check that the latest release is still a Passify
+      - name: Check that the latest release is still a Boatyard
         if: startsWith(github.ref, 'refs/tags/bridge-v')
         env:
           GH_TOKEN: ${{ github.token }}

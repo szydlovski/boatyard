@@ -121,7 +121,7 @@ func TestProblems(t *testing.T) {
 	if len(hook.body) != 3 {
 		t.Fatalf("%d alerts in 49 hours, want 3", len(hook.body))
 	}
-	// A restart of Passify remembers it: no repeat, and it can end.
+	// A restart of Boatyard remembers it: no repeat, and it can end.
 	again := New(n.st, n.log)
 	again.Now = n.Now
 	again.Raise(ctx, "server:a", clock, Alert{Title: "offline"})

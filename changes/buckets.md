@@ -3,7 +3,7 @@
 **New**
 
 - Shared buckets: a bucket and key of its own on one storage server that
-  Passify runs for all of them, instead of a server per bucket. Choose
+  Boatyard runs for all of them, instead of a server per bucket. Choose
   **Shared** when you create a bucket, or set `bucket.shared` to `true`. A key
   opens only its own bucket. Size limits and public files work as before.
 - **Settings → Servers** shows the shared storage server, who uses it, and how
@@ -27,7 +27,7 @@
 - A dedicated bucket whose backup policy copies its volume keeps doing that. New
   policies copy the files instead: a copy of the volume of a running bucket may
   not be whole.
-- Passify names a shared bucket and makes its key. Neither can be chosen or
+- Boatyard names a shared bucket and makes its key. Neither can be chosen or
   changed; for a new key, create a new bucket.
 - Shared or dedicated is fixed once a bucket is created, as for databases.
 - The shared storage server runs on the main server. Services on other servers

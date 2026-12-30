@@ -13,8 +13,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client/pkg/versions"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // Database engines. Every engine runs its official image; what differs is

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
 // moveService: POST /api/v1/services/{id}/move
@@ -71,7 +71,7 @@ func (s *Server) moveService(w http.ResponseWriter, r *http.Request) error {
 }
 
 // redeployKey holds the services to deploy again after a move: id → the name
-// of the one that moved. A restart of Passify must not lose them.
+// of the one that moved. A restart of Boatyard must not lose them.
 const redeployKey = "api.redeploy"
 
 func (s *Server) editRedeploys(ctx context.Context, fn func(map[string]string)) map[string]string {
@@ -115,7 +115,7 @@ func (s *Server) serviceMoved(ctx context.Context, id string, callers []string) 
 
 // redeployCallers deploys them, except those that are busy: a deploy that
 // began before the move may still have the old address, so they come next
-// time. Only one that Passify's own stop cut off is repeated: a deploy that
+// time. Only one that Boatyard's own stop cut off is repeated: a deploy that
 // fails is the owner's to look at, as always.
 func (s *Server) redeployCallers(ctx context.Context) {
 	for id, moved := range s.editRedeploys(ctx, nil) {
@@ -137,7 +137,7 @@ func (s *Server) redeployCallers(ctx context.Context) {
 		if err != nil || s.runner.Busy(id) != "" || s.eng.MovePending(ctx, id) != nil || s.eng.Unreachable(ctx, id) != nil {
 			continue
 		}
-		_, err = s.redeploySame(ctx, o, "deploy", "Passify", "", moved+" runs on another server now: deploying again to reach it there", forget)
+		_, err = s.redeploySame(ctx, o, "deploy", "Boatyard", "", moved+" runs on another server now: deploying again to reach it there", forget)
 		if busy := (*ops.BusyError)(nil); err != nil && !errors.As(err, &busy) {
 			s.log.Warn("deploy again after a move", "service", target(o), "moved", moved, "err", err)
 			forget()
@@ -162,6 +162,6 @@ func (s *Server) refuseWhileMoving(ctx context.Context, req ops.Request) error {
 	return nil
 }
 
-// moveWait is how long after a start of Passify a cut-off move waits for the
+// moveWait is how long after a start of Boatyard a cut-off move waits for the
 // new server before it is undone.
 const moveWait = 2 * time.Minute

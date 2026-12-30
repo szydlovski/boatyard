@@ -151,7 +151,7 @@ func each(r io.Reader, fn func(key string, h http.Header, body io.Reader, size i
 		return n, errors.New("this is not a backup of a bucket")
 	}
 	if m.Format != 1 {
-		return n, errors.New("this backup was made by a newer Passify")
+		return n, errors.New("this backup was made by a newer Boatyard")
 	}
 	for {
 		h, err := tr.Next()

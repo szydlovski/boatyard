@@ -5,7 +5,7 @@ description: Containers built from Git with a Dockerfile or Railpack, or pulled 
 
 An app is a container. It comes from one of two places:
 
-- **Git**: a GitHub repository (`owner/name`), any HTTPS Git URL, or a folder uploaded by [`passify up`](/docs/cli/#the-local-loop).
+- **Git**: a GitHub repository (`owner/name`), any HTTPS Git URL, or a folder uploaded by [`boatyard up`](/docs/cli/#the-local-loop).
 - **An image**: `nginx:alpine`, `ghcr.io/you/app:1.4`, anything a registry serves.
 
 ## Building from Git
@@ -63,7 +63,7 @@ An app with no domain is a **worker**: it runs, restarts on failure and has logs
 
 ## Existing volumes and networks
 
-A service can use what was on the server before it, for example when it moves to Passify from another tool:
+A service can use what was on the server before it, for example when it moves to Boatyard from another tool:
 
 ```json
 "volumes": [{ "external": "shop-db-data", "target": "/var/lib/postgresql/data" }],
@@ -71,15 +71,15 @@ A service can use what was on the server before it, for example when it moves to
 "aliases": ["shop-db-x1y2z3"]
 ```
 
-- `external` mounts a Docker volume under its own name. Nothing is copied, and Passify never deletes it, not even when the service is deleted with its data. A deploy is refused while another container still writes to the volume.
-- `networks` joins existing Docker networks, so containers Passify doesn't run can reach the service, and it them.
+- `external` mounts a Docker volume under its own name. Nothing is copied, and Boatyard never deletes it, not even when the service is deleted with its data. A deploy is refused while another container still writes to the volume.
+- `networks` joins existing Docker networks, so containers Boatyard doesn't run can reach the service, and it them.
 - `aliases` are extra host names, so connection strings with an old name keep working.
 
 A [compose stack](/docs/services/compose/) has `compose.project` for the same purpose. These can't come from a [stack file](/docs/stack-file/), and copies of the environment (previews included) get fresh volumes instead.
 
 ## Graceful shutdown
 
-On every deploy, stop and restart, Passify sends the old container `SIGTERM` and waits `stopGrace` seconds (10 by default, 30 for databases) before killing it. The deploy log says how long the exit took, or that the container ignored the signal and was killed.
+On every deploy, stop and restart, Boatyard sends the old container `SIGTERM` and waits `stopGrace` seconds (10 by default, 30 for databases) before killing it. The deploy log says how long the exit took, or that the container ignored the signal and was killed.
 
 A process running as PID 1 gets no default handling for `SIGTERM`: unless it handles the signal, it ignores it. That's common with `node server.js`, Python and shell scripts started straight from a Dockerfile's `CMD`, and it makes every deploy wait the whole grace period. Either:
 
@@ -90,7 +90,7 @@ A process running as PID 1 gets no default handling for `SIGTERM`: unless it han
 
 The **Deployments** tab lists what each deploy put live: revision, commit, image, who started it and how long it took. Roll back to any of them. When the image is still on the server, rollback is instant: nothing is fetched or built, the earlier image starts, passes its health check and takes the traffic. The service stays on the server it runs on, with its data, also when the earlier version ran on another one.
 
-Passify keeps the image each service runs plus the two before it, and removes the rest in a [daily cleanup](/docs/observability/#disk-space).
+Boatyard keeps the image each service runs plus the two before it, and removes the rest in a [daily cleanup](/docs/observability/#disk-space).
 
 ## Logs and terminal
 

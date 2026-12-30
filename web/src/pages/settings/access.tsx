@@ -9,7 +9,7 @@ import { appName, inBridge, tokenName } from "../../app";
 
 // SignInCard connects any OpenID Connect provider as a way to sign in to
 // the panel. The API token keeps working, so the panel stays reachable
-// when the provider (which Passify may host) is down.
+// when the provider (which Boatyard may host) is down.
 export function SignInCard() {
   const q = useQuery({ queryKey: ["oidc"], queryFn: api.oidc });
   const [editing, setEditing] = useState(false);
@@ -199,7 +199,7 @@ export function ReadOnlyTokenCard() {
         </div>
         {d.exists && <span className="pill ok">on</span>}
       </div>
-      {shown && <CopyField label="New read-only token" value={shown} hint="Shown once. Paste it on the sign-in screen, or use passify login --token." />}
+      {shown && <CopyField label="New read-only token" value={shown} hint="Shown once. Paste it on the sign-in screen, or use boatyard login --token." />}
       {d.exists && !shown && d.createdAt && <div className="muted" style={{ fontSize: 13 }}>Made {agoTime(d.createdAt)}.</div>}
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" className="btn" onClick={make}>{d.exists ? "Replace…" : "Create a read-only token"}</button>

@@ -35,13 +35,13 @@ export async function call<T>(method: string, path: string, body?: unknown, idem
     if (res.status === 204) return undefined as T;
     data = await res.json().catch((e) => { if (e instanceof DOMException) throw e; return null; });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new ApiError(0, "timeout", "Passify didn't answer in time");
-    throw new ApiError(0, "network", "can't reach Passify", "check your connection; the panel keeps trying");
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new ApiError(0, "timeout", "Boatyard didn't answer in time");
+    throw new ApiError(0, "network", "can't reach Boatyard", "check your connection; the panel keeps trying");
   }
   if (!res.ok) {
     const e = data?.error ?? {};
     if (res.status === 401 && e.code === "unauthorized") onUnauthorized();
-    throw new ApiError(res.status, e.code ?? "http_" + res.status, e.message ?? (res.statusText || `Passify answered with error ${res.status}`), e.hint, e.operationId);
+    throw new ApiError(res.status, e.code ?? "http_" + res.status, e.message ?? (res.statusText || `Boatyard answered with error ${res.status}`), e.hint, e.operationId);
   }
   return data as T;
 }

@@ -1,4 +1,4 @@
-// What Passify's versions changed: shown before an update, while it installs,
+// What Boatyard's versions changed: shown before an update, while it installs,
 // once afterwards, and as a list of all versions.
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -41,7 +41,7 @@ export function WhatsNew() {
     api.whatsNewSeen().catch(() => {});
   };
   return (
-    <Dialog title={`What's new in Passify ${v.versions[0].version}`} onClose={close} footer={
+    <Dialog title={`What's new in Boatyard ${v.versions[0].version}`} onClose={close} footer={
       <>
         <Link to="/update/versions" className="btn" onClick={close}>All versions</Link>
         <button type="button" className="btn primary ro-keep" onClick={close}>Got it</button>

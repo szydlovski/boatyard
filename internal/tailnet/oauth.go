@@ -33,7 +33,7 @@ func deviceKey(ctx context.Context, key string, tags []string) (string, error) {
 	var token struct {
 		AccessToken string `json:"access_token"`
 	}
-	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {"passify"}, "client_secret": {key}} // it goes by the secret alone
+	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {"boatyard"}, "client_secret": {key}} // it goes by the secret alone
 	if err := askAPI(ctx, "/api/v2/oauth/token", "application/x-www-form-urlencoded", "", []byte(form.Encode()), &token); err != nil {
 		return "", fmt.Errorf("oauth2: %w", err)
 	}

@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/tailnet"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
 )
 
 // The Tailscale network (packages tailnet and engine/tailnet.go).
@@ -34,7 +34,7 @@ type tailscaleView struct {
 	Services []tailscaleService `json:"services"`
 	// Domains are the owner's own that only open there.
 	Domains []tailscaleDomain `json:"domains"`
-	// Reach is what Passify and its services connect to there.
+	// Reach is what Boatyard and its services connect to there.
 	Reach []tailscaleReach `json:"reach"`
 	// Policy is an access policy that allows that and nothing else.
 	Policy string `json:"policy"`
@@ -216,7 +216,7 @@ func accessPolicy(tags []string, reach []tailscaleReach, find func(string) (tail
 	for _, t := range tags {
 		fmt.Fprintf(&b, "\t\t%s: [\"autogroup:admin\"],\n", q(t))
 	}
-	b.WriteString("\t},\n\t\"grants\": [\n\t\t// Your own devices reach everything, Passify's private services too.\n")
+	b.WriteString("\t},\n\t\"grants\": [\n\t\t// Your own devices reach everything, Boatyard's private services too.\n")
 	b.WriteString("\t\t{\"src\": [\"autogroup:member\"], \"dst\": [\"*\"], \"ip\": [\"*\"]},\n")
 	ports := map[string][]int{}
 	var order []string
@@ -230,7 +230,7 @@ func accessPolicy(tags []string, reach []tailscaleReach, find func(string) (tail
 	}
 	slices.Sort(order)
 	if len(order) == 0 {
-		b.WriteString("\t\t// Passify itself reaches nothing: no backups or services go to a device yet.\n")
+		b.WriteString("\t\t// Boatyard itself reaches nothing: no backups or services go to a device yet.\n")
 	}
 	var src []string
 	for _, t := range tags {
@@ -256,7 +256,7 @@ func accessPolicy(tags []string, reach []tailscaleReach, find func(string) (tail
 		for _, p := range ports[name] {
 			ps = append(ps, q(fmt.Sprintf("tcp:%d", p)))
 		}
-		fmt.Fprintf(&b, "\t\t// Passify reaches %s there, and nothing else.\n\t\t{\"src\": [%s], \"dst\": [%s], \"ip\": [%s]},\n", name, strings.Join(src, ", "), q(dst), strings.Join(ps, ", "))
+		fmt.Fprintf(&b, "\t\t// Boatyard reaches %s there, and nothing else.\n\t\t{\"src\": [%s], \"dst\": [%s], \"ip\": [%s]},\n", name, strings.Join(src, ", "), q(dst), strings.Join(ps, ", "))
 	}
 	b.WriteString("\t],\n}\n")
 	return b.String()
@@ -330,7 +330,7 @@ func (s *Server) checkDeviceDomains(ctx context.Context, ds []tailnet.DeviceDoma
 	}
 	owner := map[string]string{}
 	if h := s.eng.PanelHost(ctx); h != "" {
-		owner[strings.ToLower(h)] = "the Passify panel"
+		owner[strings.ToLower(h)] = "the Boatyard panel"
 	}
 	for _, o := range all {
 		specs := []*spec.Service{o.Spec}

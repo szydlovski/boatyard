@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The panel in a real browser against a real Passify. e2e/run.sh starts an
+// The panel in a real browser against a real Boatyard. e2e/run.sh starts an
 // empty one and passes its address and token; see there.
 //
 // Pages are opened by the server's address over plain HTTP, as after a fresh
@@ -16,13 +16,13 @@ export default defineConfig({
   forbidOnly: true,
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: process.env.PASSIFY_SERVER,
+    baseURL: process.env.BOATYARD_SERVER,
     actionTimeout: 15_000,
-    // Domains of the services under test lead to this Passify.
+    // Domains of the services under test lead to this Boatyard.
     launchOptions: { args: [`--host-resolver-rules=MAP *.test ${process.env.MAIN_IP}`] },
     screenshot: "only-on-failure",
   },
-  // The first run needs a Passify nobody has used yet.
+  // The first run needs a Boatyard nobody has used yet.
   projects: [
     { name: "first run", testMatch: "firstRun.spec.ts" },
     { name: "panel", testIgnore: "firstRun.spec.ts", dependencies: ["first run"] },

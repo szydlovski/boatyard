@@ -10,18 +10,18 @@ import (
 	"path/filepath"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/backup"
+	"boatyard/internal/alert"
+	"boatyard/internal/backup"
 )
 
-// Automatic updates: once a day, in the hour you pick, Passify installs a
+// Automatic updates: once a day, in the hour you pick, Boatyard installs a
 // newer release by itself, but only when it is safe to:
 //   - no operation, backup or restore drill is running;
 //   - the last restore drill passed (backups demonstrably come back);
-//   - a fresh backup of Passify itself succeeds right before.
+//   - a fresh backup of Boatyard itself succeeds right before.
 // Otherwise it waits for the next day and says why (and alerts once per
 // version). Development builds never update themselves. A new version that
-// doesn't start is rolled back by passify-rollback.service, as for manual
+// doesn't start is rolled back by boatyard-rollback.service, as for manual
 // updates.
 
 const (
@@ -146,8 +146,8 @@ func (s *Server) autoUpdateTick(ctx context.Context, now time.Time) {
 			st.Alerted = version
 			s.saveAutoUpdateStatus(ctx, st)
 			_ = s.alerts.Send(ctx, alert.Alert{Kind: "update_waiting", Severity: "warning",
-				Title:   "Update to Passify " + version + " is on hold",
-				Message: why + ". Automatic updates try again tomorrow; you can also update by hand under Server → Passify.",
+				Title:   "Update to Boatyard " + version + " is on hold",
+				Message: why + ". Automatic updates try again tomorrow; you can also update by hand under Server → Boatyard.",
 			}, "", 0)
 		}
 	}

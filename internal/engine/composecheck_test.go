@@ -24,7 +24,7 @@ func needComposeCLI(t *testing.T) {
 // H1). Each file is checked the way a deploy reads it.
 func TestComposeCheckBypasses(t *testing.T) {
 	needComposeCLI(t)
-	t.Setenv("PASSIFY_TOKEN", "daemon-secret") // passifyd's own environment
+	t.Setenv("BOATYARD_TOKEN", "daemon-secret") // boatyard-server's own environment
 	outside := t.TempDir()
 	if err := os.WriteFile(filepath.Join(outside, "secret"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -357,14 +357,14 @@ secrets:
 }
 
 // TestComposeEnvLeavesDaemonOut: compose fills ${…} from the stack's .env
-// only, never from passifyd's own environment (PASSIFY_TOKEN and the
+// only, never from boatyard-server's own environment (BOATYARD_TOKEN and the
 // like).
 func TestComposeEnvLeavesDaemonOut(t *testing.T) {
 	needComposeCLI(t)
-	t.Setenv("PASSIFY_TOKEN", "daemon-secret")
+	t.Setenv("BOATYARD_TOKEN", "daemon-secret")
 	dir := t.TempDir()
 	file := filepath.Join(dir, "docker-compose.yml")
-	if err := os.WriteFile(file, []byte("services:\n  a:\n    image: alpine\n    environment:\n      LEAK: ${PASSIFY_TOKEN:-none}\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("services:\n  a:\n    image: alpine\n    environment:\n      LEAK: ${BOATYARD_TOKEN:-none}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -374,7 +374,7 @@ func TestComposeEnvLeavesDaemonOut(t *testing.T) {
 		t.Fatal(err, out)
 	}
 	if strings.Contains(out, "daemon-secret") {
-		t.Fatalf("passifyd's environment reached the stack:\n%s", out)
+		t.Fatalf("boatyard-server's environment reached the stack:\n%s", out)
 	}
 }
 

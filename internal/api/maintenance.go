@@ -4,7 +4,7 @@ import (
 	"io"
 	"net/http"
 
-	"passify/internal/alert"
+	"boatyard/internal/alert"
 )
 
 func (s *Server) alertsOff() error {

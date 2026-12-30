@@ -1,4 +1,4 @@
-// Passify's service worker: it only shows notifications. It does not
+// Boatyard's service worker: it only shows notifications. It does not
 // cache anything, so the panel always shows the server's current state.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -9,11 +9,11 @@ self.addEventListener("push", (e) => {
   try {
     d = e.data ? e.data.json() : {};
   } catch {
-    d = { title: "Passify", body: e.data ? e.data.text() : "" };
+    d = { title: "Boatyard", body: e.data ? e.data.text() : "" };
   }
   const critical = d.severity === "critical";
   // A renamed instance says which one is talking.
-  const title = d.instance && d.instance !== "Passify" ? `${d.instance}: ${d.title || "alert"}` : d.title || "Passify";
+  const title = d.instance && d.instance !== "Boatyard" ? `${d.instance}: ${d.title || "alert"}` : d.title || "Boatyard";
   e.waitUntil(
     self.registration.showNotification(title, {
       body: d.body || "",

@@ -25,8 +25,8 @@ export function AddInstance({ onClose }: { onClose: () => void }) {
           : left === 0 ? <div className="error-box">This code has expired. <button type="button" className="link-btn" onClick={() => make()}>Make a new one</button></div>
           : <CopyField label="Join code" value={code.data.code} hint={`Works once, for another ${left} min.`} />}
         <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
-          <li>Open the Passify you want to add, and go to <b>Settings → Passify Bridge</b>. It needs Passify 2.2 or newer.</li>
-          <li>Paste the code there. Passify shows what it is going to tell Bridge before it connects.</li>
+          <li>Open the Boatyard you want to add, and go to <b>Settings → Boatyard Bridge</b>. It needs Boatyard 2.2 or newer.</li>
+          <li>Paste the code there. Boatyard shows what it is going to tell Bridge before it connects.</li>
           <li>Decide there whether Bridge sends that instance's notifications.</li>
         </ol>
         {code.data && left > 0 && <div className="status"><span className="spinner" /> Waiting for it to join…</div>}

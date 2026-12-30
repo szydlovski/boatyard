@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 func TestPlatformHost(t *testing.T) {

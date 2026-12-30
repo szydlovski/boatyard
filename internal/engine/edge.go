@@ -10,15 +10,15 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // The proxy reaches a routed service on that service's own environment
 // network: the proxy joins the network of every environment that has a
 // routed service here, and nothing joins a network shared across
 // environments. (The edge network is the proxy's and cloudflared's alone;
-// containers an older Passify put on it are taken off.) So an app can
+// containers an older Boatyard put on it are taken off.) So an app can
 // reach the proxy and its own environment, never another project's app.
 
 const composeServiceLabel = "com.docker.compose.service"
@@ -110,7 +110,7 @@ func edgeChanges(s store.Service, cs []container.Summary) []edgeChange {
 
 // syncEdge keeps the proxy on the networks of the environments it routes
 // to here, and off the others, and takes containers off the shared edge
-// network (an older Passify put routed services there). It returns the
+// network (an older Boatyard put routed services there). It returns the
 // networks the proxy has no more use for; leave them (leaveNetworks) once it
 // has the new routes. Left earlier, requests to a route on its way out would
 // wait for an answer that can't come. moved says that a container here left a

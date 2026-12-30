@@ -11,7 +11,7 @@ import (
 // A problem is something that stays wrong for a while: a server that is
 // offline, a site that is down. It is reported when it starts, once a day
 // while it lasts, and once more when it is over. Problems are saved, so a
-// restart of Passify neither repeats one nor forgets to say it is over.
+// restart of Boatyard neither repeats one nor forgets to say it is over.
 
 const (
 	keyProblems = "alerts.problems"

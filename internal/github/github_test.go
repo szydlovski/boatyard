@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func newKey(t *testing.T) (*rsa.PrivateKey, string) {
@@ -58,13 +58,13 @@ func checkJWT(t *testing.T, tok string, pub *rsa.PublicKey, appID string) {
 func TestManifestFlowTokensAndRepos(t *testing.T) {
 	key, pemKey := newKey(t)
 	minted := 0
-	hookURL, hookSecret := "https://example.invalid/passify", ""
+	hookURL, hookSecret := "https://example.invalid/boatyard", ""
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := r.Header.Get("Authorization")
 		switch {
 		case r.Method == "POST" && r.URL.Path == "/app-manifests/code123/conversions":
 			json.NewEncoder(w).Encode(map[string]any{
-				"id": 42, "slug": "passify-test", "name": "Passify test", "html_url": "https://github.com/apps/passify-test",
+				"id": 42, "slug": "boatyard-test", "name": "Boatyard test", "html_url": "https://github.com/apps/boatyard-test",
 				"owner": map[string]any{"login": "szydlovski"}, "pem": pemKey, "webhook_secret": "whsec",
 				"client_id": "Iv1", "client_secret": "cs", "events": []string{"push"},
 			})
@@ -94,8 +94,8 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 				t.Errorf("repos auth %q", auth)
 			}
 			json.NewEncoder(w).Encode(map[string]any{"repositories": []map[string]any{
-				{"full_name": "szydlovski/passify-demo-private", "private": true, "default_branch": "main", "pushed_at": "2026-12-09T03:00:00Z"},
-				{"full_name": "szydlovski/passify-demo-public", "private": false, "default_branch": "main", "pushed_at": "2026-12-09T04:00:00Z"},
+				{"full_name": "szydlovski/boatyard-demo-private", "private": true, "default_branch": "main", "pushed_at": "2026-12-09T03:00:00Z"},
+				{"full_name": "szydlovski/boatyard-demo-public", "private": false, "default_branch": "main", "pushed_at": "2026-12-09T04:00:00Z"},
 			}})
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
@@ -148,7 +148,7 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !info.Connected || info.Slug != "passify-test" || info.Webhooks || len(info.Installations) != 1 {
+	if !info.Connected || info.Slug != "boatyard-test" || info.Webhooks || len(info.Installations) != 1 {
 		t.Fatalf("info %+v (a placeholder hook address is not webhooks)", info)
 	}
 	if _, err := c.SetWebhook(ctx, "http://p.example.com"); err == nil {
@@ -158,7 +158,7 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hookURL != "https://p.example.com/api/v1/hooks/github" || hookSecret != "whsec" || !info.Webhooks || info.Hook.EventsURL != "https://github.com/settings/apps/passify-test/permissions" {
+	if hookURL != "https://p.example.com/api/v1/hooks/github" || hookSecret != "whsec" || !info.Webhooks || info.Hook.EventsURL != "https://github.com/settings/apps/boatyard-test/permissions" {
 		t.Fatalf("webhook %q secret set %v, info %+v hook %+v", hookURL, hookSecret != "", info, info.Hook)
 	}
 	if _, err := c.Convert(ctx, "code123", state); err == nil {
@@ -177,7 +177,7 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 		t.Fatalf("no installation for that owner, got %q", tok)
 	}
 	repos, err := c.Repos(ctx)
-	if err != nil || len(repos) != 2 || repos[0].FullName != "szydlovski/passify-demo-public" {
+	if err != nil || len(repos) != 2 || repos[0].FullName != "szydlovski/boatyard-demo-public" {
 		t.Fatalf("repos %+v %v", repos, err)
 	}
 

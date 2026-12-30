@@ -91,7 +91,7 @@ function RenameCard({ s }: { s: Service }) {
   return (
     <div className="card card-pad">
       <div className="card-title">Name</div>
-      <div className="muted" style={{ fontSize: 13 }}>Other services reach it by this name. Passify won't rename it while another service uses <code>{`\${{${s.name}.…}}`}</code>.</div>
+      <div className="muted" style={{ fontSize: 13 }}>Other services reach it by this name. Boatyard won't rename it while another service uses <code>{`\${{${s.name}.…}}`}</code>.</div>
       <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
         <label className="field" style={{ flex: "1 1 220px" }}><span>Service name</span>
           <input className="input mono" value={name} onChange={(ev) => setName(ev.target.value.trim())} aria-invalid={!valid} />

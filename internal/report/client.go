@@ -26,7 +26,7 @@ const (
 )
 
 // ErrRemoved: Bridge no longer knows this instance.
-var ErrRemoved = errors.New("Passify Bridge has removed this instance")
+var ErrRemoved = errors.New("Boatyard Bridge has removed this instance")
 
 // CodeRemoved is the error code that says so. A bare 401 could come from
 // something in front of Bridge.
@@ -48,7 +48,7 @@ func (c Code) String() string {
 // ParseCode reads a join code as someone pasted it.
 func ParseCode(s string) (Code, error) {
 	var c Code
-	bad := errors.New("that isn't a join code: copy the whole code from Add instance in Passify Bridge; it starts with " + codePrefix)
+	bad := errors.New("that isn't a join code: copy the whole code from Add instance in Boatyard Bridge; it starts with " + codePrefix)
 	s, ok := strings.CutPrefix(strings.Join(strings.Fields(s), ""), codePrefix)
 	if !ok {
 		return c, bad
@@ -65,12 +65,12 @@ func ParseCode(s string) (Code, error) {
 func CheckURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", fmt.Errorf("%q is not the address of a Passify Bridge", Cut(s, 100))
+		return "", fmt.Errorf("%q is not the address of a Boatyard Bridge", Cut(s, 100))
 	}
 	return u.Scheme + "://" + u.Host, nil
 }
 
-var errPlain = errors.New("Passify Bridge must be reached over https: plain http is only allowed on a private network")
+var errPlain = errors.New("Boatyard Bridge must be reached over https: plain http is only allowed on a private network")
 
 // private reports whether an address belongs to this machine or a private
 // network (including the ranges VPNs such as Tailscale use).
@@ -122,7 +122,7 @@ func call(ctx context.Context, base, path, token, version string, in, out any) e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Content-Encoding", "gzip")
-	req.Header.Set("User-Agent", "Passify/"+version)
+	req.Header.Set("User-Agent", "Boatyard/"+version)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -141,7 +141,7 @@ func call(ctx context.Context, base, path, token, version string, in, out any) e
 	}
 	if res.StatusCode == 200 {
 		if err := json.Unmarshal(b, out); err != nil {
-			return errors.New("something else than Passify Bridge answers there")
+			return errors.New("something else than Boatyard Bridge answers there")
 		}
 		return nil
 	}
@@ -182,7 +182,7 @@ func Join(ctx context.Context, c Code, h Hello) (Welcome, error) {
 		return w, err
 	}
 	if w.Token == "" {
-		return w, errors.New("something else than Passify Bridge answers there")
+		return w, errors.New("something else than Boatyard Bridge answers there")
 	}
 	return w, nil
 }

@@ -21,18 +21,18 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/backup"
-	"passify/internal/dns"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/github"
-	"passify/internal/mesh"
-	"passify/internal/metrics"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/store"
-	"passify/internal/traffic"
+	"boatyard/internal/alert"
+	"boatyard/internal/backup"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/github"
+	"boatyard/internal/mesh"
+	"boatyard/internal/metrics"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
+	"boatyard/internal/traffic"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -50,7 +50,7 @@ type fakeDockerd struct {
 	slow func(path string) time.Duration
 }
 
-// containerCreate is what Passify asked Docker to create.
+// containerCreate is what Boatyard asked Docker to create.
 type containerCreate struct {
 	Name   string
 	Image  string   `json:"Image"`
@@ -58,7 +58,7 @@ type containerCreate struct {
 	Labels map[string]string
 }
 
-// lastCreate is the last container Passify created whose name starts
+// lastCreate is the last container Boatyard created whose name starts
 // with prefix.
 func (f *fakeDockerd) lastCreate(prefix string) (containerCreate, bool) {
 	f.mu.Lock()
@@ -108,7 +108,7 @@ func (f *fakeDockerd) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "DELETE" && strings.HasPrefix(path, "/containers/"):
 		w.WriteHeader(204)
 	case r.Method == "GET" && path != "/containers/json" && strings.HasPrefix(path, "/containers/") && strings.HasSuffix(path, "/json"):
-		_, _ = io.WriteString(w, `{"Id":"ctr1","Name":"/ctr1","State":{"Status":"running","Running":true,"Pid":1,"Health":{"Status":"healthy"}},"Config":{"Labels":{}},"NetworkSettings":{"Networks":{"passify":{"IPAddress":"172.18.0.5"}}},"HostConfig":{}}`)
+		_, _ = io.WriteString(w, `{"Id":"ctr1","Name":"/ctr1","State":{"Status":"running","Running":true,"Pid":1,"Health":{"Status":"healthy"}},"Config":{"Labels":{}},"NetworkSettings":{"Networks":{"boatyard":{"IPAddress":"172.18.0.5"}}},"HostConfig":{}}`)
 	case r.Method == "POST" && (strings.HasPrefix(path, "/networks/") || path == "/networks/create"):
 		_, _ = io.WriteString(w, `{"Id":"net1"}`)
 	case r.Method == "GET" && (path == "/containers/json" || path == "/networks" || path == "/images/json"):
@@ -227,7 +227,7 @@ func (f *full) connectGitHub() *fakeGitHub {
 	g.srv = httptest.NewServer(g)
 	f.t.Cleanup(g.srv.Close)
 	f.gh.SetAPIBase(g.srv.URL)
-	raw, _ := json.Marshal(github.App{ID: 42, Slug: "passify-acme", Name: "Passify", Owner: "acme", PEM: pemKey,
+	raw, _ := json.Marshal(github.App{ID: 42, Slug: "boatyard-acme", Name: "Boatyard", Owner: "acme", PEM: pemKey,
 		WebhookSecret: "whsec", Webhooks: true})
 	if err := f.st.SetSetting(context.Background(), "github.app", raw); err != nil {
 		f.t.Fatal(err)

@@ -18,19 +18,19 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/agent"
-	"passify/internal/changelog"
-	"passify/internal/engine"
-	"passify/internal/fleet"
-	"passify/internal/mesh"
-	"passify/internal/metrics"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/scripts"
+	"boatyard/internal/agent"
+	"boatyard/internal/changelog"
+	"boatyard/internal/engine"
+	"boatyard/internal/fleet"
+	"boatyard/internal/mesh"
+	"boatyard/internal/metrics"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/scripts"
 )
 
-// Servers: this one ("local"), plus remote servers whose passifyd runs as
-// an agent (passifyd agent). Agents report metrics here and join the
+// Servers: this one ("local"), plus remote servers whose boatyard-server runs as
+// an agent (boatyard-server agent). Agents report metrics here and join the
 // WireGuard mesh, over which services run on them (spec.server).
 
 // offlineAfter is how long without a report before a server shows offline.
@@ -170,7 +170,7 @@ func (s *Server) serverCheck(ctx context.Context, sp *spec.Service) error {
 		return err
 	}
 	if s.fleet == nil {
-		return errf(422, "invalid_spec", "", "this Passify runs services on its own server only")
+		return errf(422, "invalid_spec", "", "this Boatyard runs services on its own server only")
 	}
 	return nil
 }
@@ -279,7 +279,7 @@ func (s *Server) renameServer(w http.ResponseWriter, r *http.Request) error {
 	s.log.Info("server renamed", "server", id, "from", srv.Name, "to", name, "services", n, "by", actor(r))
 	out := map[string]any{"id": id, "name": name, "services": n}
 	if stacks := s.stacksNaming(r.Context(), name); len(stacks) > 0 {
-		out["warning"] = fmt.Sprintf("stack files (passify.json) of %s still say \"server\": %q: change them to %q, or their next apply moves services to a server that no longer exists", strings.Join(stacks, ", "), srv.Name, name)
+		out["warning"] = fmt.Sprintf("stack files (boatyard.json) of %s still say \"server\": %q: change them to %q, or their next apply moves services to a server that no longer exists", strings.Join(stacks, ", "), srv.Name, name)
 	}
 	writeJSON(w, 200, out)
 	return nil
@@ -351,14 +351,14 @@ func (s *Server) addServer(w http.ResponseWriter, r *http.Request) error {
 	base := s.publicOrigin(r)
 	writeJSON(w, 201, map[string]any{
 		"server": remoteView(srv, time.Now()), "token": token,
-		"command": "passifyd agent -server " + base + " -token " + token,
+		"command": "boatyard-server agent -server " + base + " -token " + token,
 		"install": s.agentInstall(r.Context(), base, token),
 	})
 	return nil
 }
 
 // agentInstall is the one-liner that installs an agent on another server:
-// this Passify's own install.sh, which downloads passifyd from here too
+// this Boatyard's own install.sh, which downloads boatyard-server from here too
 // (the very build running here, see agentBinary).
 func (s *Server) agentInstall(_ context.Context, base, token string) string {
 	return "curl -fsSL " + base + "/install.sh | sudo bash -s -- --agent " + base + " " + token
@@ -388,7 +388,7 @@ func (s *Server) setServerMesh(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if s.fleet == nil {
-		return errf(400, "unavailable", "", "the mesh is off on this Passify")
+		return errf(400, "unavailable", "", "the mesh is off on this Boatyard")
 	}
 	id := r.PathValue("id")
 	if id == metrics.Local {
@@ -611,7 +611,7 @@ func (s *Server) serverDisk(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// agentBinary serves passifyd to an agent updating itself:
+// agentBinary serves boatyard-server to an agent updating itself:
 // GET /api/v1/agent/binary?arch=amd64&version=x.y.z (agent token). The
 // same architecture gets this server's own binary; another one the
 // release asset of this version.

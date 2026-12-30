@@ -8,7 +8,7 @@ import { ago, describeError, Dialog, Icon, Sheet, useToast } from "./ui";
 import { useProject } from "./queries";
 import { copyText } from "./clipboard";
 
-// The stack file (passify.json): an environment can follow one in a
+// The stack file (boatyard.json): an environment can follow one in a
 // repository. These pieces show the link, review and apply the file,
 // export one from what runs, and start projects from templates.
 
@@ -23,7 +23,7 @@ export function fieldList(fields?: string[]) {
 }
 
 function stackSource(st: Stack) {
-  if (st.repo.startsWith("upload:")) return "a folder uploaded with passify up";
+  if (st.repo.startsWith("upload:")) return "a folder uploaded with boatyard up";
   return `${st.repo}${st.branch ? "@" + st.branch : ""}`;
 }
 
@@ -39,7 +39,7 @@ export function StackBar({ project, env }: { project: string; env: Environment }
           <Icon name="file" size={16} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div>
-              Follows <span className="mono">{st.path || "passify.json"}</span> in {st.repo.startsWith("upload:") ? stackSource(st) : <span className="mono">{stackSource(st)}</span>}
+              Follows <span className="mono">{st.path || "boatyard.json"}</span> in {st.repo.startsWith("upload:") ? stackSource(st) : <span className="mono">{stackSource(st)}</span>}
             </div>
             <div className="muted" style={{ fontSize: 12 }}>
               {st.syncedAt ? <>Applied {ago(st.syncedAt)}{st.sha && !st.repo.startsWith("upload:") ? <> at <span className="mono">{st.sha.slice(0, 7)}</span></> : null}</> : "Not applied yet"}
@@ -58,9 +58,9 @@ export function StackBar({ project, env }: { project: string; env: Environment }
           <Icon name="file" size={14} />
           <span>
             Describe {env.name} in your repository:{" "}
-            <button type="button" className="link-btn" onClick={() => setSheet("export")}>export passify.json</button>
+            <button type="button" className="link-btn" onClick={() => setSheet("export")}>export boatyard.json</button>
             {" "}from what runs now, or{" "}
-            <button type="button" className="link-btn" onClick={() => setSheet("link")}>follow a repository's passify.json</button>.
+            <button type="button" className="link-btn" onClick={() => setSheet("link")}>follow a repository's boatyard.json</button>.
           </span>
         </div>
       )}
@@ -107,7 +107,7 @@ export function StackPlanSheet({ project, env, onClose }: { project: string; env
     }
   };
   return (
-    <Sheet wide title="Apply passify.json" onClose={onClose}
+    <Sheet wide title="Apply boatyard.json" onClose={onClose}
       footer={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!p || blocked || sending} onClick={apply}>
@@ -168,7 +168,7 @@ function LinkStackDialog({ project, env, onClose, onLinked }: { project: string;
   const upload = st?.repo.startsWith("upload:");
   const [repo, setRepo] = useState(upload ? "" : st?.repo ?? "");
   const [branch, setBranch] = useState(st?.branch ?? "main");
-  const [path, setPath] = useState(st?.path ?? "passify.json");
+  const [path, setPath] = useState(st?.path ?? "boatyard.json");
   const [auto, setAuto] = useState(st ? st.auto : true);
   const [sending, setSending] = useState(false);
   const qc = useQueryClient();
@@ -186,7 +186,7 @@ function LinkStackDialog({ project, env, onClose, onLinked }: { project: string;
     }
   };
   return (
-    <Dialog title={st ? "Stack file" : "Follow a passify.json"} onClose={onClose}
+    <Dialog title={st ? "Stack file" : "Follow a boatyard.json"} onClose={onClose}
       footer={<>
         {st && <button type="button" className="btn" style={{ marginRight: "auto" }} disabled={sending} onClick={() => save(true)}>Stop following</button>}
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -194,7 +194,7 @@ function LinkStackDialog({ project, env, onClose, onLinked }: { project: string;
           {sending ? <><span className="spinner" /> Saving…</> : st && !upload ? "Save" : "Follow and review"}
         </button>
       </>}>
-      {upload && <div className="muted" style={{ fontSize: 13 }}>{env.name} was last deployed from a folder with passify up. Name a repository to follow instead.</div>}
+      {upload && <div className="muted" style={{ fontSize: 13 }}>{env.name} was last deployed from a folder with boatyard up. Name a repository to follow instead.</div>}
       <label className="field">
         <span>Repository</span>
         <RepoPicker value={repo} onChange={setRepo} onPick={(r) => { setRepo(r.fullName); setBranch(r.defaultBranch); }} />
@@ -240,10 +240,10 @@ function ExportSheet({ project, env, onClose }: { project: string; env: string; 
     setSaving(false);
   };
   return (
-    <Sheet wide title="passify.json" onClose={onClose}
+    <Sheet wide title="boatyard.json" onClose={onClose}
       footer={<>
         <button type="button" className="btn" disabled={!text} onClick={() => { copyText(text).then(() => toast({ title: "Copied" })); }}>Copy</button>
-        <button type="button" className="btn primary ro-keep" disabled={!text} onClick={() => download("passify.json", text)}>Download</button>
+        <button type="button" className="btn primary ro-keep" disabled={!text} onClick={() => download("boatyard.json", text)}>Download</button>
       </>}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div className="muted" style={{ fontSize: 13 }}>
@@ -252,7 +252,7 @@ function ExportSheet({ project, env, onClose }: { project: string; env: string; 
         {exp.isLoading && <div className="muted"><span className="spinner" /> Writing…</div>}
         {(exp.data?.notes ?? []).length > 0 && (
           <div className="notice">
-            <div className="notice-title">Kept in Passify, not in the file</div>
+            <div className="notice-title">Kept in Boatyard, not in the file</div>
             {exp.data!.notes.map((n) => <div key={n} className="muted" style={{ fontSize: 13 }}>{n}</div>)}
           </div>
         )}
@@ -272,7 +272,7 @@ function ExportSheet({ project, env, onClose }: { project: string; env: string; 
 }
 
 /** fileLock says whether an environment is managed by its stack file:
- * linked to a repository's (or an uploaded folder's) passify.json, not a
+ * linked to a repository's (or an uploaded folder's) boatyard.json, not a
  * preview. The server refuses edits to its services from anywhere else. */
 export function fileLock(env?: Environment): Stack | null {
   if (!env?.stack?.repo || env.preview) return null;
@@ -289,16 +289,16 @@ export function useFileLock(s: Service) {
 }
 
 export function fileWhere(st: Stack) {
-  return st.repo.startsWith("upload:") ? `${st.path || "passify.json"} (uploaded with passify up)` : `${st.path || "passify.json"} in ${stackSource(st)}`;
+  return st.repo.startsWith("upload:") ? `${st.path || "boatyard.json"} (uploaded with boatyard up)` : `${st.path || "boatyard.json"} in ${stackSource(st)}`;
 }
 
-/** ManagedBadge marks an environment that its passify.json manages. */
+/** ManagedBadge marks an environment that its boatyard.json manages. */
 export function ManagedBadge({ env }: { env?: Environment }) {
   const st = fileLock(env);
   if (!st) return null;
   return (
     <span className="pill info" title={`Managed by ${fileWhere(st)}: its services change in the file`}>
-      <Icon name="file" size={12} /> passify.json
+      <Icon name="file" size={12} /> boatyard.json
     </span>
   );
 }
@@ -307,10 +307,10 @@ export function ManagedBadge({ env }: { env?: Environment }) {
 export function FromRepoNotice({ s }: { s: Service }) {
   const lock = useFileLock(s);
   if (!lock) return null;
-  const how = lock.stack.repo.startsWith("upload:") ? "edit the file and run passify up again" : "commit the change and push";
+  const how = lock.stack.repo.startsWith("upload:") ? "edit the file and run boatyard up again" : "commit the change and push";
   return (
     <div className="stack-from">
-      <span className="pill info" style={{ height: 20 }}>passify.json</span>
+      <span className="pill info" style={{ height: 20 }}>boatyard.json</span>
       <span className="muted">
         {lock.named ? (
           <>Managed by <span className="mono">{fileWhere(lock.stack)}</span>, so settings are read-only here: change them in the file ({how}).

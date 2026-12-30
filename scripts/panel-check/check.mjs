@@ -1,18 +1,18 @@
 // Checks that no page of the panel is ever blank, and that what is on screen
-// survives a slow or failing server. It opens every page of a running Passify
+// survives a slow or failing server. It opens every page of a running Boatyard
 // in a real browser and holds back or breaks the API's answers there, so the
 // server itself is only read from (it signs in, and changes nothing).
 //
-//   PASSIFY_SERVER=http://127.0.0.1:7171 PASSIFY_TOKEN_FILE=… node scripts/panel-check/check.mjs
+//   BOATYARD_SERVER=http://127.0.0.1:7171 BOATYARD_TOKEN_FILE=… node scripts/panel-check/check.mjs
 //
-// Needs Playwright (from the project or installed globally) and a Passify with
+// Needs Playwright (from the project or installed globally) and a Boatyard with
 // at least one service. Never point it at a server people depend on.
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const base = process.env.PASSIFY_SERVER ?? "http://127.0.0.1:7171";
-const token = process.env.PASSIFY_TOKEN ?? readFileSync(process.env.PASSIFY_TOKEN_FILE ?? "/opt/passify/data/api-token", "utf8").trim();
+const base = process.env.BOATYARD_SERVER ?? "http://127.0.0.1:7171";
+const token = process.env.BOATYARD_TOKEN ?? readFileSync(process.env.BOATYARD_TOKEN_FILE ?? "/opt/boatyard/data/api-token", "utf8").trim();
 
 function playwright() {
   try { return createRequire(import.meta.url)("playwright"); } catch { /* not in the project */ }
@@ -27,7 +27,7 @@ const get = async (path) => {
 };
 
 const services = await get("/services");
-if (!services.length) throw new Error("this Passify has no services to open");
+if (!services.length) throw new Error("this Boatyard has no services to open");
 const pages = ["/", "/projects", "/activity", "/backups", "/drop", "/servers/local", "/update",
   ...["general", "access", "domains", "network", "backups", "integrations", "alerts", "servers"].map((s) => "/settings/" + s)];
 const at = (s) => `/p/${s.project}/${s.environment}`;

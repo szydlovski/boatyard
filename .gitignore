@@ -1,6 +1,6 @@
 data/
-/passifyd
-/passify-bridge
+/boatyard-server
+/boatyard-bridge
 *.exe
 web/node_modules/
 web/dist/
@@ -10,5 +10,5 @@ dist/
 *~
 *.tsbuildinfo
 cover.out
-/passify
+/boatyard
 web/e2e/results/

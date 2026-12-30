@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/bridge/self"
+	"boatyard/internal/bridge/self"
 )
 
 // releases is a GitHub with one repository, me/fork.

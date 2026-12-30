@@ -1,11 +1,11 @@
-// passify is the command line for Passify: sign in to a server once, then
+// boatyard is the command line for Boatyard: sign in to a server once, then
 // deploy, follow logs, manage variables, or call any API operation.
 package main
 
 import (
 	"os"
 
-	"passify/internal/cli"
+	"boatyard/internal/cli"
 )
 
 func main() {

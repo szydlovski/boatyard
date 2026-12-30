@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // addApp makes one more app with a volume that is backed up.
@@ -439,7 +439,7 @@ func (d *deleting) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// A file that is removed while Passify's data is backed up is left out.
+// A file that is removed while Boatyard's data is backed up is left out.
 func TestFileVanishesDuringBackup(t *testing.T) {
 	dir, tmp := t.TempDir(), t.TempDir()
 	big := make([]byte, 4<<20)
@@ -553,7 +553,7 @@ func TestOnlyLocationBack(t *testing.T) {
 			t.Errorf("with the disk away: %s %s", d.State, d.Error)
 		}
 		if ok, _ := w.m.DrillGate(ctx); ok {
-			t.Error("Passify may update itself without a backup")
+			t.Error("Boatyard may update itself without a backup")
 		}
 	}
 	w.nas.set(func() { w.nas.files = files })

@@ -57,7 +57,7 @@ export function Consent() {
                     deploys, edits and deletes are refused. Disconnect it any time under Settings → Access.</>
                 ) : q.data.audience === "api" ? (
                   <>It gets the full API, like this panel: it can create, deploy, change and delete services, and read secret values.
-                    Allow only a tool you started yourself, such as the Passify CLI. Disconnect it any time under Agents.</>
+                    Allow only a tool you started yourself, such as the Boatyard CLI. Disconnect it any time under Agents.</>
                 ) : (
                   <>It will be able to do what you can in this panel: create, deploy, change and delete services, and read their logs.
                     Secret values stay hidden from it. Disconnect it any time under Agents.</>

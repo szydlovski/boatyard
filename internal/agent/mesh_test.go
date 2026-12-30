@@ -21,7 +21,7 @@ import (
 	"github.com/moby/moby/client"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	"passify/internal/mesh"
+	"boatyard/internal/mesh"
 )
 
 // fakeLink stands in for the WireGuard interface.

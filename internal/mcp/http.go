@@ -13,7 +13,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// HTTPHandler serves MCP over Streamable HTTP inside passifyd. Each request
+// HTTPHandler serves MCP over Streamable HTTP inside boatyard-server. Each request
 // gets a server whose API client calls api in-process with the caller's own
 // bearer token, so the API checks it and records who acted. The caller is
 // already authenticated (api.Server wraps this in its token check).
@@ -49,7 +49,7 @@ func (t handlerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	go func() {
 		defer func() {
 			// net/http catches a handler's panic for requests from outside.
-			// Here nothing else would, and it would end all of Passify.
+			// Here nothing else would, and it would end all of Boatyard.
 			if p := recover(); p != nil {
 				if p != http.ErrAbortHandler {
 					slog.Error("request failed", "method", in.Method, "path", in.URL.Path, "panic", p, "stack", string(debug.Stack()))

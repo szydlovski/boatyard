@@ -15,7 +15,7 @@ import (
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	"passify/internal/mesh"
+	"boatyard/internal/mesh"
 )
 
 // meshState is this server's side of the mesh.

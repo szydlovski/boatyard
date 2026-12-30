@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Passify Bridge with two real Passify servers (see ../e2e-fleet/fleet.sh):
+# Boatyard Bridge with two real Boatyard servers (see ../e2e-fleet/fleet.sh):
 # both join it, report, and one lets it send its alerts. Then the network of
 # one is cut and restored, and Bridge itself is stopped while something fails.
 #
-# Usage: scripts/e2e-bridge/run.sh <passifyd> <passify CLI> <passify-bridge>
+# Usage: scripts/e2e-bridge/run.sh <boatyard-server> <boatyard CLI> <boatyard-bridge>
 #
 #   KEEP=1     leave everything running afterwards
 #   PORT       Bridge's port on this machine (default 7373; the next one gets
@@ -33,11 +33,11 @@ within() {
   local until=$((SECONDS + $1)); shift
   until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $until ] || return 1; sleep 1; done
 }
-fleet() { local f="$1"; shift; FLEET="passify-bridge-$$-$f" FLEET_NODES=1 "$FLEETSH" "$@"; }
-main() { echo "passify-bridge-$$-$1-main"; }
+fleet() { local f="$1"; shift; FLEET="boatyard-bridge-$$-$f" FLEET_NODES=1 "$FLEETSH" "$@"; }
+main() { echo "boatyard-bridge-$$-$1-main"; }
 # at INSTANCE cmd…: run the CLI or curl against one of the two.
-at() { local i="$1"; shift; ( eval "$(fleet "$i" env)"; PASSIFY_CONFIG="$WORK/cli-$i.json" "$@" ); }
-put() { at "$1" sh -c 'curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $PASSIFY_TOKEN" -H "Content-Type: application/json" -d "$2" "$PASSIFY_SERVER/api/v1$1"' - "$2" "$3"; }
+at() { local i="$1"; shift; ( eval "$(fleet "$i" env)"; BOATYARD_CONFIG="$WORK/cli-$i.json" "$@" ); }
+put() { at "$1" sh -c 'curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $BOATYARD_TOKEN" -H "Content-Type: application/json" -d "$2" "$BOATYARD_SERVER/api/v1$1"' - "$2" "$3"; }
 cleanup() {
   local code=$?
   [ ${#FAILED[@]} -eq 0 ] || code=1
@@ -59,13 +59,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-step "Starting two Passify servers, Bridge, and something that hears webhooks"
+step "Starting two Boatyard servers, Bridge, and something that hears webhooks"
 fleet a up "$BIN" nginx:alpine & UP=$!
 fleet b up "$BIN" nginx:alpine
 wait $UP
 # This machine, as the servers see it.
-HOST="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "passify-bridge-$$-a")"
-HOST_B="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "passify-bridge-$$-b")"
+HOST="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "boatyard-bridge-$$-a")"
+HOST_B="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "boatyard-bridge-$$-b")"
 cat > "$WORK/hooks.py" <<'PY'
 import http.server, json, sys
 class H(http.server.BaseHTTPRequestHandler):
@@ -96,7 +96,7 @@ step "Joining"
 code() { B POST /join-codes "{\"url\":\"http://$1:$PORT\"}" | jq -r .code; }
 for i in a b; do
   mkdir "$WORK/$i"
-  cat > "$WORK/$i/passify.json" <<JSON
+  cat > "$WORK/$i/boatyard.json" <<JSON
 { "name": "demo", "services": { "web-$i": { "image": "nginx:alpine", "domains": [{ "host": "$i.demo.test", "port": 80, "https": false }] } } }
 JSON
 done
@@ -115,7 +115,7 @@ check "a service on Beta shows up" within 45 seen web-b Beta running
 
 # fail INSTANCE: a deploy that can't work.
 fail() {
-  sed -i 's/nginx:alpine/registry.invalid\/nothing:1/' "$WORK/$1/passify.json"
+  sed -i 's/nginx:alpine/registry.invalid\/nothing:1/' "$WORK/$1/boatyard.json"
   at "$1" "$CLI" up "$WORK/$1" --project demo --env production > "$WORK/fail-$1.log" 2>&1 || true
 }
 step "Alerts through Bridge, for Alpha only"
@@ -131,14 +131,14 @@ check "Bridge lists both" lists_both
 
 step "Cutting Beta's network"
 docker exec "$(main b)" sh -c "iptables -I OUTPUT -d $HOST_B -j DROP && iptables -I INPUT -s $HOST_B -p tcp --sport $PORT -j DROP"
-check "Bridge says that Beta is quiet" within 160 heard "bridge | Passify Bridge | instance_quiet | Beta is quiet"
+check "Bridge says that Beta is quiet" within 160 heard "bridge | Boatyard Bridge | instance_quiet | Beta is quiet"
 docker exec "$(main b)" sh -c "iptables -D OUTPUT -d $HOST_B -j DROP && iptables -D INPUT -s $HOST_B -p tcp --sport $PORT -j DROP"
-check "and that it is back" within 90 heard "bridge | Passify Bridge | instance_back | Beta reports again"
+check "and that it is back" within 90 heard "bridge | Boatyard Bridge | instance_back | Beta reports again"
 check "each of them once" bash -c "[ \$(grep -c 'instance_quiet' '$WORK/hooks') = 1 ] && [ \$(grep -c 'instance_back' '$WORK/hooks') = 1 ]"
 
 step "Stopping Bridge while a deploy on Alpha fails"
 kill "$BRIDGE_PID"; wait "$BRIDGE_PID" || true
-sed -i 's/nothing:1/nothing:2/' "$WORK/a/passify.json"
+sed -i 's/nothing:1/nothing:2/' "$WORK/a/boatyard.json"
 at a "$CLI" up "$WORK/a" --project demo --env production > "$WORK/fail2.log" 2>&1 || true
 check "Alpha sends it itself after two minutes" within 170 heard "a | Alpha | operation_failed"
 bridge

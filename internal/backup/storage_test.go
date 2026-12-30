@@ -66,7 +66,7 @@ func TestStorageLocations(t *testing.T) {
 	if _, err := e.m.SetSystemConfig(ctx, cfg); err == nil {
 		t.Error("accepted an unknown location")
 	}
-	if err := e.m.DeleteLocation(ctx, l.ID); err == nil || !strings.Contains(err.Error(), "Passify's backups") {
+	if err := e.m.DeleteLocation(ctx, l.ID); err == nil || !strings.Contains(err.Error(), "Boatyard's backups") {
 		t.Errorf("deleted a location in use: %v", err)
 	}
 	cfg.Storage = ""

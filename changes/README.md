@@ -4,7 +4,7 @@ One Markdown file per piece of work, such as `backups.md` or `domains.md`, so
 nobody edits a shared changelog. At a release they become its release notes and
 are removed.
 
-Write for the person who runs Passify:
+Write for the person who runs Boatyard:
 
 - **New:** what they can do now, and where to find it.
 - **Changed:** what looks or behaves differently.

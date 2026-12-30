@@ -9,9 +9,9 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Names inside an environment. Docker Compose lets every container answer to
@@ -105,7 +105,7 @@ func (e *Engine) nameLinks(ctx context.Context, rep *ops.Reporter, s store.Servi
 			continue // a container that doesn't serve
 		}
 		if !slices.Contains(ep.Aliases, ownName(id)) {
-			// Started by an older Passify. A link that leads nowhere is worse
+			// Started by an older Boatyard. A link that leads nowhere is worse
 			// than none.
 			rep.Logf("warning: a compose stack here has a service called %s too, and connections to %s may reach either; deploy %s again, then this", name, name, name)
 			continue

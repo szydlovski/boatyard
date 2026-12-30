@@ -18,10 +18,10 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Fleet is what the engine needs from the mesh to run services on other
@@ -382,7 +382,7 @@ func (e *Engine) extraHosts(ctx context.Context, s store.Service) []string {
 }
 
 // reserveStackAddr gives a stack deployed before the mesh (or by an older
-// Passify) its address on the server it runs on, with the ports its
+// Boatyard) its address on the server it runs on, with the ports its
 // domains and TCP ports use.
 func (e *Engine) reserveStackAddr(ctx context.Context, id string) (store.MeshAddr, bool) {
 	full, err := e.st.Service(ctx, id)
@@ -754,7 +754,7 @@ func stackPortClash(sp *spec.Service) error {
 
 // ---- images across servers ----
 
-// registryRef is a Passify-built image's name in the mesh registry.
+// registryRef is a Boatyard-built image's name in the mesh registry.
 func registryRef(image string) string {
 	if strings.HasPrefix(image, mesh.Registry+"/") {
 		return image
@@ -768,10 +768,10 @@ const registryName = "passify-registry"
 var RegistryImage = "registry:3"
 
 // ensureRegistry runs the image registry on the main server, on
-// 127.0.0.1 only (passifyd lets agents in over the mesh).
+// 127.0.0.1 only (boatyard-server lets agents in over the mesh).
 func (e *Engine) ensureRegistry(ctx context.Context) error {
 	m := e.main
-	// A cleanup that Passify didn't live to finish: the registry must not
+	// A cleanup that Boatyard didn't live to finish: the registry must not
 	// run next to it.
 	if _, err := m.docker.ContainerInspect(ctx, registryCleanName, client.ContainerInspectOptions{}); err == nil {
 		_, _ = m.docker.ContainerRemove(ctx, registryCleanName, client.ContainerRemoveOptions{Force: true})
@@ -824,7 +824,7 @@ func waitRegistry(ctx context.Context) error {
 
 var emptyAuth = base64.URLEncoding.EncodeToString([]byte("{}"))
 
-// ship makes image runnable on this view's server. Images Passify built
+// ship makes image runnable on this view's server. Images Boatyard built
 // on the main server go through the registry; anything else is pulled
 // from where it comes from. Returns the name to run.
 func (e *Engine) ship(ctx context.Context, rep *ops.Reporter, image string) (string, error) {
@@ -962,7 +962,7 @@ func whileReachable(ctx context.Context) (context.Context, func()) {
 	return ctx, func() { cancel(nil) }
 }
 
-// cliEnvOf is the environment for a docker command (nil: passifyd's own).
+// cliEnvOf is the environment for a docker command (nil: boatyard-server's own).
 func cliEnvOf(ctx context.Context) []string {
 	env, _ := ctx.Value(cliEnvKey{}).([]string)
 	if env == nil {

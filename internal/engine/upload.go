@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/ops"
+	"boatyard/internal/ops"
 )
 
-// Uploads are folders sent with passify up: a .tar.gz kept under
+// Uploads are folders sent with boatyard up: a .tar.gz kept under
 // data/uploads, named by its content hash. A service builds from one when
 // its git.repo is "upload:<id>", exactly as it would from a clone.
 const UploadPrefix = "upload:"
@@ -107,7 +107,7 @@ func (e *Engine) SaveUploadChecked(r io.Reader) (id string, size int64, warnings
 			envFiles = append(envFiles[:5], "…")
 		}
 		warnings = append(warnings, "the upload holds local env files ("+strings.Join(envFiles, ", ")+
-			"): their secrets are now on the server and in the build; leave them out (git ls-files, or passify deploy --dir, which skips them) and set values as variables instead")
+			"): their secrets are now on the server and in the build; leave them out (git ls-files, or boatyard deploy --dir, which skips them) and set values as variables instead")
 	}
 	if deps {
 		warnings = append(warnings, "the upload holds node_modules: the build installs dependencies again, so leaving it out makes uploads much smaller")
@@ -197,7 +197,7 @@ func walkUpload(r io.Reader, fn func(*tar.Header, io.Reader) error) error {
 func (e *Engine) extractUpload(id, dst string) error {
 	f, err := os.Open(e.uploadPath(id))
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("upload %s is gone from the server; run passify up again", id)
+		return fmt.Errorf("upload %s is gone from the server; run boatyard up again", id)
 	}
 	if err != nil {
 		return err

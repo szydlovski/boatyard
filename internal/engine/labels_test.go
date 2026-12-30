@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // Log shippers group an app's lines by this label; it must not change

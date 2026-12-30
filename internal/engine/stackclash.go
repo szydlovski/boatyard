@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Docker Compose tells stacks apart by their project's name alone, and
-// Passify makes that from the names of project, environment and service. Two
+// Boatyard makes that from the names of project, environment and service. Two
 // that join into the same text (shop + eu-production, shop-eu + production)
 // would be one stack to Docker: with one set of containers and one of data.
 

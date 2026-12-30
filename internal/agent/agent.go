@@ -1,6 +1,6 @@
-// Package agent runs passifyd on another server: it samples that machine
-// (CPU, memory, disks, network, its Passify containers) every 15 seconds and
-// sends the samples to the main Passify, which stores, charts and checks
+// Package agent runs boatyard-server on another server: it samples that machine
+// (CPU, memory, disks, network, its Boatyard containers) every 15 seconds and
+// sends the samples to the main Boatyard, which stores, charts and checks
 // them like its own.
 // The reply to each report carries the agent's side of the WireGuard mesh;
 // over the mesh the main server runs services here through the agent's
@@ -26,9 +26,9 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/metrics"
-	"passify/internal/usage"
+	"boatyard/internal/mesh"
+	"boatyard/internal/metrics"
+	"boatyard/internal/usage"
 )
 
 // TokenPrefix marks agent tokens.
@@ -67,7 +67,7 @@ type Report struct {
 
 // Agent sends reports to the main server.
 type Agent struct {
-	Server  string // https://passify.example.com
+	Server  string // https://boatyard.example.com
 	Token   string
 	Version string
 	Log     *slog.Logger
@@ -126,7 +126,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 }
 
-// containers is what Passify's containers here use, and which restart.
+// containers is what Boatyard's containers here use, and which restart.
 func (a *Agent) containers(ctx context.Context) (metrics.Containers, error) {
 	list, err := usage.List(ctx, a.docker)
 	if err != nil {

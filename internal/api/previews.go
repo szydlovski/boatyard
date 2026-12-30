@@ -16,12 +16,12 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"passify/internal/backup"
-	"passify/internal/github"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/uptime"
+	"boatyard/internal/backup"
+	"boatyard/internal/github"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/uptime"
 )
 
 // Pull request previews: a pull request in a project's repository opens
@@ -267,7 +267,7 @@ func (s *Server) syncPreview(ctx context.Context, projectID string, pr *github.P
 		}
 		if limit := max(cfg.Max, 1); count >= limit {
 			body := s.previewComment(ctx, p, &store.Preview{Number: pr.Number, State: "limit",
-				Message: fmt.Sprintf("%s already has %d previews, the most it keeps at once. Close another pull request, or raise the limit in Passify.", p.Name, limit)}, cfg)
+				Message: fmt.Sprintf("%s already has %d previews, the most it keeps at once. Close another pull request, or raise the limit in Boatyard.", p.Name, limit)}, cfg)
 			_, err := s.gh.UpsertComment(ctx, repo, pr.Number, 0, body)
 			return err
 		}
@@ -341,7 +341,7 @@ func (s *Server) syncPreview(ctx context.Context, projectID string, pr *github.P
 
 	// GitHub: a deployment for this commit, and the comment.
 	ghEnv := p.Name + " · " + name
-	if id, err := s.gh.CreateDeployment(ctx, repo, pr.Head.SHA, ghEnv, "Passify preview"); err != nil {
+	if id, err := s.gh.CreateDeployment(ctx, repo, pr.Head.SHA, ghEnv, "Boatyard preview"); err != nil {
 		s.log.Warn("preview: create deployment", "err", err)
 	} else {
 		pv.DeploymentID = id
@@ -356,7 +356,7 @@ func (s *Server) syncPreview(ctx context.Context, projectID string, pr *github.P
 	}
 	failed := s.deployAll(ctx, svcs, "GitHub pull request #"+strconv.Itoa(pr.Number), between)
 	if len(stackProblems) > 0 {
-		failed["passify.json"] = strings.Join(stackProblems, "; ")
+		failed["boatyard.json"] = strings.Join(stackProblems, "; ")
 	}
 	if fresh && len(failed) == 0 && cfg.SeedService != "" && strings.TrimSpace(cfg.SeedCommand) != "" {
 		if err := s.seedPreview(ctx, svcs, cfg); err != nil {
@@ -648,7 +648,7 @@ func (s *Server) updatePreviewComment(ctx context.Context, p store.Project, env 
 func (s *Server) previewComment(ctx context.Context, p store.Project, pv *store.Preview, cfg PreviewSettings) string {
 	var b strings.Builder
 	b.WriteString(commentMarker + "\n")
-	fmt.Fprintf(&b, "**Passify preview** · `%s` of %s\n\n", previewEnvName(pv.Number), p.Name)
+	fmt.Fprintf(&b, "**Boatyard preview** · `%s` of %s\n\n", previewEnvName(pv.Number), p.Name)
 	short := pv.SHA
 	if len(short) > 7 {
 		short = short[:7]
@@ -698,7 +698,7 @@ func (s *Server) previewComment(ctx context.Context, p store.Project, pv *store.
 	}
 	switch cfg.Protection {
 	case "signin":
-		notes = append(notes, "asks for Passify sign-in")
+		notes = append(notes, "asks for Boatyard sign-in")
 	case "password":
 		notes = append(notes, "asks for the preview password")
 	}
@@ -709,7 +709,7 @@ func (s *Server) previewComment(ctx context.Context, p store.Project, pv *store.
 		b.WriteString("\nThis preview " + strings.Join(notes, ", ") + ".")
 	}
 	if u := s.previewLogURL(ctx, p, previewEnvName(pv.Number)); u != "" {
-		fmt.Fprintf(&b, " [Open in Passify](%s)", u)
+		fmt.Fprintf(&b, " [Open in Boatyard](%s)", u)
 	}
 	b.WriteString("\n")
 	return b.String()
@@ -1110,7 +1110,7 @@ func (s *Server) deletePreview(w http.ResponseWriter, r *http.Request) error {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
-		if err := s.dropPreview(ctx, p, env, "Removed in Passify by "+who+".", who); err != nil {
+		if err := s.dropPreview(ctx, p, env, "Removed in Boatyard by "+who+".", who); err != nil {
 			s.log.Warn("remove preview", "err", err)
 		}
 	}()

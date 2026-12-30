@@ -11,8 +11,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
 // visit is a request as the proxy passes it on: from the proxy, for a
@@ -174,7 +174,7 @@ func TestPasswordProtectedDomain(t *testing.T) {
 		t.Errorf("cookie %+v", good)
 	}
 	if c := check("web.acme.dev", "/", good); c != 204 {
-		t.Fatalf("the cookie Passify set: %d", c)
+		t.Fatalf("the cookie Boatyard set: %d", c)
 	}
 	scope := func(s string) *http.Cookie { return &http.Cookie{Name: good.Name, Value: s} }
 	ctx := context.Background()
@@ -233,7 +233,7 @@ func TestPasswordProtectedDomain(t *testing.T) {
 	}
 }
 
-// The check fails closed: a host or service Passify doesn't know (it just
+// The check fails closed: a host or service Boatyard doesn't know (it just
 // started, or the proxy has an older config) is refused, never answered by
 // the panel's page.
 func TestUnknownChecksAreRefused(t *testing.T) {
@@ -317,7 +317,7 @@ func TestAddressLists(t *testing.T) {
 	if res := f.visit(visit{host: "web.acme.dev", path: base + "/check", uri: "/hook", method: "POST", ip: "198.51.100.1"}); res.StatusCode != 204 {
 		t.Errorf("an open path from anywhere: %d", res.StatusCode)
 	}
-	// Straight to passifyd, past the proxy: the header means nothing.
+	// Straight to boatyard-server, past the proxy: the header means nothing.
 	r := httptest.NewRequest("GET", "http://web.acme.dev"+base+"/check", nil)
 	r.RemoteAddr = "198.51.100.1:1234"
 	r.Header.Set("X-Forwarded-For", "203.0.113.9")

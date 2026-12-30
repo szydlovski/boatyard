@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // deaf is a service with data whose program ignores being asked to exit, so
@@ -42,7 +42,7 @@ func staysUp(t *testing.T, name string) {
 	}
 }
 
-// Passify ends while Docker stops a container for it. Docker goes on, and
+// Boatyard ends while Docker stops a container for it. Docker goes on, and
 // the clean up at the next start must not take it for one that serves.
 func TestE2ECutOffWhileStopping(t *testing.T) {
 	dir := t.TempDir()
@@ -53,7 +53,7 @@ func TestE2ECutOffWhileStopping(t *testing.T) {
 		t.Fatal("it wasn't deployed")
 	}
 	b.begin(live, 4)
-	n := openBench(t, dir, "stopping") // Passify starts again
+	n := openBench(t, dir, "stopping") // Boatyard starts again
 	if err := n.e.discoverLive(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestE2ECutOffWhileStopping(t *testing.T) {
 	}
 }
 
-// begin has Passify stop a container and returns once Docker is at it.
+// begin has Boatyard stop a container and returns once Docker is at it.
 func (b *upgradeBench) begin(name string, grace int) {
 	done := make(chan struct{})
 	b.op("other", func(ctx context.Context, rep *ops.Reporter) error {
@@ -75,7 +75,7 @@ func (b *upgradeBench) begin(name string, grace int) {
 	b.Cleanup(func() { <-done })
 }
 
-// What wasn't being stopped when Passify ended isn't waited for.
+// What wasn't being stopped when Boatyard ended isn't waited for.
 func TestE2ECutOffWithoutStop(t *testing.T) {
 	dir := t.TempDir()
 	b := openBench(t, dir, "nostop")

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 // The folder a stack writes to beside its file is backed up and put back,
@@ -136,7 +136,7 @@ func TestE2EReplaceMySQLWithoutRoot(t *testing.T) {
 			image(t, img)
 			e := dockerEngine(t)
 			ctx := context.Background()
-			name := "passify-noroot-" + suffix()
+			name := "boatyard-noroot-" + suffix()
 			docker(t, "run", "-d", "--name", name, "--network", "none", "-e", "MYSQL_ROOT_PASSWORD=root", "-e", "MYSQL_DATABASE=app", "-e", "MYSQL_USER=app", "-e", "MYSQL_PASSWORD=pw", img)
 			t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", "-v", name).Run() })
 			e.mu.Lock()

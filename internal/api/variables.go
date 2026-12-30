@@ -10,9 +10,9 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Project variables: one grid of every shared variable across a project's
@@ -204,7 +204,7 @@ func (s *Server) putProjectVars(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Values map[string]map[string]string `json:"values"`
 		Unset  map[string][]string          `json:"unset"`
-		// Generate fills random values Passify makes, never shown:
+		// Generate fills random values Boatyard makes, never shown:
 		// {"production": {"KEY": "hex:64"}} (format token, hex, base64 or
 		// alphanumeric; length optional), or a key pair ("ed25519", "p256",
 		// "rsa"): KEY gets the private key, KEY_PUBLIC the public one.

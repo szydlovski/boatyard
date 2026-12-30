@@ -12,7 +12,7 @@ import (
 	"tailscale.com/tstest/integration/testcontrol"
 )
 
-// standInTailscale is a Tailscale network on this machine, which a Passify
+// standInTailscale is a Tailscale network on this machine, which a Boatyard
 // started after it joins instead of the real one.
 func standInTailscale(t *testing.T) *testcontrol.Server {
 	t.Helper()
@@ -23,16 +23,16 @@ func standInTailscale(t *testing.T) *testcontrol.Server {
 	c.HTTPTestServer = httptest.NewUnstartedServer(c)
 	c.HTTPTestServer.Start()
 	t.Cleanup(c.HTTPTestServer.Close)
-	t.Setenv("PASSIFY_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
+	t.Setenv("BOATYARD_TAILSCALE_CONTROL", c.HTTPTestServer.URL)
 	t.Setenv("TS_DEBUG_ACME_DIRECTORY_URL", "http://127.0.0.1:1/") // no certificates
 	return c
 }
 
-// passify tailscale: joining with a sign-in link, and leaving.
+// boatyard tailscale: joining with a sign-in link, and leaving.
 func testTailscaleCLI(c *cliRun, net *testcontrol.Server) {
 	c.t.Helper()
 	c.ok(words("tailscale"), "Not on a Tailscale network")
-	c.ok(words("tailscale policy"), "tag:passify")
+	c.ok(words("tailscale policy"), "tag:boatyard")
 	c.no(words("tailscale key"), "no key given")
 	c.no([]string{"tailscale", "on", "--name", "not a name"}, "")
 	out := c.ok(words("tailscale on --name e2e-box"), "sign it in at")

@@ -1,5 +1,5 @@
 // Package oidc is sign-in with an OpenID Connect provider, for the panels of
-// Passify and Passify Bridge.
+// Boatyard and Boatyard Bridge.
 package oidc
 
 import (
@@ -25,7 +25,7 @@ import (
 // Sign-in with an OpenID Connect provider (any, e.g. Pipeville ID). The panel runs the
 // authorization code flow with PKCE as a confidential client. Who may sign in
 // is decided by the provider (Pipeville ID only lets groups granted the app
-// through); Passify can narrow it further to some groups.
+// through); Boatyard can narrow it further to some groups.
 //
 // The ID token comes straight from the provider's token endpoint over TLS,
 // in exchange for the client secret, so its signature is not checked again
@@ -569,7 +569,7 @@ func (c *Client) Check(ctx context.Context, req Settings, old *Settings) (Settin
 		return req, &InputError{"bad_issuer", "the issuer is the provider's base URL, e.g. https://id.example.com", err.Error()}
 	}
 	if req.ClientID == "" {
-		return req, &InputError{"missing_client_id", "create an app for Passify in the provider and copy its client ID", "the client ID is missing"}
+		return req, &InputError{"missing_client_id", "create an app for Boatyard in the provider and copy its client ID", "the client ID is missing"}
 	}
 	if req.ClientSecret == "" && old != nil && old.ClientID == req.ClientID && old.Issuer == req.Issuer {
 		req.ClientSecret = old.ClientSecret // left blank: keep it

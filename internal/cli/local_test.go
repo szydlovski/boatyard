@@ -14,14 +14,14 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/api"
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/api"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
-// stackAPI is a Passify API with an engine (no Docker calls are made),
+// stackAPI is a Boatyard API with an engine (no Docker calls are made),
 // signed in with the API token through the environment.
 func stackAPI(t *testing.T) {
 	t.Helper()
@@ -40,9 +40,9 @@ func stackAPI(t *testing.T) {
 	srv := api.New(st, eng, nil, ops.NewHub(), nil, log, "tok_123", "").With(api.Options{})
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
-	t.Setenv("PASSIFY_CONFIG", filepath.Join(dir, "cli.json"))
-	t.Setenv("PASSIFY_SERVER", hs.URL)
-	t.Setenv("PASSIFY_TOKEN", "tok_123")
+	t.Setenv("BOATYARD_CONFIG", filepath.Join(dir, "cli.json"))
+	t.Setenv("BOATYARD_SERVER", hs.URL)
+	t.Setenv("BOATYARD_TOKEN", "tok_123")
 }
 
 func TestUpPlanApplyEnvRun(t *testing.T) {
@@ -51,7 +51,7 @@ func TestUpPlanApplyEnvRun(t *testing.T) {
 	os.MkdirAll(filepath.Join(folder, "node_modules", "x"), 0o755)
 	os.WriteFile(filepath.Join(folder, "node_modules", "x", "big.js"), []byte("nope"), 0o644)
 	os.WriteFile(filepath.Join(folder, ".env"), []byte("SECRET=local"), 0o644)
-	os.WriteFile(filepath.Join(folder, "passify.json"), []byte(`{
+	os.WriteFile(filepath.Join(folder, "boatyard.json"), []byte(`{
 	  "services": {
 	    "db": {"database": {"engine": "postgres", "version": "17"}},
 	    "web": {"image": "nginx:1", "env": {"DATABASE_URL": "${{db.url}}", "GREETING": "hello world"},
@@ -73,7 +73,7 @@ func TestUpPlanApplyEnvRun(t *testing.T) {
 		t.Fatalf("up --plan: %s", errOut.String())
 	}
 
-	run(t, newApp(nil), "stack", "apply", "--no-deploy", "--file", "passify.json")
+	run(t, newApp(nil), "stack", "apply", "--no-deploy", "--file", "boatyard.json")
 	out = run(t, newApp(nil), "env", "pull", "--service", "web", "-")
 	if !strings.Contains(out, `GREETING="hello world"`) || !strings.Contains(out, "DATABASE_URL=postgres://postgres:") {
 		t.Fatalf("env pull: %s", out)
@@ -104,7 +104,7 @@ func TestPackFolder(t *testing.T) {
 		".env.example":        "SECRET=",
 		"logs/a.log":          "log",
 		"docs/keep.log":       "keep",
-		".passifyignore":      "dist/\n/logs\n",
+		".boatyardignore":     "dist/\n/logs\n",
 		".git/config":         "x",
 	} {
 		os.MkdirAll(filepath.Join(root, filepath.Dir(f)), 0o755)
@@ -127,7 +127,7 @@ func TestPackFolder(t *testing.T) {
 		}
 	}
 	sort.Strings(files)
-	want := []string{".passifyignore", "docs/keep.log", "src/app.js"}
+	want := []string{".boatyardignore", "docs/keep.log", "src/app.js"}
 	if strings.Join(files, ",") != strings.Join(want, ",") {
 		t.Fatalf("packed %v, want %v", files, want)
 	}

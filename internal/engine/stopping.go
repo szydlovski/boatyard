@@ -13,11 +13,11 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/store"
 )
 
-// Docker finishes a stop whose caller went away (Passify ended, or the
+// Docker finishes a stop whose caller went away (Boatyard ended, or the
 // operation was cancelled), and until then the container looks like one that
 // just runs. Starting it does nothing, and a moment later it is down.
 
@@ -27,7 +27,7 @@ const stopMargin = 5 * time.Second
 
 // stoppingKey is the setting with the stops under way: container
 // ("server/name") → the seconds it has to exit. Each is written down before
-// Docker is asked, so that the next Passify knows which containers may be on
+// Docker is asked, so that the next Boatyard knows which containers may be on
 // their way down, and waits for no other.
 const stoppingKey = "engine.stopping"
 
@@ -35,12 +35,12 @@ const stoppingKey = "engine.stopping"
 type stops struct {
 	mu     sync.Mutex
 	loaded bool
-	unsure bool // a Passify that wrote down no stops may have run before this one
+	unsure bool // a Boatyard that wrote down no stops may have run before this one
 	asked  map[string]stopAsked
 }
 
 type stopAsked struct {
-	at    time.Time // when, or when this Passify started if that was before
+	at    time.Time // when, or when this Boatyard started if that was before
 	grace int
 }
 
@@ -48,7 +48,7 @@ func (a stopAsked) until() time.Time {
 	return a.at.Add(time.Duration(a.grace)*time.Second + stopMargin)
 }
 
-// loadStops reads what the Passify before this one was stopping. The caller
+// loadStops reads what the Boatyard before this one was stopping. The caller
 // holds stopping.mu.
 func (e *Engine) loadStops(ctx context.Context) {
 	st := &e.stopping
@@ -142,7 +142,7 @@ func (x *Engine) stopKey(name string) string {
 
 // settleStop waits until a container is down for good or can't be in the middle
 // of a stop any more. grace is what it was given to exit, for a stop that an
-// older Passify began; its own when that is longer.
+// older Boatyard began; its own when that is longer.
 func (x *Engine) settleStop(ctx context.Context, name string, grace int) error {
 	return x.waitDown(ctx, name, grace, x.stopUntil)
 }

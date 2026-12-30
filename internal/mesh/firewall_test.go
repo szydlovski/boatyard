@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/tcpfwd"
+	"boatyard/internal/tcpfwd"
 )
 
 func TestFromServer(t *testing.T) {

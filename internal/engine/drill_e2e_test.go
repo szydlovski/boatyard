@@ -13,20 +13,20 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/proxy"
-	"passify/internal/spec"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
 )
 
 // The restore-drill end-to-end test is the release gate: the release
-// workflow runs it (PASSIFY_E2E_DOCKER=1) before anything is published, so
+// workflow runs it (BOATYARD_E2E_DOCKER=1) before anything is published, so
 // no version ships whose backups don't come back. It dumps real databases
 // with each engine's own tools, then drills the dumps exactly as a server
 // does.
 
 func dockerEngine(t *testing.T) *Engine {
 	t.Helper()
-	if os.Getenv("PASSIFY_E2E_DOCKER") == "" {
-		t.Skip("set PASSIFY_E2E_DOCKER=1 to run against Docker")
+	if os.Getenv("BOATYARD_E2E_DOCKER") == "" {
+		t.Skip("set BOATYARD_E2E_DOCKER=1 to run against Docker")
 	}
 	e, st := testEngine(t, Config{})
 	real, err := New(Config{}, st, proxy.New(proxy.Config{}), slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -41,8 +41,8 @@ func dockerEngine(t *testing.T) *Engine {
 // mirror where Docker Hub rate-limits (CI, cloud sandboxes).
 func image(t *testing.T, ref string) {
 	t.Helper()
-	if os.Getenv("PASSIFY_E2E_DOCKER") == "" {
-		t.Skip("set PASSIFY_E2E_DOCKER=1 to run against Docker")
+	if os.Getenv("BOATYARD_E2E_DOCKER") == "" {
+		t.Skip("set BOATYARD_E2E_DOCKER=1 to run against Docker")
 	}
 	if exec.Command("docker", "image", "inspect", ref).Run() == nil {
 		return
@@ -65,7 +65,7 @@ func seed(t *testing.T, d *spec.DB, ready, client, script, dump string) []byte {
 	t.Helper()
 	image(t, d.Image())
 	name := "passify-drill-seed-" + suffix()
-	// Started again when it fails, as Passify's own databases are: now and
+	// Started again when it fails, as Boatyard's own databases are: now and
 	// then MongoDB finds its port still taken by the image's temporary
 	// server.
 	args := []string{"run", "-d", "--name", name, "--network", "none", "--restart", "on-failure:3"}
@@ -204,7 +204,7 @@ CREATE TABLE tags (id INT PRIMARY KEY) ENGINE=InnoDB;
 func TestDrillMongo(t *testing.T) {
 	e := dockerEngine(t)
 	d := &spec.DB{Engine: spec.EngineMongo, Version: "7", Database: "app", User: "admin", Password: "-pw"}
-	// The options Passify uses itself, with a password that looks like one.
+	// The options Boatyard uses itself, with a password that looks like one.
 	auth := strings.NewReplacer(`"$PFY_U"`, "admin", `"$PFY_P"`, "-pw").Replace(mongoAuth)
 	// The image's entrypoint first runs a temporary mongod to create the
 	// root user, then stops it and starts the real one: a ping that

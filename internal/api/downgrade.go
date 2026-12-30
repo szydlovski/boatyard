@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"passify/internal/changelog"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/changelog"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // refuseOlder stops the installation of a version older than the running one
@@ -26,7 +26,7 @@ func (s *Server) refuseOlder(ctx context.Context, ver string) error {
 	case len(lost) > 0:
 		msg += ". " + strings.Join(lost, ". ") + ". Saving one of these services there removes its settings for good"
 	}
-	return errf(409, "older_version", "to install it anyway, add older=1 (passify update --older)", "%s", msg)
+	return errf(409, "older_version", "to install it anyway, add older=1 (boatyard update --older)", "%s", msg)
 }
 
 // lostSettings says what an older version would do differently here, the

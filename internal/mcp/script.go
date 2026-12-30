@@ -11,7 +11,7 @@ import (
 	"github.com/dop251/goja"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"passify/internal/catalog"
+	"boatyard/internal/catalog"
 )
 
 // run_script ("code mode"): one short JavaScript program instead of dozens
@@ -41,7 +41,7 @@ type ScriptResult struct {
 }
 
 // RunScript runs a script against the API through c: the CLI's
-// "passify run". Answers are redacted as they are for agents.
+// "boatyard run". Answers are redacted as they are for agents.
 func RunScript(ctx context.Context, c *Client, script string, timeoutSeconds int, allowDestructive bool) (ScriptResult, error) {
 	t := &tools{c: c, poll: time.Second}
 	return t.run(ctx, scriptIn{Script: script, TimeoutSeconds: timeoutSeconds, AllowDestructive: allowDestructive})

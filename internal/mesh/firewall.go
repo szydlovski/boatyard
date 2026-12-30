@@ -37,7 +37,7 @@ type EgressPolicy struct {
 	Open []string `json:"open,omitempty"`
 }
 
-// FirewallChain is the iptables chain Passify keeps the rules in; Docker's
+// FirewallChain is the iptables chain Boatyard keeps the rules in; Docker's
 // DOCKER-USER chain (or FORWARD, without it) jumps to it.
 const FirewallChain = "PASSIFY-MESH"
 
@@ -104,7 +104,7 @@ func (f *firewall) warn(log *slog.Logger, msg string, err error) {
 	log.Warn(msg, "err", err)
 }
 
-// containerAddrs maps each Passify service to its containers' addresses,
+// containerAddrs maps each Boatyard service to its containers' addresses,
 // and lists the addresses of the open containers.
 func containerAddrs(ctx context.Context, dc *client.Client, openNames []string) (map[string][]string, []string, error) {
 	res, err := dc.ContainerList(ctx, client.ContainerListOptions{Filters: make(client.Filters).Add("label", ServiceLabel)})

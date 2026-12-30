@@ -1,5 +1,5 @@
 // Package tcpfwd publishes container ports as raw TCP on the server.
-// passifyd listens itself and dials the live container for every new
+// boatyard-server listens itself and dials the live container for every new
 // connection, so a deploy switches over without the port ever being
 // released, and IPv4 and IPv6 can use different port numbers (a NAT
 // server forwards only a few high IPv4 ports, but has every IPv6 port).

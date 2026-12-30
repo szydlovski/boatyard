@@ -13,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 // fakeCF is a tiny in-memory Cloudflare: zones, records, comment filters.
@@ -117,7 +117,7 @@ func newManager(t *testing.T) (*Manager, *fakeCF) {
 	t.Cleanup(func() { st.Close() })
 	cf := &fakeCF{token: "cf-token", zones: []Zone{{ID: "z1", Name: "acme.dev", Status: "active"}, {ID: "z2", Name: "dev.acme.dev", Status: "active"}},
 		records: map[string][]Record{
-			// Production, made by hand or another tool: Passify must not touch it.
+			// Production, made by hand or another tool: Boatyard must not touch it.
 			"z1": {{ID: "prod1", Type: "A", Name: "id.acme.dev", Content: "203.0.113.9"}},
 		}}
 	srv := httptest.NewServer(cf)
@@ -217,7 +217,7 @@ func TestConnectAndSync(t *testing.T) {
 		t.Fatalf("changes %+v", ch)
 	}
 
-	// Records from another Passify (another tag) are never removed.
+	// Records from another Boatyard (another tag) are never removed.
 	cf.mu.Lock()
 	cf.records["z2"] = append(cf.records["z2"], Record{ID: "other", Type: "A", Name: "old.dev.acme.dev", Content: "192.0.2.1", Comment: "passify:someoneelse svc_1"})
 	cf.mu.Unlock()
@@ -324,13 +324,13 @@ func TestTunnelOtherAccount(t *testing.T) {
 	ctx := context.Background()
 	cf.zones = []Zone{{ID: "z1", Name: "acme.dev", Status: "active", AccountID: "acc1"},
 		{ID: "z3", Name: "opus.example", Status: "active", AccountID: "acc2"}}
-	// Made by an earlier Passify that didn't check accounts.
+	// Made by an earlier Boatyard that didn't check accounts.
 	c, err := m.AddConnection(ctx, "cloudflare", "cf", "cf-token")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tag, _ := m.Tag(ctx)
-	cf.records["z3"] = []Record{{ID: "old", Type: "CNAME", Name: "cms.opus.example", Content: "tun1.cfargotunnel.com", Proxied: true, Comment: tag + " s2 · managed by Passify (tunnel)"}}
+	cf.records["z3"] = []Record{{ID: "old", Type: "CNAME", Name: "cms.opus.example", Content: "tun1.cfargotunnel.com", Proxied: true, Comment: tag + " s2 · managed by Boatyard (tunnel)"}}
 	if err := m.putJSON(ctx, keyTunnel, Tunnel{ConnectionID: c.ID, AccountID: "acc1", ID: "tun1"}); err != nil {
 		t.Fatal(err)
 	}

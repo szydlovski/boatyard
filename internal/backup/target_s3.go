@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/tailnet"
+	"boatyard/internal/tailnet"
 )
 
 // A small S3 client: enough to put, list, get and delete backups on AWS S3,

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"testing"
 
-	"passify/internal/spec"
+	"boatyard/internal/spec"
 )
 
 func TestGenerateVariables(t *testing.T) {

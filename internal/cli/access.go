@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 // cmdRegistries manages logins for private image registries.
@@ -21,7 +21,7 @@ func (a *app) cmdRegistries(ctx context.Context, c *mcp.Client, args []string) e
 	if err != nil {
 		return err
 	}
-	const use = "usage: passify registries | registries add <host> --username <name> (password or token on stdin) | registries remove <host>"
+	const use = "usage: boatyard registries | registries add <host> --username <name> (password or token on stdin) | registries remove <host>"
 	if len(pos) == 0 {
 		var rs []struct {
 			Host      string    `json:"host"`
@@ -35,7 +35,7 @@ func (a *app) cmdRegistries(ctx context.Context, c *mcp.Client, args []string) e
 			return a.printJSON(rs)
 		}
 		if len(rs) == 0 {
-			fmt.Fprintln(a.out, "No registry logins. Add one: passify registries add ghcr.io --username <name>")
+			fmt.Fprintln(a.out, "No registry logins. Add one: boatyard registries add ghcr.io --username <name>")
 			return nil
 		}
 		w := a.table()
@@ -87,7 +87,7 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 		LastUsed time.Time `json:"lastUsed"`
 		Token    string    `json:"token,omitempty"`
 	}
-	const use = "usage: passify tokens | tokens create <name> <service>… | tokens remove <name or id>"
+	const use = "usage: boatyard tokens | tokens create <name> <service>… | tokens remove <name or id>"
 	var ts []token
 	if len(args) == 0 || args[0] == "remove" || args[0] == "rm" {
 		if err := c.JSON(ctx, "GET", "/deploy-tokens", nil, nil, &ts); err != nil {
@@ -100,7 +100,7 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 			return a.printJSON(ts)
 		}
 		if len(ts) == 0 {
-			fmt.Fprintln(a.out, "No deploy tokens. Make one: passify tokens create \"GitHub Actions\" <service>…")
+			fmt.Fprintln(a.out, "No deploy tokens. Make one: boatyard tokens create \"GitHub Actions\" <service>…")
 			return nil
 		}
 		w := a.table()
@@ -121,7 +121,7 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 		if a.json {
 			return a.printJSON(t)
 		}
-		fmt.Fprintf(a.err, "%s may deploy %s. The token is shown once; save it as PASSIFY_TOKEN where CI runs:\n", t.Name, strings.Join(t.Names, ", "))
+		fmt.Fprintf(a.err, "%s may deploy %s. The token is shown once; save it as BOATYARD_TOKEN where CI runs:\n", t.Name, strings.Join(t.Names, ", "))
 		fmt.Fprintln(a.out, t.Token)
 		return nil
 	case (args[0] == "remove" || args[0] == "rm") && len(args) == 2:
@@ -132,7 +132,7 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 			}
 		}
 		if len(ids) != 1 {
-			return fmt.Errorf("%d deploy tokens are called %s; passify tokens lists them with their ids", len(ids), args[1])
+			return fmt.Errorf("%d deploy tokens are called %s; boatyard tokens lists them with their ids", len(ids), args[1])
 		}
 		if err := c.JSON(ctx, "DELETE", "/deploy-tokens/"+url.PathEscape(ids[0]), nil, nil, nil); err != nil {
 			return err

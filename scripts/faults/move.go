@@ -7,7 +7,7 @@ import (
 )
 
 // killConvert moves a compose stack's database into a service of its own
-// and kills passifyd on the way. Afterwards the stack runs again, on the
+// and kills boatyard-server on the way. Afterwards the stack runs again, on the
 // old database or the new one, with all rows, and the move can be done.
 func killConvert(l *lab) error {
 	if err := l.project(); err != nil {
@@ -132,7 +132,7 @@ docker exec "$c" psql -tA -h 127.0.0.1 -U app -d app -c `
 			return err
 		}
 		if !l.back(when) {
-			return fmt.Errorf("Passify doesn't start again")
+			return fmt.Errorf("Boatyard doesn't start again")
 		}
 		l.ended(when, op)
 		l.serves(when, id, 90*time.Second, l.says(host(i+1), "here."))

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"passify/scripts/internal/testserver"
+	"boatyard/scripts/internal/testserver"
 )
 
-// These cases fill the disk that Docker and Passify share, as most servers
+// These cases fill the disk that Docker and Boatyard share, as most servers
 // have it, once completely and then with a little left, so that the work
 // starts and runs out half way.
 
@@ -88,12 +88,12 @@ func (l *lab) try(start func() (string, error), limit time.Duration) (string, er
 	return op, err
 }
 
-// sites is the project of the sites: it follows a passify.json, and the
+// sites is the project of the sites: it follows a boatyard.json, and the
 // rest is made by hand.
 const sites = "sites"
 
 // upload deploys a site of one page and some megabytes that don't compress,
-// as people do it: with passify up.
+// as people do it: with boatyard up.
 func (l *lab) upload(name, server, text string, mb int) error {
 	dir, err := os.MkdirTemp("", "site")
 	if err != nil {
@@ -114,7 +114,7 @@ func (l *lab) upload(name, server, text string, mb int) error {
 	if err := os.Mkdir(filepath.Join(dir, "site"), 0o755); err != nil {
 		return err
 	}
-	for f, b := range map[string][]byte{"passify.json": stack, "site/index.html": []byte(text), "site/blob": blob} {
+	for f, b := range map[string][]byte{"boatyard.json": stack, "site/index.html": []byte(text), "site/blob": blob} {
 		if err := os.WriteFile(filepath.Join(dir, f), b, 0o644); err != nil {
 			return err
 		}
@@ -123,10 +123,10 @@ func (l *lab) upload(name, server, text string, mb int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, l.cli, "up", dir, "--project", sites, "--env", "production")
-	cmd.Env = append(os.Environ(), "HOME="+dir, "PASSIFY_SERVER="+l.URL, "PASSIFY_TOKEN="+l.Token, "NO_PROXY="+l.IP, "no_proxy="+l.IP)
+	cmd.Env = append(os.Environ(), "HOME="+dir, "BOATYARD_SERVER="+l.URL, "BOATYARD_TOKEN="+l.Token, "NO_PROXY="+l.IP, "no_proxy="+l.IP)
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		return fmt.Errorf("passify up is still running after %s: %s", limit, testserver.Tail(string(out), 400))
+		return fmt.Errorf("boatyard up is still running after %s: %s", limit, testserver.Tail(string(out), 400))
 	}
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, testserver.Tail(string(out), 400))
@@ -151,7 +151,7 @@ func (l *lab) addSite(name, server, text string, mb int) (string, error) {
 			return s.ID, nil
 		}
 	}
-	return "", fmt.Errorf("passify up made no service %s", name)
+	return "", fmt.Errorf("boatyard up made no service %s", name)
 }
 
 // settled checks, once there is space again, that nothing is shown as running
@@ -231,7 +231,7 @@ func fullDeploy(l *lab) error {
 		l.failed("an upload of a 20 MB site "+when, l.upload("site", "main", next, 20))
 		up(when+", after an upload of the site", 20*time.Second)
 		if now, err := l.restarts(); err != nil || now != pid {
-			l.problem("%s: Passify itself went down (%v)", when, err)
+			l.problem("%s: Boatyard itself went down (%v)", when, err)
 			pid = now
 		}
 		if err := l.empty("main"); err != nil {
@@ -303,7 +303,7 @@ func fullBackup(l *lab) error {
 			if err != nil {
 				l.problem("%s: the next %s backup fails: %v", when, kind, err)
 			}
-			if out, err := l.Sh("main", `cd /data/backups 2>/dev/null && find . \( -name '*.tmp' -o -name '*.part*' -o -name '*partial*' -o -name '.snap-*' \) | head; ls -d /tmp/passify-* 2>/dev/null; true`); err == nil && strings.TrimSpace(out) != "" {
+			if out, err := l.Sh("main", `cd /data/backups 2>/dev/null && find . \( -name '*.tmp' -o -name '*.part*' -o -name '*partial*' -o -name '.snap-*' \) | head; ls -d /tmp/boatyard-* 2>/dev/null; true`); err == nil && strings.TrimSpace(out) != "" {
 				l.problem("%s: unfinished files stay: %s", when, strings.Join(strings.Fields(out), " "))
 			}
 		}

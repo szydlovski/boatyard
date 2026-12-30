@@ -102,7 +102,7 @@ func TestUploadStaysInItsFolder(t *testing.T) {
 	if _, err := e.UploadFile(id, "missing"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing file: %v", err)
 	}
-	if _, err := e.UploadFile("../../passify", "x"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := e.UploadFile("../../boatyard", "x"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("id outside uploads: %v", err)
 	}
 }
@@ -171,8 +171,8 @@ func TestPlainFilesAndStackFiles(t *testing.T) {
 		t.Fatal("empty folder is a finished site")
 	}
 	_ = os.WriteFile(filepath.Join(dir, "index.html"), []byte("<h1>"), 0o644)
-	_ = os.WriteFile(filepath.Join(dir, "passify.json"), []byte("{}"), 0o644)
-	_ = os.WriteFile(filepath.Join(dir, ".passifyignore"), []byte("x"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "boatyard.json"), []byte("{}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, ".boatyardignore"), []byte("x"), 0o644)
 	if !plainFiles(dir) {
 		t.Fatal("index.html alone needs no build")
 	}

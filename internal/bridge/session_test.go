@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/oidc"
+	"boatyard/internal/oidc"
 )
 
 // Every address that works without signing in, on purpose.

@@ -1,7 +1,7 @@
 // Package wildcard gets the platform domain's wildcard certificate from an
 // ACME CA (Let's Encrypt) with a DNS-01 challenge, written through the DNS
-// connection Passify already has. A wildcard certificate can only be had
-// through DNS-01, and doing it here keeps the stock Caddy image: Passify
+// connection Boatyard already has. A wildcard certificate can only be had
+// through DNS-01, and doing it here keeps the stock Caddy image: Boatyard
 // hands Caddy the finished certificate.
 package wildcard
 
@@ -23,9 +23,9 @@ import (
 
 	"golang.org/x/crypto/acme"
 
-	"passify/internal/dns"
-	"passify/internal/engine"
-	"passify/internal/store"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
+	"boatyard/internal/store"
 )
 
 const keyAccount = "platform.acmeAccount"
@@ -300,7 +300,7 @@ func (i *Issuer) obtain(ctx context.Context, name string) (engine.PlatformCert, 
 	if dir == "" {
 		dir = acme.LetsEncryptURL
 	}
-	cl := &acme.Client{Key: key, DirectoryURL: dir, UserAgent: "passify", HTTPClient: i.HTTPClient}
+	cl := &acme.Client{Key: key, DirectoryURL: dir, UserAgent: "boatyard", HTTPClient: i.HTTPClient}
 	acct := &acme.Account{}
 	if i.Email != "" {
 		acct.Contact = []string{"mailto:" + i.Email}

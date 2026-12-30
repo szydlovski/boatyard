@@ -1,10 +1,10 @@
 // Opens pages of the panel in a real browser and prints, as JSON, how long
 // each took to show something and to show its content. main.go runs it:
-//   PASSIFY_SERVER=… PASSIFY_TOKEN=… node panel.mjs <project> <service> <times>
+//   BOATYARD_SERVER=… BOATYARD_TOKEN=… node panel.mjs <project> <service> <times>
 import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
 
-const base = process.env.PASSIFY_SERVER, token = process.env.PASSIFY_TOKEN;
+const base = process.env.BOATYARD_SERVER, token = process.env.BOATYARD_TOKEN;
 const [project, service, times] = process.argv.slice(2);
 
 function playwright() {

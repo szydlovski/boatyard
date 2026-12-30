@@ -6,19 +6,19 @@ description: Add machines as agents, place services on them, and connect everyth
 Other machines run the same binary as an **agent**. **Settings → Servers & updates → Add server** prints a one-line install:
 
 ```sh
-curl -fsSL https://passify.example.com/install.sh \
-  | sudo bash -s -- --agent https://passify.example.com pfs_…
+curl -fsSL https://boatyard.example.com/install.sh \
+  | sudo bash -s -- --agent https://boatyard.example.com pfs_…
 ```
 
-It installs `passifyd` from your Passify (same version) as `passify-agent.service`. The plain command is `passifyd agent -server … -token …`. Agents need root, Docker and `ip` (iproute2), and they update themselves to follow the main server.
+It installs `boatyard-server` from your Boatyard (same version) as `boatyard-agent.service`. The plain command is `boatyard-server agent -server … -token …`. Agents need root, Docker and `ip` (iproute2), and they update themselves to follow the main server.
 
-An agent reports CPU, memory, disks, network and what its Passify containers use every 15 seconds, and joins a WireGuard mesh with the main server and every other agent.
+An agent reports CPU, memory, disks, network and what its Boatyard containers use every 15 seconds, and joins a WireGuard mesh with the main server and every other agent.
 
 The main server reports on itself the same way. It alone keeps the figures, checks them against the [alert rules](/docs/alerts/) and notices when a server goes quiet. An agent that can't reach it keeps about an hour of samples and sends them later: they fill in the charts, but raise no late alerts.
 
 ## Placement
 
-A service's **Settings → Server** (or `"server": "<name>"` in its spec or `passify.json`, or `passify move <service> <server>`) runs any service there: an app, worker, database, bucket, static site or compose stack.
+A service's **Settings → Server** (or `"server": "<name>"` in its spec or `boatyard.json`, or `boatyard move <service> <server>`) runs any service there: an app, worker, database, bucket, static site or compose stack.
 
 The main server still builds images (they reach the other server through a registry only the mesh can pull from) and still serves every domain: Caddy sends the traffic over the mesh. Logs, the terminal, metrics, cron jobs, pre-deploy commands, backups and restores work the same on every server.
 
@@ -27,7 +27,7 @@ The main server still builds images (they reach the other server through a regis
 
 ## Names work across servers
 
-Every service gets its own address in the mesh (`10.209.<server>.<n>`), and its server relays that address's ports to the live container: the ports Passify knows (domains, TCP ports, the health port, database and bucket ports, what the image exposes) and every TCP port the container listens on, found every few seconds. So `db:5432` or `${{db.url}}` reaches a database on another server unchanged, and so does an internal API on a port nobody declared. When a service moves to another server, redeploy the services that call it by name; the deploy log lists them.
+Every service gets its own address in the mesh (`10.209.<server>.<n>`), and its server relays that address's ports to the live container: the ports Boatyard knows (domains, TCP ports, the health port, database and bucket ports, what the image exposes) and every TCP port the container listens on, found every few seconds. So `db:5432` or `${{db.url}}` reaches a database on another server unchanged, and so does an internal API on a port nobody declared. When a service moves to another server, redeploy the services that call it by name; the deploy log lists them.
 
 - **Shared Postgres** runs on the main server and has its own mesh address, so `${{db.url}}` (`shared-postgres.internal`) works from apps on every server.
 - A **compose stack** answers from other servers as `<stack>-<service>` (and `<stack>` when it has one service, or one named like it) for the services its domains and TCP ports target, on those ports only. Within a stack and on its own server every name and port works as usual.
@@ -38,27 +38,27 @@ Every service gets its own address in the mesh (`10.209.<server>.<n>`), and its 
 
 Any service moves with a redeploy: it starts on the new server, traffic switches, and the old copy is removed (a compose stack is taken down there).
 
-An ordinary move copies nothing: a database starts empty, and volumes, bucket files and folders a stack wrote stay on the old server. The review dialog, the MCP plan (`warnings`) and `passify move` say what stays behind before anything happens; `passify move` needs `--yes` then. To take the data along, [move the service with its data](/docs/move-with-data/).
+An ordinary move copies nothing: a database starts empty, and volumes, bucket files and folders a stack wrote stay on the old server. The review dialog, the MCP plan (`warnings`) and `boatyard move` say what stays behind before anything happens; `boatyard move` needs `--yes` then. To take the data along, [move the service with its data](/docs/move-with-data/).
 
 ## When a server can't be reached
 
 **Settings → Servers & updates** says so, and the rest of the panel keeps working. Services there can be deleted; what is left on the server is cleaned up when it answers again. An [alert](/docs/alerts/) tells you after two minutes, unless you turned it off. A server can't be removed while something still runs on it.
 
-If the link drops in the middle of a deploy, the deploy fails. When the server answers again, Passify runs a short **clean up**: the version that served before runs again, and what the failed deploy started is removed. A service with data never has two containers at work: before one starts, Passify asks the server which others run and stops them.
+If the link drops in the middle of a deploy, the deploy fails. When the server answers again, Boatyard runs a short **clean up**: the version that served before runs again, and what the failed deploy started is removed. A service with data never has two containers at work: before one starts, Boatyard asks the server which others run and stops them.
 
 ## Renaming servers
 
-**Rename…** on a server's page (or `passify machines rename <old> <new>`, or the `servers.rename` operation) changes its name. It has to wait while a service moves from or to that server with its data. Every revision of every service placed there follows the new name, so nothing moves or redeploys. A `passify.json` that names the server needs the new name too: Passify warns when one does. Renaming the main server only changes how it is shown.
+**Rename…** on a server's page (or `boatyard machines rename <old> <new>`, or the `servers.rename` operation) changes its name. It has to wait while a service moves from or to that server with its data. Every revision of every service placed there follows the new name, so nothing moves or redeploys. A `boatyard.json` that names the server needs the new name too: Boatyard warns when one does. Renaming the main server only changes how it is shown.
 
 ## The mesh
 
-The mesh is `10.209.0.0/16` on interface `passify0`, using the kernel's WireGuard when there is one and WireGuard built into passifyd otherwise.
+The mesh is `10.209.0.0/16` on interface `passify0`, using the kernel's WireGuard when there is one and WireGuard built into boatyard-server otherwise.
 
 - Each server's **Mesh** card sets its UDP port (default 51820) and the `host:port` others send to over IPv4 and IPv6. Empty ones are detected.
 - **Behind NAT**, enter the public address and the forwarded UDP port. One reachable side is enough: a server behind NAT calls out and keeps the tunnel open. Servers with IPv6 talk over IPv6.
-- **Behind the same NAT** (say, two VMs on one PC or servers in one office), servers send to each other's private LAN address instead of the shared public one, which most routers don't loop back inside. Passify spots this when an agent's reports come from the main server's own public address.
-- Where iptables is present, Passify adds `INPUT` rules for the WireGuard port and for traffic on `passify0`, so a default-deny firewall such as ufw doesn't cut the mesh. A cloud provider's firewall still needs the UDP port opened by hand.
+- **Behind the same NAT** (say, two VMs on one PC or servers in one office), servers send to each other's private LAN address instead of the shared public one, which most routers don't loop back inside. Boatyard spots this when an agent's reports come from the main server's own public address.
+- Where iptables is present, Boatyard adds `INPUT` rules for the WireGuard port and for traffic on `passify0`, so a default-deny firewall such as ufw doesn't cut the mesh. A cloud provider's firewall still needs the UDP port opened by hand.
 - The agent's control API listens only on its mesh address and needs a key only the main server has.
-- `PASSIFY_MESH=off` turns it all off.
+- `BOATYARD_MESH=off` turns it all off.
 
-`passify machines` lists servers from the CLI.
+`boatyard machines` lists servers from the CLI.

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // ---- event hub ----
@@ -71,8 +71,8 @@ func (e *BusyError) Error() string {
 	return fmt.Sprintf("service is busy with %s (%s)", e.Op.ID, e.Op.Kind)
 }
 
-// ErrClosed is returned while Passify is about to restart.
-var ErrClosed = errors.New("Passify is restarting for an update; try again in a minute")
+// ErrClosed is returned while Boatyard is about to restart.
+var ErrClosed = errors.New("Boatyard is restarting for an update; try again in a minute")
 
 type Job func(ctx context.Context, r *Reporter) error
 
@@ -95,7 +95,7 @@ type Runner struct {
 }
 
 // Close waits until no operation runs and lets none start from then on: the
-// caller ends Passify. When ctx ends first, nothing has changed.
+// caller ends Boatyard. When ctx ends first, nothing has changed.
 func (r *Runner) Close(ctx context.Context) error {
 	for {
 		r.mu.Lock()
@@ -115,7 +115,7 @@ func (r *Runner) Close(ctx context.Context) error {
 	}
 }
 
-// Stop lets no operation start from now on: Passify is ending.
+// Stop lets no operation start from now on: Boatyard is ending.
 func (r *Runner) Stop() {
 	r.mu.Lock()
 	r.closed = true
@@ -174,7 +174,7 @@ type Request struct {
 	// Lock is what the operation holds while it runs; default ServiceID.
 	// Cron job runs lock the job, so they never block a deploy.
 	Lock string
-	// Brief operations are Passify's own tidying: another one for the
+	// Brief operations are Boatyard's own tidying: another one for the
 	// same service waits a moment for them instead of being refused.
 	Brief bool
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/store"
+	"boatyard/internal/store"
 )
 
 // TestProviderGrantsEndWithProviderAccess: an app (or CLI token) approved by a

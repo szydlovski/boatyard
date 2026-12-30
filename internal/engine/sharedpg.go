@@ -14,13 +14,13 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/secret"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/secret"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
-// Shared databases live on one Postgres server Passify runs for the whole
+// Shared databases live on one Postgres server Boatyard runs for the whole
 // instance, on the main server. Each shared database service gets its own
 // database and login there, owned by that login and closed to everyone
 // else, with a cap on its connections. The server joins every environment

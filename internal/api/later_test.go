@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/fleet"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/fleet"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // hold keeps a service busy, as a deploy under way does, until release.
@@ -119,7 +119,7 @@ func TestApplyWhileBusyDeploysLater(t *testing.T) {
 	}
 }
 
-// Passify ending loses no waiting deploy, and starts none any more.
+// Boatyard ending loses no waiting deploy, and starts none any more.
 func TestWaitingDeploySurvivesRestart(t *testing.T) {
 	f := fullServer(t)
 	id := deployedService(t, f, "web", map[string]any{"kind": "app", "image": "nginx:1"})
@@ -138,7 +138,7 @@ func TestWaitingDeploySurvivesRestart(t *testing.T) {
 	}
 	select {
 	case <-ch:
-		t.Fatal("started while Passify ends")
+		t.Fatal("started while Boatyard ends")
 	default:
 	}
 	f.runner.Reopen() // the next start

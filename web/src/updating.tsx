@@ -1,6 +1,6 @@
-// While Passify replaces itself the panel shows one dark screen that says
+// While Boatyard replaces itself the panel shows one dark screen that says
 // "Updating…" instead of disconnect toasts and half-failed views. It waits
-// for a passifyd that started after the update was sent, then reloads the
+// for a boatyard-server that started after the update was sent, then reloads the
 // page so the new version's panel loads too.
 import type { VersionNote } from "./api";
 import { VersionNotes } from "./notes";
@@ -33,7 +33,7 @@ function set(p: Pending) {
   subs.forEach((f) => f());
 }
 
-// startUpdating covers the panel until a passifyd that started after
+// startUpdating covers the panel until a boatyard-server that started after
 // `since` (the old process's startedAt) answers. The notes, when there are
 // any, are something to read meanwhile.
 export function startUpdating(since: string, notes?: VersionNote[]) {
@@ -45,7 +45,7 @@ export function isUpdating() {
 }
 
 // back asks the server whether the new process is up. Anything but a
-// network error or a proxy's 5xx means passifyd answers; a 401 still means
+// network error or a proxy's 5xx means boatyard-server answers; a 401 still means
 // it's up (the reload shows the sign-in screen).
 async function back(since: string): Promise<boolean> {
   try {

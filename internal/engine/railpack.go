@@ -17,14 +17,14 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
 )
 
 // Railpack (github.com/railwayapp/railpack) turns a repository without a
 // Dockerfile into an image: `railpack prepare` detects the language and
 // writes a build plan, and Railpack's BuildKit frontend builds that plan
-// with the docker build Passify already uses. Both come from one pinned
+// with the docker build Boatyard already uses. Both come from one pinned
 // image, so the server needs nothing installed and plan and frontend
 // always match.
 const (
@@ -35,7 +35,7 @@ const (
 	LabelBuilder = "dev.passify.builder"
 )
 
-// railpackInfo is the part of `railpack prepare --info-out` Passify reads.
+// railpackInfo is the part of `railpack prepare --info-out` Boatyard reads.
 type railpackInfo struct {
 	Success           bool              `json:"success"`
 	DetectedProviders []string          `json:"detectedProviders"`
@@ -47,7 +47,7 @@ type railpackInfo struct {
 func (i railpackInfo) StaticDir() string { return i.Metadata["staticOutputDir"] }
 
 // OnlyFiles reports a site that needs no build at all: Railpack's
-// staticfile provider only installs a web server, which Passify has.
+// staticfile provider only installs a web server, which Boatyard has.
 func (i railpackInfo) OnlyFiles() bool {
 	return len(i.DetectedProviders) == 1 && i.DetectedProviders[0] == "staticfile"
 }
@@ -186,7 +186,7 @@ func (e *Engine) railpackBuild(ctx context.Context, rep *ops.Reporter, appDir, w
 	}
 	if !bytes.Equal(own, raw) {
 		// Beside Railpack's own, which belongs to its container's root: a
-		// Passify that doesn't run as root can read that, not change it.
+		// Boatyard that doesn't run as root can read that, not change it.
 		plan = filepath.Join(work, "steady.json")
 		if err := os.WriteFile(plan, own, 0o600); err != nil {
 			return err

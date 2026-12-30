@@ -1,4 +1,4 @@
-// Updates a real Passify in the panel and checks the release notes on the way:
+// Updates a real Boatyard in the panel and checks the release notes on the way:
 // a fake GitHub offers 2.0.0 to a server on 1.7.0, so the update page must
 // show 2.0.0, 1.9.0 and 1.8.0, the update screen too, and "What's new"
 // exactly once afterwards.
@@ -6,9 +6,9 @@
 //   (cd web && pnpm run build) && node scripts/panel-check/update.mjs
 //
 // It needs Docker and Playwright, and builds two versions of this checkout.
-// Run it where no other Passify runs: they would share the proxy container,
+// Run it where no other Boatyard runs: they would share the proxy container,
 // which this removes at the end.
-// PASSIFY_OLD=<passifyd 1.6.4> updates that build instead, with the CLI.
+// BOATYARD_OLD=<boatyard-server 1.6.4> updates that build instead, with the CLI.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -24,15 +24,15 @@ const { chromium } = (() => {
   return createRequire(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim() + "/")("playwright");
 })();
 if (execFileSync("docker", ["ps", "-aq", "-f", "name=^passify-caddy$"], { encoding: "utf8" }).trim()) {
-  console.error("a Passify already runs here (container passify-caddy); use another machine");
+  console.error("a Boatyard already runs here (container passify-caddy); use another machine");
   process.exit(2);
 }
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "passify-update-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "boatyard-update-"));
 const shots = process.env.SHOTS; // a folder for screenshots
 const base = "http://127.0.0.1:7191";
 const long = "- **Many things.** " + "A long line of notes. ".repeat(400) + "The very end.";
 const notes = { "2.0.0": long, "1.9.0": "- Nine <img src=x onerror=alert(1)>.", "1.8.0": "- Eight.", "1.7.0": "- Seven." };
-const old = process.env.PASSIFY_OLD;
+const old = process.env.BOATYARD_OLD;
 
 let failed = 0;
 const ok = (good, what) => { console.log(good ? "ok  " : "FAIL", what); if (!good) failed++; };
@@ -44,26 +44,26 @@ const until = async (what, f, ms = 60_000) => {
   throw new Error("waited too long for " + what);
 };
 
-// build makes a passifyd of this checkout with another version and changelog.
+// build makes a boatyard-server of this checkout with another version and changelog.
 function build(version) {
-  const log = path.join(dir, version + ".md"), overlay = path.join(dir, version + ".json"), out = path.join(dir, "passifyd-" + version);
+  const log = path.join(dir, version + ".md"), overlay = path.join(dir, version + ".json"), out = path.join(dir, "boatyard-server-" + version);
   const mine = Object.keys(notes).filter((v) => v <= version);
   fs.writeFileSync(log, "# What's new\n\n" + mine.map((v) => `## ${v} (2026-01-02)\n\n${notes[v]}\n`).join("\n"));
   fs.writeFileSync(overlay, JSON.stringify({ Replace: { [path.join(root, "CHANGELOG.md")]: log } }));
-  execFileSync("go", ["build", "-overlay", overlay, "-tags", "embedpanel", "-ldflags", "-X main.version=" + version, "-o", out, "./cmd/passifyd"], { cwd: root, stdio: "inherit" });
+  execFileSync("go", ["build", "-overlay", overlay, "-tags", "embedpanel", "-ldflags", "-X main.version=" + version, "-o", out, "./cmd/boatyard-server"], { cwd: root, stdio: "inherit" });
   return out;
 }
 
 const next = build("2.0.0");
-const exe = path.join(dir, "passifyd");
+const exe = path.join(dir, "boatyard-server");
 fs.copyFileSync(old ?? build("1.7.0"), exe);
 fs.chmodSync(exe, 0o755);
-const cli = path.join(dir, "passify");
-execFileSync("go", ["build", "-o", cli, "./cmd/passify"], { cwd: root, stdio: "inherit" });
+const cli = path.join(dir, "boatyard");
+execFileSync("go", ["build", "-o", cli, "./cmd/boatyard"], { cwd: root, stdio: "inherit" });
 
-const bin = fs.readFileSync(next), arch = { x64: "amd64", arm64: "arm64" }[process.arch], asset = "passifyd-linux-" + arch;
+const bin = fs.readFileSync(next), arch = { x64: "amd64", arm64: "arm64" }[process.arch], asset = "boatyard-server-linux-" + arch;
 const sum = createHash("sha256").update(bin).digest("hex") + "  " + asset + "\n";
-const release = (v) => ({ tag_name: "v" + v, name: "Passify " + v, html_url: "https://github.com/x/y/releases/v" + v, published_at: "2026-01-02T00:00:00Z", body: notes[v],
+const release = (v) => ({ tag_name: "v" + v, name: "Boatyard " + v, html_url: "https://github.com/x/y/releases/v" + v, published_at: "2026-01-02T00:00:00Z", body: notes[v],
   assets: [{ id: 1, name: asset, size: bin.length }, { id: 2, name: asset + ".sha256", size: sum.length }] });
 const github = http.createServer((q, r) => {
   const p = q.url.split("?")[0];
@@ -79,7 +79,7 @@ await new Promise((r) => github.once("listening", r));
 // The part of systemd that matters: start it again when it exits.
 let child, stop = false;
 const output = fs.openSync(path.join(dir, "log"), "a");
-const env = { ...process.env, PASSIFY_DATA: path.join(dir, "data"), PASSIFY_LISTEN: "127.0.0.1:7191", PASSIFY_MESH: "off", PASSIFY_GITHUB_API: `http://127.0.0.1:${github.address().port}`, INVOCATION_ID: "test" };
+const env = { ...process.env, BOATYARD_DATA: path.join(dir, "data"), BOATYARD_LISTEN: "127.0.0.1:7191", BOATYARD_MESH: "off", BOATYARD_GITHUB_API: `http://127.0.0.1:${github.address().port}`, INVOCATION_ID: "test" };
 const start = () => {
   child = spawn(exe, [], { env, stdio: ["ignore", output, output] });
   child.on("exit", () => { if (!stop) setTimeout(start, 1500); });
@@ -88,11 +88,11 @@ start();
 
 let browser;
 try {
-  await until("passifyd", async () => (await fetch(base + "/api/v1/auth/session")).ok);
+  await until("boatyard-server", async () => (await fetch(base + "/api/v1/auth/session")).ok);
   const token = fs.readFileSync(path.join(dir, "data/api-token"), "utf8").trim();
   const get = async (p) => (await fetch(base + "/api/v1" + p, { headers: { Authorization: "Bearer " + token } })).json();
   // Not the Sync one: the fake GitHub answers from this process.
-  const passify = async (...args) => (await promisify(execFile)(cli, args, { env: { ...process.env, PASSIFY_SERVER: base, PASSIFY_TOKEN: token } })).stdout;
+  const boatyard = async (...args) => (await promisify(execFile)(cli, args, { env: { ...process.env, BOATYARD_SERVER: base, BOATYARD_TOKEN: token } })).stdout;
   browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.request.post(base + "/api/v1/auth/login", { data: { secret: token } });
@@ -103,8 +103,8 @@ try {
 
   if (old) {
     const was = (await get("/system")).version;
-    ok((await passify("update", "--check")).includes("What's new in 2.0.0"), `${was}: the CLI shows the new version's notes`);
-    ok((await passify("update")).includes("Passify 2.0.0 is running."), `${was} updates to 2.0.0`);
+    ok((await boatyard("update", "--check")).includes("What's new in 2.0.0"), `${was}: the CLI shows the new version's notes`);
+    ok((await boatyard("update")).includes("Boatyard 2.0.0 is running."), `${was} updates to 2.0.0`);
     await page.goto(base);
   } else {
     await page.goto(base + "/update");
@@ -114,15 +114,15 @@ try {
     ok((await page.locator(".update-hero").innerText()).includes("The very end."), "long notes aren't cut");
     ok(await page.locator(".update-hero img").count() === 0, "HTML in notes stays text");
     await shot("1-before");
-    const out = await passify("update", "--check");
+    const out = await boatyard("update", "--check");
     ok(["2.0.0", "1.9.0", "1.8.0"].every((v) => out.includes("What's new in " + v)) && out.includes("The very end."), "the CLI shows the same");
     await page.getByRole("button", { name: "Update to 2.0.0" }).click();
     await page.getByRole("button", { name: "Update and restart" }).click();
     await page.locator(".updating-screen").waitFor({ timeout: 60_000 });
-    ok(await versions(".updating-screen") === "2.0.0 1.9.0 1.8.0", "the update screen shows them while Passify restarts");
+    ok(await versions(".updating-screen") === "2.0.0 1.9.0 1.8.0", "the update screen shows them while Boatyard restarts");
     await shot("2-during");
   }
-  const news = page.locator("[role=dialog]", { hasText: "What's new in Passify 2.0.0" });
+  const news = page.locator("[role=dialog]", { hasText: "What's new in Boatyard 2.0.0" });
   await news.waitFor({ timeout: 90_000 });
   ok((await get("/system")).version === "2.0.0", "2.0.0 runs");
   ok(await versions("[role=dialog]") === (old ? "2.0.0 1.9.0 1.8.0 1.7.0" : "2.0.0 1.9.0 1.8.0"), "What's new has every version since the old one");

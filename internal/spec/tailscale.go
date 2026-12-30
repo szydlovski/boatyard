@@ -21,7 +21,7 @@ type Tailscale struct {
 	// Domains are the owner's own names for it that only open there. They
 	// lead to this server's device, so the service needs none of its own.
 	// They are kept apart from the service's public domains: whatever
-	// doesn't know of them, an older Passify too, opens nothing to the
+	// doesn't know of them, an older Boatyard too, opens nothing to the
 	// internet.
 	Domains []PrivateDomain `json:"domains,omitempty"`
 	// Reach are devices there the service may connect to, each with a port:

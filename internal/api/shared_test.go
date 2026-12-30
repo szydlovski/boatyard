@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/stack"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/stack"
 )
 
 func TestSharedDatabaseSpec(t *testing.T) {
@@ -36,7 +36,7 @@ func TestSharedDatabaseSpec(t *testing.T) {
 	prod, _ := s.loadService(ctx, "shop.production.db")
 	dev, _ := s.loadService(ctx, "shop.development.db")
 	d := prod.Spec.Database
-	// Passify names it, whatever was asked, uniquely per service.
+	// Boatyard names it, whatever was asked, uniquely per service.
 	if !strings.HasPrefix(d.Database, "db_") || d.User != d.Database || d.Database == dev.Spec.Database.Database {
 		t.Fatalf("names: %+v / %+v", d, dev.Spec.Database)
 	}
@@ -72,7 +72,7 @@ func TestSharedDatabaseSpec(t *testing.T) {
 			t.Fatalf("%s: %d", bad, code)
 		}
 	}
-	// A stack file leaves out what Passify picks.
+	// A stack file leaves out what Boatyard picks.
 	f, _ := stack.Export("shop", []stack.Named{{Name: "db", Spec: prod.Spec}}, nil)
 	raw := string(f.Services["db"])
 	if strings.Contains(raw, d.Database) || !strings.Contains(raw, `"shared":true`) {

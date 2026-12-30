@@ -9,15 +9,15 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"passify/internal/engine"
-	"passify/internal/proxy"
-	"passify/internal/store"
+	"boatyard/internal/engine"
+	"boatyard/internal/proxy"
+	"boatyard/internal/store"
 )
 
 // Previews sit behind protection and wake on demand, both through
-// passifyd: the proxy asks /__passify/check on the preview's own host
+// boatyard-server: the proxy asks /__passify/check on the preview's own host
 // before every request (forward auth, see gate.go), and sends a sleeping
-// preview's traffic to passifyd, which starts it and shows a short "waking
+// preview's traffic to boatyard-server, which starts it and shows a short "waking
 // up" page.
 
 const (
@@ -27,7 +27,7 @@ const (
 )
 
 // PreviewRouteID marks the routes that send /__passify on previews and
-// protected domains to passifyd.
+// protected domains to boatyard-server.
 const PreviewRouteID = "passify-preview"
 
 // previewHost is what the routes say about one preview host.
@@ -95,7 +95,7 @@ func (s *Server) previewRoutes(ctx context.Context, routes []proxy.Route) []prox
 		r.AccessLog = true
 		protected := cfg.Protection == "signin" || cfg.Protection == "password"
 		if up == "" {
-			// passifyd can't be reached by the proxy: no waking, and a
+			// boatyard-server can't be reached by the proxy: no waking, and a
 			// protected preview stays shut.
 			if protected {
 				r.Handle = proxy.Refuse()
@@ -188,7 +188,7 @@ func (s *Server) previewWaking(w http.ResponseWriter, r *http.Request, ph previe
 }
 
 const previewPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>%s · Passify</title><style>
+<title>%s · Boatyard</title><style>
 body{font-family:system-ui,-apple-system,sans-serif;background:#0f1115;color:#e6e8ee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
 main{max-width:380px;padding:32px;text-align:center}h1{font-size:20px;margin:16px 0 8px}p{color:#a0a6b4;line-height:1.5}
 input{width:100%%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #2c313c;background:#171a21;color:#e6e8ee;font-size:15px;margin:8px 0}

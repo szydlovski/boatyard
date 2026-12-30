@@ -27,7 +27,7 @@ func (s *Server) enableTunnel(w http.ResponseWriter, r *http.Request) error {
 	}
 	if req.Name == "" {
 		host, _ := os.Hostname()
-		req.Name = "passify-" + host
+		req.Name = "boatyard-" + host
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()

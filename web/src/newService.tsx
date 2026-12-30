@@ -215,7 +215,7 @@ export function NewServiceDialog({ project, environment, onClose, onCreated, onT
           inputs[h.name] = h.description ?? "";
         }
       }
-      // Past the passify.json notice, creating this one service is a choice.
+      // Past the boatyard.json notice, creating this one service is a choice.
       const res = await api.createService({ project, environment, name, spec: sp, deploy: true, inputs, ignoreStackFile: !!det?.stack });
       qc.invalidateQueries();
       onClose();
@@ -300,7 +300,7 @@ export function NewServiceDialog({ project, environment, onClose, onCreated, onT
           ) : null}
           {det?.stack && (src === "github" || src === "static" || src === "worker") && (
             <div className="notice">
-              <div className="notice-title">This repository describes its services in passify.json</div>
+              <div className="notice-title">This repository describes its services in boatyard.json</div>
               <span className="muted" style={{ fontSize: 13 }}>
                 Follow it and {environment} gets every service the file names, kept in step on each push. The file then manages {environment}: its services change in the file, not here.
                 {" "}Create and deploy makes just this one service by hand instead.
@@ -310,12 +310,12 @@ export function NewServiceDialog({ project, environment, onClose, onCreated, onT
                   try {
                     await api.linkStack(project, environment, { repo: det.repo, branch: det.branch });
                     await qc.invalidateQueries({ queryKey: ["project", project] });
-                    toast({ title: "Following passify.json", body: "Review and apply it above the services." });
+                    toast({ title: "Following boatyard.json", body: "Review and apply it above the services." });
                     onClose();
                   } catch (e) {
                     toast({ ...describeError(e), bad: true });
                   }
-                }}>Follow passify.json</button>
+                }}>Follow boatyard.json</button>
               </div>
             </div>
           )}
@@ -464,7 +464,7 @@ export function NewServiceDialog({ project, environment, onClose, onCreated, onT
               )}
               {engine === "postgres" && dbShared ? (
                 <div className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
-                  Passify names the database and its login and generates a password. It shares the server's CPU, memory and restarts with other shared databases, and can't switch to dedicated later (create a dedicated one and restore a backup into it).
+                  Boatyard names the database and its login and generates a password. It shares the server's CPU, memory and restarts with other shared databases, and can't switch to dedicated later (create a dedicated one and restore a backup into it).
                   Other services connect with <span className="mono">{"${{"}{name || "db"}.url{"}}"}</span>.
                 </div>
               ) : (
@@ -497,9 +497,9 @@ export function NewServiceDialog({ project, environment, onClose, onCreated, onT
             <input className="input" value={name} autoFocus placeholder={src === "database" ? "db" : src === "bucket" ? "files" : "web"}
               onChange={(e) => { setNameTouched(true); setName(slug(e.target.value)); }} />
             {src === "bucket" && bucketShared
-              ? <small>The service's name in Passify. Passify names the bucket.</small>
+              ? <small>The service's name in Boatyard. Boatyard names the bucket.</small>
               : src === "database" && engine === "postgres" && dbShared
-              ? <small>The service's name in Passify. Apps reach the database through <span className="mono">{"${{"}{name || "name"}.url{"}}"}</span>.</small>
+              ? <small>The service's name in Boatyard. Apps reach the database through <span className="mono">{"${{"}{name || "name"}.url{"}}"}</span>.</small>
               : <small>Other services in {environment} reach it at <span className="mono">{name || "name"}</span>.</small>}
           </label>
           {remotes.length > 0 && !(src === "bucket" && bucketShared) && !(src === "database" && engine === "postgres" && dbShared) && (

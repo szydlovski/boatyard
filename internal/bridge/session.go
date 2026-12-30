@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/httpx"
-	"passify/internal/oidc"
-	"passify/internal/secret"
-	"passify/internal/settings"
+	"boatyard/internal/httpx"
+	"boatyard/internal/oidc"
+	"boatyard/internal/secret"
+	"boatyard/internal/settings"
 )
 
-// Sign-in as in Passify: with the access token, or with an OpenID Connect
+// Sign-in as in Boatyard: with the access token, or with an OpenID Connect
 // provider. The token always keeps working.
 
 const (

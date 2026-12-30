@@ -124,7 +124,7 @@ func TestReportReplyCarriesConfig(t *testing.T) {
 	}
 }
 
-// The agent's samples carry what Passify's containers use and which of them
+// The agent's samples carry what Boatyard's containers use and which of them
 // restart.
 func TestSamplesTellAboutContainers(t *testing.T) {
 	d := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

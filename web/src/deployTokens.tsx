@@ -75,9 +75,9 @@ function NewTokenSheet({ CopyField, onClose }: { CopyField: Copy; onClose: () =>
       ? <button type="button" className="btn primary" onClick={onClose}>Done</button>
       : <button type="button" className="btn primary" disabled={busy || !name.trim() || picked.length === 0} onClick={create}>{busy ? <><span className="spinner" /> Creating…</> : "Create token"}</button>}>
       {token ? <>
-        <CopyField label="Deploy token" value={token} hint="Shown once. Save it as the secret PASSIFY_TOKEN in the repository that deploys." />
-        <CopyField label="Address" value={window.location.origin} hint="Set it as PASSIFY_SERVER." />
-        <CopyField label="Deploy a service" value={`passify deploy ${picked[0]}`} hint="For an image service, add --image <image:tag> to deploy the tag CI just pushed. It exits with an error when the deploy fails." />
+        <CopyField label="Deploy token" value={token} hint="Shown once. Save it as the secret BOATYARD_TOKEN in the repository that deploys." />
+        <CopyField label="Address" value={window.location.origin} hint="Set it as BOATYARD_SERVER." />
+        <CopyField label="Deploy a service" value={`boatyard deploy ${picked[0]}`} hint="For an image service, add --image <image:tag> to deploy the tag CI just pushed. It exits with an error when the deploy fails." />
       </> : <>
         <label className="field"><span>Name</span>
           <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>

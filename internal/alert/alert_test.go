@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
 func notifier(t *testing.T) *Notifier {
@@ -93,7 +93,7 @@ func TestConfigValidation(t *testing.T) {
 			t.Errorf("accepted %+v", bad)
 		}
 	}
-	c, err := n.SetConfig(ctx, Config{Email: &EmailConfig{Provider: "smtp", From: "Passify <alerts@example.com>", To: []string{"me@example.com, you@example.com"}, SMTP: smtpOK}})
+	c, err := n.SetConfig(ctx, Config{Email: &EmailConfig{Provider: "smtp", From: "Boatyard <alerts@example.com>", To: []string{"me@example.com, you@example.com"}, SMTP: smtpOK}})
 	if err != nil || c.Email.SMTP.Port != 587 || c.Email.SMTP.Security != "starttls" || len(c.Email.To) != 2 {
 		t.Fatalf("smtp defaults %+v %v", c.Email, err)
 	}

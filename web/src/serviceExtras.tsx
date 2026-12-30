@@ -140,7 +140,7 @@ export function PortsCard({ s, value, saved, onChange }: { s: Service; value: Po
       <div className="card-head">
         <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           TCP ports
-          <Help>Passify listens on the server port and forwards each connection to the running container, so deploys don't close the port.
+          <Help>Boatyard listens on the server port and forwards each connection to the running container, so deploys don't close the port.
             {pool.length > 0 ? <> IPv4 ports come from {pool.map((r) => `${r.from}–${r.to}`).join(", ")}; IPv6 can use any port.</> : " Leave the server port empty to get the container's port when it's free."}
             {" "}<Link to="/settings/network#ports">Port settings</Link></Help>
         </div>
@@ -238,7 +238,7 @@ export function BucketCard({ s, value, onChange }: { s: Service; value: Spec["bu
   return (
     <div className="card card-pad">
       <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>Bucket
-        {b.shared && <Help>This bucket lives on the one storage server Passify runs for all shared buckets. Its key opens only this bucket. The server's CPU, memory, disk and restarts are shared.</Help>}</div>
+        {b.shared && <Help>This bucket lives on the one storage server Boatyard runs for all shared buckets. Its key opens only this bucket. The server's CPU, memory, disk and restarts are shared.</Help>}</div>
       <div className="row" style={{ flexWrap: "wrap" }}>
         <label className="field" style={{ flex: "2 1 180px" }}><span>Bucket name</span>
           <input className="input mono" value={b.name ?? ""} placeholder={s.name} disabled={b.shared || s.deployedRevision > 0}

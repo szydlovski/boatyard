@@ -15,16 +15,16 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Backups come in two separate systems (see internal/backup):
 //
-//   - "system": Passify itself (its data directory), nightly by default,
+//   - "system": Boatyard itself (its data directory), nightly by default,
 //     kept here and in storage locations, once set.
 //   - "apps": client apps' databases and volumes, only those a service's
 //     policy names, each on its own schedule, here and/or in storage locations.
@@ -187,7 +187,7 @@ func parseKind(k string) (backup.Kind, error) {
 	case backup.System, backup.Apps:
 		return backup.Kind(k), nil
 	}
-	return "", errf(400, "invalid", `use "system" (Passify itself) or "apps" (client apps)`, "%q is not a backup kind", k)
+	return "", errf(400, "invalid", `use "system" (Boatyard itself) or "apps" (client apps)`, "%q is not a backup kind", k)
 }
 
 func (s *Server) backupsState(ctx context.Context) (backupsView, error) {
@@ -204,9 +204,9 @@ func (s *Server) backupsState(ctx context.Context) (backupsView, error) {
 		Running: s.backups.Running(backup.System), Runs: sysRuns}
 	switch {
 	case !sys.Enabled:
-		v.System.Warning = "nightly backups of Passify are off"
+		v.System.Warning = "nightly backups of Boatyard are off"
 	case len(sys.Targets) == 0:
-		v.System.Warning = "Passify's backups stay on this server only; pick a storage location so they survive losing it"
+		v.System.Warning = "Boatyard's backups stay on this server only; pick a storage location so they survive losing it"
 	default:
 		v.System.Warning = failing(v.System.Targets)
 	}
@@ -312,7 +312,7 @@ func (s *Server) putSystemBackups(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return errf(400, "invalid", "", "%s", err)
 	}
-	s.log.Info("Passify backup settings saved", "by", actor(r), "targets", len(c.Targets))
+	s.log.Info("Boatyard backup settings saved", "by", actor(r), "targets", len(c.Targets))
 	s.notify("backups")
 	return s.getBackups(w, r)
 }
@@ -561,7 +561,7 @@ func (s *Server) downloadBackup(w http.ResponseWriter, r *http.Request) error {
 	if _, err := os.Stat(p); err != nil {
 		return errf(404, "not_found", "a storage location may still have it", "%s/%s is not on this server", run, file)
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="passify-`+string(k)+`-`+run+`-`+file+`"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="boatyard-`+string(k)+`-`+run+`-`+file+`"`)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	http.ServeFile(w, r, p)
 	return nil
@@ -580,7 +580,7 @@ func (s *Server) downloadBackup(w http.ResponseWriter, r *http.Request) error {
 // service must be stopped for either. What a restore replaces is saved first
 // and listed as a run with "safety" for a week; restoring that undoes it.
 // "noSafetyCopy" goes without, when there is no room or it can't be read.
-// Passify's own backups are restored with `passifyd backup restore-data`.
+// Boatyard's own backups are restored with `boatyard-server backup restore-data`.
 func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 	if err := s.backupsOff(); err != nil {
 		return err
@@ -625,7 +625,7 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) error {
 	case strings.HasPrefix(req.File, "sq-"):
 		return s.restoreSQLite(w, r, v, sp, src, req.Database)
 	}
-	return errf(400, "invalid", "pick a database dump (pg-…, my-…, mg-… or sq-…), a volume archive (vol-…) or a bucket's files (bk-…) from an app backup; Passify's own backup is restored with `passifyd backup restore-data`",
+	return errf(400, "invalid", "pick a database dump (pg-…, my-…, mg-… or sq-…), a volume archive (vol-…) or a bucket's files (bk-…) from an app backup; Boatyard's own backup is restored with `boatyard-server backup restore-data`",
 		"%s can't be restored here", req.File)
 }
 

@@ -8,7 +8,7 @@ import { startUpdating } from "../updating";
 import { SkelCard, Waiting } from "../loading";
 import { VersionNotes } from "../notes";
 
-// UpdatePage is the one place to update Passify: is there a new release,
+// UpdatePage is the one place to update Boatyard: is there a new release,
 // what's in it, install it, and how it updates by itself. It has no menu
 // entry: the sidebar's "Update to …" notice, Settings → Servers & updates
 // and search lead here.
@@ -17,12 +17,12 @@ export function UpdatePage() {
   const i = sys.data;
   return (
     <>
-      <div className="topbar"><Crumbs items={[{ label: "Settings", to: "/settings/servers" }, { label: "Update Passify" }]} /></div>
-      <div className="page-head"><h1>Update Passify</h1></div>
+      <div className="topbar"><Crumbs items={[{ label: "Settings", to: "/settings/servers" }, { label: "Update Boatyard" }]} /></div>
+      <div className="page-head"><h1>Update Boatyard</h1></div>
       {!i && <Waiting q={sys} what="this installation" />}
       {i && !i.canUpdate && (
         <div className="notice">
-          <div className="notice-title">This Passify can't update itself</div>
+          <div className="notice-title">This Boatyard can't update itself</div>
           <div style={{ fontSize: 13 }}>{i.why ? <>{i.why[0].toUpperCase() + i.why.slice(1)}.</> : "Replace its binary by hand and restart it."} You're on <span className="mono">{i.version}</span>.</div>
         </div>
       )}
@@ -38,12 +38,12 @@ const releaseNotes = (r: ReleaseInfo): VersionNote[] =>
   r.versions?.length ? r.versions : [{ version: r.latest ?? "", publishedAt: r.publishedAt, notes: r.notes ?? "" }];
 
 // VersionsPage is the notes of every version up to the one that runs. They
-// are part of Passify itself, so they show without internet.
+// are part of Boatyard itself, so they show without internet.
 export function VersionsPage() {
   const q = useQuery({ queryKey: ["changelog"], queryFn: api.changelog });
   return (
     <>
-      <div className="topbar"><Crumbs items={[{ label: "Settings", to: "/settings/servers" }, { label: "Update Passify", to: "/update" }, { label: "Versions" }]} /></div>
+      <div className="topbar"><Crumbs items={[{ label: "Settings", to: "/settings/servers" }, { label: "Update Boatyard", to: "/update" }, { label: "Versions" }]} /></div>
       <div className="page-head"><h1>What every version changed</h1></div>
       {!q.data ? <Waiting q={q} what="the versions" skel={<SkelCard lines={6} />} /> : (
         <div className="card card-pad"><VersionNotes versions={q.data.versions} current={q.data.version} /></div>
@@ -52,7 +52,7 @@ export function VersionsPage() {
   );
 }
 
-// ReleaseCard: is there a newer Passify on GitHub, what changed, install it.
+// ReleaseCard: is there a newer Boatyard on GitHub, what changed, install it.
 function ReleaseCard({ sys }: { sys: SystemInfo }) {
   const rel = useQuery({ queryKey: ["release"], queryFn: () => api.release(), staleTime: 10 * 60_000, meta: { quiet: true } });
   const ask = useConfirm();
@@ -75,8 +75,8 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
   const install = async () => {
     if (!r?.latest) return;
     const ok = await ask({
-      title: `Update Passify to ${r.latest}?`, confirmLabel: "Update and restart", busyLabel: "Downloading",
-      body: <>Downloads {r.asset} from the <a href={r.url} target="_blank" rel="noreferrer">{r.latest} release</a>, checks its checksum and that it runs, then restarts Passify.
+      title: `Update Boatyard to ${r.latest}?`, confirmLabel: "Update and restart", busyLabel: "Downloading",
+      body: <>Downloads {r.asset} from the <a href={r.url} target="_blank" rel="noreferrer">{r.latest} release</a>, checks its checksum and that it runs, then restarts Boatyard.
         Services keep running; the panel reloads by itself once the new version is up. If the new version doesn't start, the previous one comes back by itself.</>,
       run: async () => { await api.installRelease(r.latest!); },
     });
@@ -90,7 +90,7 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
       toast({ ...describeError(e), bad: true });
     }
   };
-  if (rel.isLoading) return <div className="card card-pad"><div className="muted" style={{ fontSize: 13 }}><span className="spinner" /> Checking GitHub for a newer Passify…</div></div>;
+  if (rel.isLoading) return <div className="card card-pad"><div className="muted" style={{ fontSize: 13 }}><span className="spinner" /> Checking GitHub for a newer Boatyard…</div></div>;
   if (!r) return <Waiting q={rel} what="the newest release" />;
   const source = editing ? (
     <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -117,7 +117,7 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
   );
   if (!r.available && r.devBuild) return (
     <div className="card card-pad update-hero">
-      <div className="update-hero-title"><span className="pill info">Unreleased build</span> Passify {r.current}</div>
+      <div className="update-hero-title"><span className="pill info">Unreleased build</span> Boatyard {r.current}</div>
       <div className="muted" style={{ fontSize: 13 }}>
         A development or custom build, not a release. The latest release is {r.latest}, which isn't offered because {/^v?\d/.test(r.current) ? "this build is ahead of it" : "this build doesn't say which version it was made from"}.
         {" "}It also doesn't update itself.
@@ -127,14 +127,14 @@ function ReleaseCard({ sys }: { sys: SystemInfo }) {
   );
   if (!r.available) return (
     <div className="card card-pad update-hero">
-      <div className="update-hero-title"><span className="pill ok">Up to date</span> Passify {r.current}</div>
+      <div className="update-hero-title"><span className="pill ok">Up to date</span> Boatyard {r.current}</div>
       <div className="muted" style={{ fontSize: 13 }}>This is the latest release.</div>
       {footer}
     </div>
   );
   return (
     <div className="card card-pad update-hero available">
-      <div className="update-hero-title"><span className="pill info">New</span> Passify {r.latest} is available</div>
+      <div className="update-hero-title"><span className="pill info">New</span> Boatyard {r.latest} is available</div>
       <div style={{ fontSize: 13, color: "var(--text-2)" }}>
         {r.devBuild ? <>This is an unreleased build (<span className="mono">{r.current}</span>); {r.latest} is the release to move to.</> : <>You're on {r.current}.</>}
         {r.publishedAt && <> Released {ago(r.publishedAt)}.</>}
@@ -178,7 +178,7 @@ function AutoUpdateCard() {
         </select>
       </div>
       <div className="muted" style={{ fontSize: 12 }}>
-        Only when nothing is running, the last <Link to="/backups">restore drill</Link> passed and a fresh backup of Passify succeeds first. A version that doesn't start is rolled back.
+        Only when nothing is running, the last <Link to="/backups">restore drill</Link> passed and a fresh backup of Boatyard succeeds first. A version that doesn't start is rolled back.
         {!v.gate.ok && <> <b style={{ color: "var(--warn)" }}>On hold now:</b> {v.gate.why}.</>}
       </div>
       {st.state && st.at && (
@@ -200,11 +200,11 @@ function ThisInstallCard({ sys: i }: { sys: SystemInfo }) {
   const pick = async (f: File) => {
     let older = ""; // why the server refused it, when it is an older version
     const ok = await ask({
-      title: "Install this Passify?", confirmLabel: "Install and restart", busyLabel: "Uploading",
-      body: <>Uploads <span className="mono">{f.name}</span> ({(f.size / 1024 / 1024).toFixed(1)} MB), checks it runs, swaps it in and restarts Passify.
+      title: "Install this Boatyard?", confirmLabel: "Install and restart", busyLabel: "Uploading",
+      body: <>Uploads <span className="mono">{f.name}</span> ({(f.size / 1024 / 1024).toFixed(1)} MB), checks it runs, swaps it in and restarts Boatyard.
         Services keep running; the panel reloads by itself once the new version is up. If the new version doesn't start, the previous one comes back by itself.</>,
       run: async () => {
-        try { await api.updatePassify(f); } catch (e) {
+        try { await api.updateBoatyard(f); } catch (e) {
           if (!(e instanceof ApiError && e.code === "older_version")) throw e;
           older = e.message;
         }
@@ -212,7 +212,7 @@ function ThisInstallCard({ sys: i }: { sys: SystemInfo }) {
     });
     if (!ok || (older && !await ask({
       title: "Go back to an older version?", danger: true, confirmLabel: "Install the older version", busyLabel: "Uploading",
-      body: <>{older}.</>, run: () => api.updatePassify(f, true),
+      body: <>{older}.</>, run: () => api.updateBoatyard(f, true),
     }))) return;
     startUpdating(i.startedAt);
   };
@@ -223,7 +223,7 @@ function ThisInstallCard({ sys: i }: { sys: SystemInfo }) {
         {i.canUpdate && (
           <>
             <input ref={input} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pick(f); }} />
-            <button type="button" className="btn sm ro-hide" title="Install a passifyd binary built with scripts/release.sh" onClick={() => input.current?.click()}>Install from file…</button>
+            <button type="button" className="btn sm ro-hide" title="Install a boatyard-server binary built with scripts/release.sh" onClick={() => input.current?.click()}>Install from file…</button>
           </>
         )}
       </div>

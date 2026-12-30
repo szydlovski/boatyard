@@ -11,7 +11,7 @@ function SharedDatabase({ s, e, refRow }: { s: Service; e: Edit; refRow: (r: str
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="card card-pad">
         <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>Shared server
-          <Help>This database lives on the one Postgres server Passify runs for all shared databases. Its login reaches only this database. The server's CPU, memory, version and restarts are shared with the other databases on it; pick a dedicated database for anything big or busy.</Help></div>
+          <Help>This database lives on the one Postgres server Boatyard runs for all shared databases. Its login reaches only this database. The server's CPU, memory, version and restarts are shared with the other databases on it; pick a dedicated database for anything big or busy.</Help></div>
         <div className="kv2">
           <span>Engine</span><span>{ENGINE.postgres} {p.version.replace(/-alpine$/, "")}, shared</span>
           <span>Host</span><span className="mono">shared-postgres.internal:5432 <span className="muted">(inside {s.environment})</span></span>
@@ -62,7 +62,7 @@ export function DatabasesTab({ s, e }: { s: Service; e: Edit }) {
         <div className="card-head">
           <div>
             <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>Databases
-              <Help>Passify creates missing ones on every deploy and never drops one: removing it here only stops managing it.</Help></div>
+              <Help>Boatyard creates missing ones on every deploy and never drops one: removing it here only stops managing it.</Help></div>
             <div className="muted" style={{ fontSize: 13 }}>Each gets its own owner and generated password.</div>
           </div>
           <button type="button" className="btn sm" onClick={() => e.set((d) => ({ ...d, database: { ...d.database!, databases: [...(d.database?.databases ?? []), { name: "" }] } }))}>

@@ -4,10 +4,10 @@
 # killed daemons. Every check runs even when an earlier one failed; the end
 # lists what didn't hold.
 #
-# Usage: scripts/e2e-fleet/run.sh <passifyd> <passify CLI>
+# Usage: scripts/e2e-fleet/run.sh <boatyard-server> <boatyard CLI>
 #
 #   KEEP=1     leave the servers running afterwards (fleet.sh env, fleet.sh down)
-#   FLEET      name prefix (default passify-fleet-<pid>)
+#   FLEET      name prefix (default boatyard-fleet-<pid>)
 #
 # Build both with CGO_ENABLED=0. About two minutes.
 set -euo pipefail
@@ -16,9 +16,9 @@ set -euo pipefail
 BIN="$(realpath "$1")"
 CLI="$(realpath "$2")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export FLEET="${FLEET:-passify-fleet-$$}"
+export FLEET="${FLEET:-boatyard-fleet-$$}"
 WORK="$(mktemp -d)"
-export PASSIFY_CONFIG="$WORK/cli.json"
+export BOATYARD_CONFIG="$WORK/cli.json"
 START=$SECONDS
 FAILED=()
 
@@ -58,7 +58,7 @@ eval "$(fleet env)"
 get() { curl -fsS --max-time 5 -H "Host: $1" "http://$MAIN_IP/"; }
 says() { get "$1.fleet.test" 2>/dev/null | grep -q "$2"; }
 # quick SECONDS PATH: the API answers, whatever the status, in that time.
-quick() { curl -sS -o /dev/null --max-time "$1" -H "Authorization: Bearer $PASSIFY_TOKEN" "$PASSIFY_SERVER/api/v1$2" 2>/dev/null; }
+quick() { curl -sS -o /dev/null --max-time "$1" -H "Authorization: Bearer $BOATYARD_TOKEN" "$BOATYARD_SERVER/api/v1$2" 2>/dev/null; }
 ctr() { fleet exec "$1" docker ps -q --filter label=dev.passify.project=fleet --filter "label=dev.passify.name=$2" | sed -n 1p; }
 # from SERVER SERVICE CMD: run CMD in a service's container.
 from() { local c; c="$(ctr "$1" "$2")"; [ -n "$c" ] && fleet exec "$1" docker exec "$c" sh -c "$3"; }
@@ -67,7 +67,7 @@ step "Deploying a stack over both"
 mkdir -p "$WORK/st/app" "$WORK/st/site"
 printf 'FROM nginx:alpine\nRUN echo built-ok > /usr/share/nginx/html/index.html\n' > "$WORK/st/app/Dockerfile"
 echo '<p>site-ok</p>' > "$WORK/st/site/index.html"
-cat > "$WORK/st/passify.json" <<'JSON'
+cat > "$WORK/st/boatyard.json" <<'JSON'
 {
   "name": "fleet",
   "services": {
@@ -152,7 +152,7 @@ watch() {
   done
 }
 
-step "Killing passifyd on main"
+step "Killing boatyard-server on main"
 rm -f "$WORK/stop"; : > "$WORK/here"; : > "$WORK/built"
 watch here "$WORK/here" & W1=$!
 watch built "$WORK/built" & W2=$!
@@ -163,12 +163,12 @@ fleet mesh-up 60
 within 30 says built built-ok || true
 touch "$WORK/stop"; wait $W1 $W2
 check "no failed request to the app on main ($(sort "$WORK/here" | uniq -c | xargs))" test ! -s "$WORK/here"
-# The mesh runs in passifyd here (no kernel WireGuard), so requests to node2
+# The mesh runs in boatyard-server here (no kernel WireGuard), so requests to node2
 # may break off while it restarts. A 404 would mean the route was dropped.
 check "main never says the app on node2 doesn't exist" bash -c "! grep -q '^404$' '$WORK/built'"
 check "the app on node2 answers again" says built built-ok
 
-step "Killing passifyd on node2"
+step "Killing boatyard-server on node2"
 fleet kill node2
 check "the app on main still answers" says here nginx
 fleet mesh-up 90

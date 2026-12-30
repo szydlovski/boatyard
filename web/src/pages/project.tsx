@@ -217,7 +217,7 @@ export function ProjectPage() {
                             <span className="svc-badge">{kindBadge(s)}</span>
                             <div>
                               <Link to={to} className="svc-name">{s.name}</Link>
-                              <div className="svc-sub">{sourceLine(s)}{lock?.syncedAt && !lock.managed?.[s.name] && <span className="faint" title="passify.json doesn't name it: add it to the file to change it, or delete it"> · not in passify.json</span>}</div>
+                              <div className="svc-sub">{sourceLine(s)}{lock?.syncedAt && !lock.managed?.[s.name] && <span className="faint" title="boatyard.json doesn't name it: add it to the file to change it, or delete it"> · not in boatyard.json</span>}</div>
                             </div>
                           </div>
                         </td>
@@ -281,7 +281,7 @@ export function ProjectPage() {
             <div>
               <div className="section-label" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 Stack file
-                <Help>A <span className="mono">passify.json</span> in a repository can describe every service in {envName}. Export one from what runs now, or follow one so pushes apply it.</Help>
+                <Help>A <span className="mono">boatyard.json</span> in a repository can describe every service in {envName}. Export one from what runs now, or follow one so pushes apply it.</Help>
               </div>
               <StackBar project={p.name} env={current} />
             </div>

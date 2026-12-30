@@ -327,7 +327,7 @@ func (m *Manager) DeleteLocation(ctx context.Context, id string) error {
 		return err
 	}
 	if used := m.UsedBy(ctx, id); len(used) > 0 {
-		names := map[Kind]string{System: "Passify's backups", Apps: "app backups"}
+		names := map[Kind]string{System: "Boatyard's backups", Apps: "app backups"}
 		var who []string
 		for _, k := range used {
 			who = append(who, names[k])

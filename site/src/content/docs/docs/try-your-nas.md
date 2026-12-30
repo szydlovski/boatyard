@@ -13,9 +13,9 @@ there as the host.
 
 1. **Add the NAS.** **Settings → Backups → Add location**.
    - *SFTP:* enter host, port, user, password or key, and a folder such as
-     `backups/passify`. Press **Test**, compare the fingerprint with the one the
+     `backups/boatyard`. Press **Test**, compare the fingerprint with the one the
      NAS shows, press **Yes, trust it**, then **Test** again.
-   - *Mounted folder:* enter its path, such as `/mnt/nas/passify`, and press
+   - *Mounted folder:* enter its path, such as `/mnt/nas/boatyard`, and press
      **Test**.
    - "It works" appears. Press **Check and save**.
 2. **Use it for one small service.** Open the service's **Backups** tab, untick
@@ -33,7 +33,7 @@ there as the host.
    few minutes to be noticed.
 6. **Turn it on again** (and mount the share). Press **Try now**, or wait up to
    an hour. The ✕ becomes a ✓ and a second message says it's back.
-7. **Only then switch the rest:** **Settings → Backups**, under Passify's own
+7. **Only then switch the rest:** **Settings → Backups**, under Boatyard's own
    backup and under app backups.
 
 If a step doesn't do what it says here, stop and note the message on the screen:
@@ -41,7 +41,7 @@ your backups still go to the old place.
 
 Good to know:
 
-- Not tested by Passify itself: real SMB and NFS mounts, and any particular NAS
+- Not tested by Boatyard itself: real SMB and NFS mounts, and any particular NAS
   model. Steps 3 to 6 are that test.
 - If the NAS puts its disks to sleep, the first copy of the day just takes a bit
   longer.

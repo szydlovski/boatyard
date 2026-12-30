@@ -11,9 +11,9 @@ import (
 	"github.com/moby/moby/client"
 )
 
-// passifyd listens on loopback by default, so nothing on the internet
+// boatyard-server listens on loopback by default, so nothing on the internet
 // reaches it directly. The proxy runs in a container and can't reach the
-// host's loopback, so for the panel's domain passifyd also listens on the
+// host's loopback, so for the panel's domain boatyard-server also listens on the
 // Docker bridge gateway (the address host.docker.internal resolves to),
 // which only containers on this server can reach.
 
@@ -53,7 +53,7 @@ func (e *Engine) proxyUpstreamPort() string {
 	return port
 }
 
-// proxyIPs caches the addresses of Passify's own proxy containers (Caddy
+// proxyIPs caches the addresses of Boatyard's own proxy containers (Caddy
 // and cloudflared): requests from them may carry X-Forwarded-* headers.
 type proxyIPs struct {
 	mu      sync.Mutex
@@ -62,7 +62,7 @@ type proxyIPs struct {
 }
 
 // IsProxy reports whether ip belongs to the Caddy or cloudflared container
-// Passify runs. Container addresses change when they are recreated, so the
+// Boatyard runs. Container addresses change when they are recreated, so the
 // answer is refreshed every 30 s, and at most every 5 s on a miss.
 func (e *Engine) IsProxy(ip netip.Addr) bool {
 	ip = ip.Unmap()
@@ -118,6 +118,6 @@ func (e *Engine) tunnelAgentAddrs(ctx context.Context) []string {
 	return out
 }
 
-// SetProxyListen records the address passifyd listens on for the proxy
+// SetProxyListen records the address boatyard-server listens on for the proxy
 // container, once that listener is open.
 func (e *Engine) SetProxyListen(addr string) { e.cfg.ProxyListen = addr }

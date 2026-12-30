@@ -22,9 +22,9 @@ func TestReleaseStopsWithoutNotes(t *testing.T) {
 		}
 	}
 	if err := run([]string{"bridge-v2.0.0"}, file); err == nil {
-		t.Error("Bridge must not take Passify's notes")
+		t.Error("Bridge must not take Boatyard's notes")
 	}
-	own := filepath.Join(filepath.Dir(file), "cmd", "passify-bridge")
+	own := filepath.Join(filepath.Dir(file), "cmd", "boatyard-bridge")
 	if err := os.MkdirAll(own, 0o700); err != nil {
 		t.Fatal(err)
 	}

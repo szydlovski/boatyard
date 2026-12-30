@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"passify/internal/secret"
-	"passify/internal/store"
+	"boatyard/internal/secret"
+	"boatyard/internal/store"
 )
 
-// The next Passify knows which containers were being stopped, on which
+// The next Boatyard knows which containers were being stopped, on which
 // server, and waits for no other.
 func TestStopsAreRemembered(t *testing.T) {
 	dir := t.TempDir()

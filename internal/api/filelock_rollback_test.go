@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // TestRollbackKeepsTheFilesSettings: in an environment that follows a
-// passify.json, a rollback goes back to an earlier build, but the fields
+// boatyard.json, a rollback goes back to an earlier build, but the fields
 // the file sets stay as the file says. Rolling back to a revision from
 // before the file must not bring back settings the file removed.
 func TestRollbackKeepsTheFilesSettings(t *testing.T) {

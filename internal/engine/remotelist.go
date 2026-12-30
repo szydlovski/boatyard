@@ -7,7 +7,7 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	"passify/internal/usage"
+	"boatyard/internal/usage"
 )
 
 // The state of services on other servers is part of every project page, so
@@ -36,7 +36,7 @@ type remoteList struct {
 	err     error // of the last read that ended
 }
 
-// remoteContainers lists a server's Passify containers without waiting
+// remoteContainers lists a server's Boatyard containers without waiting
 // longer than listWait. ok is false when the server doesn't answer.
 func (e *Engine) remoteContainers(ctx context.Context, serverID string) (items []container.Summary, ended map[string]bool, ok bool) {
 	e.mu.Lock()

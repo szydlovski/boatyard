@@ -1,4 +1,4 @@
-// Package backup makes encrypted copies of Passify's state (the data
+// Package backup makes encrypted copies of Boatyard's state (the data
 // directory) and of every Postgres database it runs, keeps a few on the
 // server and sends them to S3-compatible storage off the server.
 package backup
@@ -52,7 +52,7 @@ func ParseKey(s string) (Key, error) {
 	var k Key
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, keyPrefix) {
-		return k, errors.New("not a Passify backup key (it starts with " + keyPrefix + ")")
+		return k, errors.New("not a Boatyard backup key (it starts with " + keyPrefix + ")")
 	}
 	b, err := base64.RawURLEncoding.DecodeString(s[len(keyPrefix):])
 	if err != nil || len(b) != len(k) {
@@ -180,8 +180,8 @@ type decReader struct {
 	err    error
 }
 
-// ErrNotBackup means the data isn't a Passify backup.
-var ErrNotBackup = errors.New("not a Passify backup file")
+// ErrNotBackup means the data isn't a Boatyard backup.
+var ErrNotBackup = errors.New("not a Boatyard backup file")
 
 // Decrypt returns a reader of the plaintext in r. It fails, rather than
 // returning less, if the file was cut short or changed, or the key is wrong.

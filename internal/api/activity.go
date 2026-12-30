@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // ActivityItem is one saved change to a service's settings.

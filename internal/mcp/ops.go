@@ -11,7 +11,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"passify/internal/catalog"
+	"boatyard/internal/catalog"
 )
 
 // Operations: every API route by name, for find_operations, call_operation

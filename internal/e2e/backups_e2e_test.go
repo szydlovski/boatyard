@@ -13,10 +13,10 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"passify/internal/backup"
-	"passify/internal/engine"
-	"passify/internal/mcp"
-	"passify/internal/store"
+	"boatyard/internal/backup"
+	"boatyard/internal/engine"
+	"boatyard/internal/mcp"
+	"boatyard/internal/store"
 )
 
 // Folder locations run this program again as their helper; in tests that is
@@ -26,7 +26,7 @@ func TestMain(m *testing.M) {
 		os.Exit(backup.RunHelper(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == mcp.ScriptChildArg {
-		mcp.ServeScriptChild() // run_script starts passifyd, which here is this test
+		mcp.ServeScriptChild() // run_script starts boatyard-server, which here is this test
 		return
 	}
 	os.Exit(m.Run())
@@ -50,7 +50,7 @@ func startStandIns(t *testing.T) standIns {
 	t.Helper()
 	pull(t, nasImage)
 	pull(t, bucketImage)
-	s := standIns{nas: "passify-e2e-nas", bucket: "passify-e2e-bucket", keyFile: filepath.Join(t.TempDir(), "key")}
+	s := standIns{nas: "boatyard-e2e-nas", bucket: "boatyard-e2e-bucket", keyFile: filepath.Join(t.TempDir(), "key")}
 	rm := func() { _ = exec.Command("docker", "rm", "-f", "-v", s.nas, s.bucket).Run() }
 	rm()
 	t.Cleanup(rm)
@@ -190,7 +190,7 @@ func TestE2EBackupsToSeveralPlaces(t *testing.T) {
 		t.Fatalf("save %v: %d", body["name"], code)
 		return ""
 	}
-	sftp := map[string]any{"host": "127.0.0.1", "port": 18522, "user": "backup", "password": nasPassword, "path": "passify"}
+	sftp := map[string]any{"host": "127.0.0.1", "port": 18522, "user": "backup", "password": nasPassword, "path": "boatyard"}
 	var refused struct{ Error struct{ Code string } }
 	if code := d.call("POST", "/api/v1/storage", map[string]any{"name": "NAS", "type": "sftp", "sftp": sftp}, &refused); code != 409 || refused.Error.Code != "host_key_unconfirmed" {
 		t.Fatalf("an unconfirmed host key: %d %+v", code, refused)

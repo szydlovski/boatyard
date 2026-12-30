@@ -1,4 +1,4 @@
-import { test, expect, dialog, sql } from "./passify";
+import { test, expect, dialog, sql } from "./boatyard";
 
 test("a database is backed up, restored next to the old one, and over it", async ({ signedIn: page, api }) => {
   await api.project("safe");

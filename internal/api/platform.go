@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"passify/internal/dns"
-	"passify/internal/engine"
+	"boatyard/internal/dns"
+	"boatyard/internal/engine"
 )
 
 // The platform domain: one wildcard record and certificate give every
@@ -27,7 +27,7 @@ type platformView struct {
 type platformHostView struct {
 	Host      string `json:"host"`
 	ServiceID string `json:"serviceId"`
-	// Shadowed: a record Passify didn't make answers this name, so the
+	// Shadowed: a record Boatyard didn't make answers this name, so the
 	// wildcard never reaches it.
 	Shadowed bool `json:"shadowed,omitempty"`
 }
@@ -88,7 +88,7 @@ func (s *Server) getPlatform(w http.ResponseWriter, r *http.Request) error {
 }
 
 // putPlatform sets the platform domain: PUT {"domain": "apps.example.com"};
-// "" removes it. With a DNS connection for the domain, Passify writes the
+// "" removes it. With a DNS connection for the domain, Boatyard writes the
 // wildcard record and gets the wildcard certificate.
 func (s *Server) putPlatform(w http.ResponseWriter, r *http.Request) error {
 	var req struct {

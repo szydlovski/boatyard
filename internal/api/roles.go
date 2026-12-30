@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"passify/internal/mcp"
-	"passify/internal/store"
+	"boatyard/internal/mcp"
+	"boatyard/internal/store"
 )
 
 // Read-only access. Every way in carries a role: "admin" may do anything,
@@ -22,7 +22,7 @@ import (
 // Who is a viewer:
 //   - sessions signed in with the read-only token (Settings → Access), or
 //     through the identity provider as a member of a read-only group only;
-//   - that token sent as a Bearer (CLI, passify-mcp);
+//   - that token sent as a Bearer (CLI, boatyard-mcp);
 //   - apps approved as read-only on the consent page, or by a viewer.
 //
 // Viewers get GET requests (minus a few that hand out secrets or a shell)

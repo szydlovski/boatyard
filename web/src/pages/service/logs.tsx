@@ -144,7 +144,7 @@ function LiveLogs({ s, switcher }: { s: Service; switcher: React.ReactNode }) {
       }, 150);
     };
     // The stream ends with the container, also when it only restarts, and
-    // when Passify does: it is opened again until the page is left.
+    // when Boatyard does: it is opened again until the page is left.
     let wait = 1000;
     const follow = () => {
       rest = "";

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"passify/internal/alert"
-	"passify/internal/metrics"
-	"passify/internal/store"
+	"boatyard/internal/alert"
+	"boatyard/internal/metrics"
+	"boatyard/internal/store"
 )
 
 // alertTime is how long the delivery of one alert may take, over all

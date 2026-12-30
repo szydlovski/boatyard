@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"passify/internal/mcp"
+	"boatyard/internal/mcp"
 )
 
 type keptCopy struct {
@@ -24,7 +24,7 @@ type keptCopy struct {
 // cmdDB upgrades a database to a new major version and looks after the old
 // copies of its data that upgrades leave.
 func (a *app) cmdDB(ctx context.Context, c *mcp.Client, args []string) error {
-	const use = "usage: passify db upgrade <database> <version> [--image <ref>] [--yes] | db old <service> | db back <database> [--copy <id>] [--yes] | db forget <service> <id> [--yes] | db move <stack> <service> [name] [--file <path>] [--yes] | db move <stack> <service> --cancel"
+	const use = "usage: boatyard db upgrade <database> <version> [--image <ref>] [--yes] | db old <service> | db back <database> [--copy <id>] [--yes] | db forget <service> <id> [--yes] | db move <stack> <service> [name] [--file <path>] [--yes] | db move <stack> <service> --cancel"
 	fs := flag.NewFlagSet("db", flag.ContinueOnError)
 	image := fs.String("image", "", "")
 	which := fs.String("copy", "", "")
@@ -90,7 +90,7 @@ func (a *app) cmdDB(ctx context.Context, c *mcp.Client, args []string) error {
 		for _, k := range list {
 			until := k.Until.Local().Format("2006-01-02 15:04")
 			if k.External {
-				until = "not deleted by Passify"
+				until = "not deleted by Boatyard"
 			}
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", k.ID, k.Label, k.Since.Local().Format("2006-01-02 15:04"), until)
 		}
@@ -106,7 +106,7 @@ func (a *app) cmdDB(ctx context.Context, c *mcp.Client, args []string) error {
 		}
 	}
 	if to == nil {
-		return errors.New("there is no such old copy of an upgrade: see passify db old")
+		return errors.New("there is no such old copy of an upgrade: see boatyard db old")
 	}
 	if !*yes {
 		return fmt.Errorf("this goes back to %s from %s; everything written since is missing from it (that newer data is kept for 7 days). Run it again with --yes", to.Label, to.Since.Local().Format("2006-01-02 15:04"))

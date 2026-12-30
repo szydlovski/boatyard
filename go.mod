@@ -1,4 +1,4 @@
-module passify
+module boatyard
 
 go 1.27.5
 

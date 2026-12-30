@@ -13,20 +13,20 @@ import (
 
 	"github.com/moby/moby/client"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/proxy"
-	"passify/internal/spec"
-	"passify/internal/store"
-	"passify/internal/tailnet"
-	"passify/internal/tcpfwd"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/proxy"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
+	"boatyard/internal/tailnet"
+	"boatyard/internal/tcpfwd"
 )
 
 // The owner's Tailscale network (package tailnet). Services with a private
 // address answer there: websites through the proxy's private entrance,
 // databases directly. And apps reach the devices their settings name: each
 // such device gets an address of this server's own, which its name points to
-// in the app's containers. passifyd listens on it, checks which service a
+// in the app's containers. boatyard-server listens on it, checks which service a
 // connection comes from, and passes it on over Tailscale. Containers
 // themselves are never on the Tailscale network.
 
@@ -321,7 +321,7 @@ func (e *Engine) syncReach(ctx context.Context, svcs []store.Service) error {
 	if len(rules) == 0 && len(t.fwd.Statuses()) == 0 && t.swept {
 		return nil
 	}
-	t.swept = true // what a Passify that was cut off left is gone
+	t.swept = true // what a Boatyard that was cut off left is gone
 	if err := mesh.LocalAddrs(addrs); err != nil {
 		if time.Since(t.warned) > 10*time.Minute {
 			t.warned = time.Now()
@@ -401,7 +401,7 @@ func (e *Engine) caller(ctx context.Context, ip netip.Addr) string {
 			if c.NetworkSettings == nil {
 				continue
 			}
-			// Passify sets LabelService itself at create, so it names the
+			// Boatyard sets LabelService itself at create, so it names the
 			// real service; LabelOneOff can also come from an image or a
 			// compose file, so it is trusted only on a container that has
 			// no LabelService (a genuine one-off; see oneOff). Otherwise an

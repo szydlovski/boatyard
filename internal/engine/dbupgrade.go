@@ -15,9 +15,9 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // Upgrading a database to another major version. The servers can't read
@@ -33,7 +33,7 @@ import (
 //
 // The old volume is never written to and stays for a week. Until the new
 // version serves, any failure starts the old container again. What is
-// going on is written down first, so a Passify that was killed on the way
+// going on is written down first, so a Boatyard that was killed on the way
 // puts things right when it is back.
 //
 // From the moment the new version may be on the network, apps may have
@@ -430,7 +430,7 @@ func (x *Engine) afterFailure(ctx context.Context, rep *ops.Reporter, u dbUpgrad
 		return
 	}
 	if err := x.undoUpgrade(bg, rep, u, start); err != nil {
-		rep.Logf("could not put the old version back yet (%v); Passify tries again", err)
+		rep.Logf("could not put the old version back yet (%v); Boatyard tries again", err)
 	}
 }
 
@@ -658,7 +658,7 @@ func (x *Engine) undoUpgrade(ctx context.Context, rep *ops.Reporter, u dbUpgrade
 	if s.Spec.Database.DataVolume() != was.Database.DataVolume() {
 		back := cloneSpec(s.Spec)
 		setVersion(back, was)
-		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Passify (undone)", back); err != nil {
+		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Boatyard (undone)", back); err != nil {
 			return err
 		}
 	}
@@ -746,14 +746,14 @@ func (e *Engine) ResumeUpgrade(ctx context.Context, rep *ops.Reporter, serviceID
 	} else if err != nil {
 		return err
 	}
-	rep.Logf("Passify stopped in the middle of upgrading this database")
+	rep.Logf("Boatyard stopped in the middle of upgrading this database")
 	switch {
 	case u.Back || u.NewRevision == 0:
 	case s.DeployedRevision >= u.NewRevision:
 		rep.Logf("the new version had started already")
 		return x.finishUpgrade(ctx, u)
 	default:
-		// The new version may have served for a moment before Passify
+		// The new version may have served for a moment before Boatyard
 		// stopped, and the old one hasn't since: on with the new one.
 		rep.Logf("everything was copied: starting the new version")
 		err := x.redeployUpgrade(ctx, rep, s, u)

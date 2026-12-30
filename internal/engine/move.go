@@ -18,10 +18,10 @@ import (
 	"github.com/moby/moby/client"
 	"golang.org/x/sync/errgroup"
 
-	"passify/internal/mesh"
-	"passify/internal/ops"
-	"passify/internal/spec"
-	"passify/internal/store"
+	"boatyard/internal/mesh"
+	"boatyard/internal/ops"
+	"boatyard/internal/spec"
+	"boatyard/internal/store"
 )
 
 // A service can take its data along to another server:
@@ -925,7 +925,7 @@ func (e *Engine) afterMove(ctx context.Context, rep *ops.Reporter, m dataMove) {
 		return
 	}
 	if err := e.undoMove(bg, rep, m, true); err != nil {
-		rep.Logf("could not start it on the old server yet (%v); Passify tries again", err)
+		rep.Logf("could not start it on the old server yet (%v); Boatyard tries again", err)
 	}
 }
 
@@ -1054,7 +1054,7 @@ func (e *Engine) undoMove(ctx context.Context, rep *ops.Reporter, m dataMove, st
 	if s.Spec.Server != was.Server {
 		back := cloneSpec(s.Spec)
 		back.Server = was.Server
-		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Passify (undone)", back); err != nil {
+		if s, err = e.st.UpdateSpec(ctx, s.ID, s.Revision, "Boatyard (undone)", back); err != nil {
 			return err
 		}
 	}
@@ -1221,7 +1221,7 @@ func (e *Engine) ResumeMove(ctx context.Context, rep *ops.Reporter, serviceID st
 	return e.undoMove(bg, rep, m, true)
 }
 
-// settleThere ends a move whose old server was removed from Passify: there is
+// settleThere ends a move whose old server was removed from Boatyard: there is
 // nothing to go back to. What was copied stays on the new server, and the
 // owner deploys on it.
 func (e *Engine) settleThere(ctx context.Context, rep *ops.Reporter, s store.Service, m dataMove) error {
@@ -1241,7 +1241,7 @@ func (e *Engine) settleThere(ctx context.Context, rep *ops.Reporter, s store.Ser
 		if m.NewRevision > 0 && s.Spec.Server != name {
 			next := cloneSpec(s.Spec)
 			next.Server = name
-			if _, err := e.st.UpdateSpec(ctx, s.ID, s.Revision, "Passify", next); err != nil {
+			if _, err := e.st.UpdateSpec(ctx, s.ID, s.Revision, "Boatyard", next); err != nil {
 				return err
 			}
 		}
