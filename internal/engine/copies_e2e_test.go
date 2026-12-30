@@ -172,7 +172,7 @@ func TestE2ECloseWhileSharedServerIsDown(t *testing.T) {
 			t.Fatalf("%s wasn't deployed", name)
 		}
 		docker(t, "stop", server)
-		b.op(s.ID, func(ctx context.Context, rep *ops.Reporter) error {
+		b.must(s.ID, func(ctx context.Context, rep *ops.Reporter) error {
 			if how == "stop" {
 				return b.e.Stop(ctx, rep, s, s.Spec)
 			}
