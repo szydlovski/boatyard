@@ -23,9 +23,8 @@ set -eu
 NAME=boatyard-bridge
 # One that was set up under the old name keeps its paths, user and service.
 if [ -e /usr/local/bin/passify-bridge ] && [ ! -e /usr/local/bin/boatyard-bridge ]; then NAME=passify-bridge; fi
-BIN=/usr/local/bin/$NAME
-CONF=/etc/$NAME.env
-DATA=/var/lib/$NAME
+paths() { BIN=/usr/local/bin/$NAME; CONF=/etc/$NAME.env; DATA=/var/lib/$NAME; }
+paths
 REPO="${BRIDGE_REPO:-szydlovski/boatyard}"
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -58,8 +57,14 @@ else
     VERSION="$(grep -o '"tag_name": *"bridge-v[0-9.]*"' "$TMP/releases" | sed 's/.*bridge-v//; s/"//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
     [ -n "$VERSION" ] || die "No release of Boatyard Bridge found in $REPO."
   fi
-  FILE="$NAME-linux-$ARCH" # every release carries it under both names
-  URL="https://github.com/$REPO/releases/download/bridge-v$VERSION/$FILE"
+  # Every release carries it under both names, but the first one, 0.1.0, only
+  # as passify-bridge. That one updates itself only when installed as such.
+  BASE="https://github.com/$REPO/releases/download/bridge-v$VERSION"
+  if [ "$NAME" = boatyard-bridge ] && [ ! -e "$BIN" ] && ! fetch "$BASE/$NAME-linux-$ARCH.sha256" >/dev/null 2>&1; then
+    NAME=passify-bridge
+    paths
+  fi
+  URL="$BASE/$NAME-linux-$ARCH"
   echo "▸ Downloading Boatyard Bridge $VERSION ($ARCH)"
   fetch "$URL" > "$TMP/bin" || die "Couldn't download $URL"
   WANT="$(fetch "$URL.sha256" | cut -d' ' -f1)" || true
