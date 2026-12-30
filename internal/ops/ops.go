@@ -35,7 +35,7 @@ type Hub struct {
 func NewHub() *Hub { return &Hub{subs: map[chan Event]struct{}{}} }
 
 func (h *Hub) Subscribe() (<-chan Event, func()) {
-	ch := make(chan Event, 256)
+	ch := make(chan Event, 4096) // log lines come hundreds at a time
 	h.mu.Lock()
 	h.subs[ch] = struct{}{}
 	h.mu.Unlock()
@@ -386,17 +386,26 @@ func (p *Reporter) Step(name string) {
 }
 
 func (p *Reporter) Logf(format string, a ...any) {
-	line := fmt.Sprintf(format, a...)
+	p.logLines(fmt.Sprintf(format, a...))
+}
+
+// logLines saves lines together, then publishes each.
+func (p *Reporter) logLines(lines ...string) {
+	if len(lines) == 0 {
+		return
+	}
 	p.mu.Lock()
-	p.seq++
-	seq := p.seq
+	seq := p.seq + 1
+	p.seq += len(lines)
 	p.mu.Unlock()
-	l, err := p.r.st.AppendLog(context.Background(), p.op.ID, seq, line)
+	saved, err := p.r.st.AppendLog(context.Background(), p.op.ID, seq, lines...)
 	if err != nil {
 		p.r.log.Error("append log", "op", p.op.ID, "err", err)
 		return
 	}
-	p.r.hub.Publish(Event{Type: "log", ServiceID: p.op.ServiceID, OpID: p.op.ID, Log: &l})
+	for i := range saved {
+		p.r.hub.Publish(Event{Type: "log", ServiceID: p.op.ServiceID, OpID: p.op.ID, Log: &saved[i]})
+	}
 }
 
 // Writer returns an io.Writer that logs each line written to it.
@@ -470,8 +479,12 @@ type LineWriter struct {
 	buf bytes.Buffer
 }
 
+// Write saves the lines b completes together. While that waits for the disk
+// more output gathers in the program's pipe, so the faster a program prints,
+// the more lines the next Write saves at once.
 func (w *LineWriter) Write(b []byte) (int, error) {
 	w.buf.Write(b)
+	var lines []string
 	for {
 		line, err := w.buf.ReadString('\n')
 		if err != nil {
@@ -479,9 +492,10 @@ func (w *LineWriter) Write(b []byte) (int, error) {
 			break
 		}
 		if l := strings.TrimRight(line, "\r\n"); l != "" {
-			w.p.Logf("%s", l)
+			lines = append(lines, l)
 		}
 	}
+	w.p.logLines(lines...)
 	return len(b), nil
 }
 

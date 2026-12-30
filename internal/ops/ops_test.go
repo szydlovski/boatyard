@@ -3,9 +3,11 @@ package ops
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,4 +108,64 @@ func TestBriefOperationsAreWaitedFor(t *testing.T) {
 	}
 	close(stay)
 	r.Wait()
+}
+
+// A build's output is saved many lines at a time, whole and in order, and
+// reaches whoever follows it live.
+func TestLongOutput(t *testing.T) {
+	r, hub := newRunner(t)
+	ch, cancel := hub.Subscribe()
+	defer cancel()
+	const n = 3000
+	op, err := r.Start(context.Background(), Request{ServiceID: "svc_a", Kind: "deploy"}, func(_ context.Context, rep *Reporter) error {
+		w := rep.Writer()
+		var out strings.Builder
+		for i := range n {
+			fmt.Fprintf(&out, "line %d\r\n\n", i)
+		}
+		out.WriteString("no newline")
+		for rest := out.String(); rest != ""; { // cut anywhere, as a pipe does
+			k := min(len(rest), 32<<10)
+			if _, err := io.WriteString(w, rest[:k]); err != nil {
+				return err
+			}
+			rest = rest[k:]
+		}
+		w.Flush()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Wait()
+	logs, err := r.st.Logs(context.Background(), op.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != n+2 {
+		t.Fatalf("%d lines saved, want %d", len(logs), n+2)
+	}
+	for i, l := range logs[:n] {
+		if want := fmt.Sprintf("line %d", i); l.Line != want || l.Seq != i+1 {
+			t.Fatalf("line %d is %d %q, want %q", i+1, l.Seq, l.Line, want)
+		}
+	}
+	if logs[n].Line != "no newline" || logs[n+1].Line != "✓ done" {
+		t.Errorf("the end is %q, %q", logs[n].Line, logs[n+1].Line)
+	}
+	live := 0
+	for {
+		select {
+		case e := <-ch:
+			if e.Type == "log" {
+				live++
+			}
+			continue
+		default:
+		}
+		break
+	}
+	if live != len(logs) {
+		t.Errorf("%d lines seen live, want %d", live, len(logs))
+	}
 }
