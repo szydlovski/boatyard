@@ -196,7 +196,7 @@ func (e *Engine) UpgradeSharedPG(ctx context.Context, rep *ops.Reporter) (err er
 
 	st := e.SharedPostgres(ctx) // before the lock, which it waits for itself
 	// Backups and restores that are under way would be cut off.
-	if !sharedPGUse.TryLock() {
+	if !lockSharedPG(ctx) {
 		return ErrSharedPGBusy
 	}
 	locked := true
@@ -293,7 +293,7 @@ func (e *Engine) SharedPGBack(ctx context.Context, rep *ops.Reporter, keptID str
 			return err
 		}
 	}
-	if !sharedPGUse.TryLock() {
+	if !lockSharedPG(ctx) {
 		return ErrSharedPGBusy
 	}
 	locked := true
