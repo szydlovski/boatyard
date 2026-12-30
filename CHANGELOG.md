@@ -4,6 +4,38 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.6.1 (2026-12-30)
+
+Safer stacks, backups and restores. This version fixes problems that could mix up two stacks or lose data in rare cases, so please update. Afterwards, deploy again any compose stack that shares a service name, such as `db`, with another service in its environment.
+
+### Do this after the update
+
+- **Two compose stacks in one environment that both have a service called `db`, for example,** could get each other's connections. Each now reaches its own, but a running stack gets this only with its next deploy.
+- **Look at Needs attention.** It may list databases and folders that your backup jobs leave out. Jobs set to **Everything** include them from the next run on.
+
+### New
+
+- **A stack deploy that fails, or that you cancel, puts the previous version back.** Before, the whole stack could stay down, its database included.
+- **Backups see more:** databases that an app made itself on a Passify database, and `postgres` when it holds tables.
+- **Folders a stack writes to beside its file**, such as `./data`, can be backed up and restored like volumes.
+
+### Fixed
+
+- **Restart on something that is stopped starts it.** Before, the app ran, but its site kept saying that the service is stopped.
+- Deleting a service that was to take over a running stack, but was never deployed, no longer takes that stack down.
+- A volume is only emptied for a restore once its backup has been read to the end and there is room for it.
+- Backing up a volume no longer fills Docker's log, and restoring MySQL no longer fills the disk.
+- MongoDB documents that today's rules refuse are restored too, and a restore that loses documents fails instead of reporting success.
+- When a Postgres restore can't save what it replaces, it says so, and that data isn't deleted later.
+- MySQL and MariaDB in a stack without root's password: a backup that can't be loaded is refused before anything is emptied.
+- A new MySQL or MariaDB service called `mysql` can be restored from its backups.
+- Restarting right after connecting to Passify Bridge could make Passify stop over and over.
+- Pages no longer wait for Cloudflare when it doesn't answer.
+
+### Works differently
+
+- **A MySQL restore isn't written to its binary log**, so a replica of that database doesn't get it.
+
 ## 2.6.0 (2026-12-29)
 
 Your own domains on Tailscale: point any domain at a service that only your devices open, with HTTPS and without signing another device in. This version also closes several security gaps, so please update. There is nothing to do by hand, unless a `passify.json` of yours builds from another repository.
