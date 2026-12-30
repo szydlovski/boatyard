@@ -80,6 +80,26 @@ func TestRunScriptIsolated(t *testing.T) {
 	}
 }
 
+// TestOutOfMemory: the ways a child ends when the kernel refuses it memory,
+// and an ordinary crash, whose report starts with the reason.
+func TestOutOfMemory(t *testing.T) {
+	for _, s := range []string{
+		"fatal error: runtime: out of memory\n",
+		"SIGSEGV: segmentation violation\nPC=0x43bebc m=5 sigcode=1 addr=0x0\n\ngoroutine 0 [idle]:\nruntime.(*spanQueue).tryDrain(0x400?)\n",
+	} {
+		if !outOfMemory(s) {
+			t.Errorf("not read as out of memory: %q", s)
+		}
+	}
+	crash := "panic: boom\n\ngoroutine 1 [running]:\nmain.main()\n\t/x.go:1\ncs     0x33\nfs     0x0\ngs     0x0\n"
+	if outOfMemory(crash) {
+		t.Error("an ordinary crash read as out of memory")
+	}
+	if got, want := firstLines(crash, 2), "panic: boom | goroutine 1 [running]:"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // TestScriptMemoryIsBounded (security audit 2026-12-13, M1): a script
 // that allocates without end stops with a memory error, and boatyard-server's
 // own heap doesn't grow with it.
