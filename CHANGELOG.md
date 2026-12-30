@@ -4,6 +4,25 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.7.0 (2026-12-30)
+
+Passify is now called **Boatyard**. Only the name changes: your apps, data, backups, domains and sign-ins stay as they are, and there is nothing to do by hand for the update.
+
+### Changed
+
+- **The new name is everywhere you look:** the panel, the `boatyard` command, the docs, the website and notifications. An instance you named yourself keeps its name.
+- **The stack file is `boatyard.json`.** `passify.json` goes on working. If you rename it in your repository, an environment that follows it finds it.
+- **Settings and CI variables start with `BOATYARD_`.** The `PASSIFY_` ones go on working.
+- **Servers set up as Passify keep their folders and service:** `/opt/passify` and `passify.service`. New servers use `/opt/boatyard` and `boatyard.service`.
+- The repository and website moved to [github.com/szydlovski/boatyard](https://github.com/szydlovski/boatyard) and [szydlovski.github.io/boatyard](https://szydlovski.github.io/boatyard/). Your server finds its updates there by itself.
+
+### When you like
+
+- Install the new `boatyard` command. The `passify` command you have goes on working.
+- Rename your GitHub App on GitHub, and the connector in your AI assistant.
+
+Some names inside a server stay the old ones for good, such as the `passify-caddy` container, because running services depend on them. The docs list them under Updates.
+
 ## 2.6.2 (2026-12-30)
 
 Five rare ways to lose data or get stuck, closed: around backups, compose stacks and Tailscale. There is nothing to do by hand after the update.
