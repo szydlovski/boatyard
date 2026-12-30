@@ -60,7 +60,7 @@ Don't save a service, a backup or a storage setting on the older version: that d
 
 ## From Passify to Boatyard
 
-Boatyard was called Passify. The update to 2.8.0 moves a server to the new name, once and by itself: folders, containers, volumes, settings and the service. Sites and apps are away for about 10 to 30 seconds meanwhile, no data is copied, and if anything fails the server goes back to the version it had. Sign in to the panel again afterwards.
+Boatyard was called Passify. The update to 2.8.0 moves a server to the new name, once and by itself: folders, containers, volumes, settings and the service. Sites and apps are away meanwhile, for about 10 seconds on a small server and a minute or two with dozens of services, no data is copied, and if anything fails the server goes back to the version it had. Sign in to the panel again afterwards.
 
 In 2.8 and 2.9 these names in your own repositories go on working. Later versions won't know them:
 

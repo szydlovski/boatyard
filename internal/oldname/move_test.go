@@ -4,6 +4,7 @@ package oldname
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -85,6 +86,12 @@ func TestMoveDatabase(t *testing.T) {
 	}
 	_, _ = db.Exec(`INSERT INTO service_specs VALUES('svc_1', 1, 'passify/a-b-c:1', ?)`, box.Seal([]byte(`{"env":{"DB":"postgres://passify-postgres/x"}}`)))
 	_, _ = db.Exec(`INSERT INTO settings VALUES('panel.appearance', ?), ('plain', ?)`, box.Seal([]byte(`{"name":"Passify","theme":"graphite"}`)), box.Seal([]byte("a token, not JSON")))
+	token := []byte("pfy_x\n")
+	_ = os.WriteFile(filepath.Join(dir, "api-token"), token, 0o600)
+	_, _ = db.Exec(`CREATE TABLE sessions(token_fp TEXT)`)
+	_, _ = db.Exec(`CREATE TABLE oauth_grants(id TEXT, token_fp TEXT)`)
+	_, _ = db.Exec(`INSERT INTO sessions VALUES(?)`, TokenPrint(token, "passify"))
+	_, _ = db.Exec(`INSERT INTO oauth_grants VALUES('good', ?), ('ended', 'x')`, TokenPrint(token, "passify"))
 	to := filepath.Join(dir, "boatyard.db")
 	if err := moveDatabase(ctx, filepath.Join(dir, "passify.db"), to, filepath.Join(dir, "master.key")); err != nil {
 		t.Fatal(err)
@@ -97,6 +104,9 @@ func TestMoveDatabase(t *testing.T) {
 	for q, want := range map[string]string{
 		`SELECT live_image FROM services`:                         "boatyard/a-b-c:1",
 		`SELECT data FROM metrics`:                                `{"disks":{"/":{},"/opt/boatyard/data":{"used":1}}}`,
+		`SELECT token_fp FROM sessions`:                           TokenPrint(token, "boatyard"),
+		`SELECT token_fp FROM oauth_grants WHERE id='good'`:       TokenPrint(token, "boatyard"),
+		`SELECT token_fp FROM oauth_grants WHERE id='ended'`:      "x",
 		`SELECT image FROM operations`:                            "postgres:17",
 		`SELECT image FROM service_specs`:                         "boatyard/a-b-c:1",
 		`SELECT sealed FROM service_specs`:                        `{"env":{"DB":"postgres://boatyard-postgres/x"}}`,

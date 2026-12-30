@@ -3,8 +3,12 @@
 package oldname
 
 import (
+	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -120,6 +124,16 @@ func moveDatabase(ctx context.Context, from, to, key string) error {
 			return err
 		}
 	}
+	// Sign-ins are tied to the API token by a print of it that has the name
+	// in it; without this every connected assistant is signed out.
+	if t, err := os.ReadFile(filepath.Join(filepath.Dir(key), "api-token")); err == nil {
+		was, now := TokenPrint(t, "passify"), TokenPrint(t, "boatyard")
+		for _, table := range []string{"sessions", "oauth_grants"} {
+			if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET token_fp=? WHERE token_fp=?`, now, was); err != nil {
+				return err
+			}
+		}
+	}
 	// The disk charts go by folder.
 	if _, err := tx.ExecContext(ctx, `UPDATE metrics SET data=replace(data, '"/opt/passify', '"/opt/boatyard') WHERE instr(data, '"/opt/passify') > 0`); err != nil {
 		return err
@@ -128,6 +142,13 @@ func moveDatabase(ctx context.Context, from, to, key string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// TokenPrint is what api.Server.tokenFP makes of the API token, under a name.
+func TokenPrint(token []byte, name string) string {
+	m := hmac.New(sha256.New, bytes.TrimSpace(token))
+	m.Write([]byte(name + " session fingerprint"))
+	return hex.EncodeToString(m.Sum(nil))[:16]
 }
 
 func each(ctx context.Context, tx *sql.Tx, table, column string, fn func(string) (string, error)) error {

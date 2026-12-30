@@ -25,6 +25,7 @@ Postgres 18 for shared databases, and builds that print a lot no longer fail at 
 - **A build that prints thousands of lines** no longer fails with "WaitDelay expired before I/O complete" after it has finished. Its log is saved much faster, and so the deploy ends sooner.
 - **Stopping or deleting a shared bucket** while the storage server was down could fail with "its key can't be closed" and leave the key open. Boatyard now waits until the storage server answers.
 - **Restoring a backup in place** failed on Postgres databases that sort text with ICU, and changed nothing. It works now.
+- **Updating from 2.7.0 straight to this version** keeps connected assistants and CLI sign-ins. With 2.8.0 they had to connect again.
 - Shared databases show the Postgres version they really run on, and restore tests use that version.
 
 ### Before you go back to an older version
@@ -33,13 +34,13 @@ Once the shared Postgres server is on 18, stay on 2.9.0 or newer. An older versi
 
 ## 2.8.0 (2026-12-30)
 
-Your server itself moves to the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. There is nothing to do by hand, and no data is copied or changed: volumes and folders only get their new names.
+Your server itself moves to the name Boatyard, once, during this update. **Sites and apps are away while it runs:** about 10 seconds on a small server, a minute or two with dozens of services. Pick a quiet moment. There is nothing to do by hand, and no data is copied or changed: volumes and folders only get their new names.
 
 If any part of it fails, or the power does, the server goes back to version 2.7.0 and to how it was by itself.
 
 ### After the update
 
-- **Sign in to the panel again.** Deploy tokens, API tokens and connected assistants go on working.
+- **Sign in to the panel again, and connect your assistants again.** Deploy tokens and API tokens go on working.
 - Your own scripts on the server need the new names, if they use any of these:
 
 | Before | Now |
