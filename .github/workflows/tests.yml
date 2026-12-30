@@ -40,6 +40,10 @@ jobs:
           go vet ./...
           "$(go env GOPATH)/bin/staticcheck" ./...
 
+      # The CLI is also for macOS and Windows; a release builds it for them.
+      - name: CLI for macOS and Windows
+        run: for os in darwin windows; do GOOS=$os go build -o /dev/null ./cmd/boatyard; done
+
       # Boatyard runs as root on a server, and giving it the addresses apps
       # reach Tailscale devices at needs that. Skipping counts as failing.
       - name: Tailscale against Docker, as root

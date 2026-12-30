@@ -1,3 +1,5 @@
+//go:build !windows
+
 package oldname
 
 import (
@@ -243,4 +245,13 @@ func ownUnit() string {
 		}
 	}
 	return ""
+}
+
+// Unmoved says why a server can't start on data that Move left where it was,
+// such as a folder of its own choosing. It would come up empty otherwise.
+func Unmoved(data string) error {
+	if exists(filepath.Join(data, "passify.db")) && !exists(filepath.Join(data, "boatyard.db")) {
+		return fmt.Errorf("%s holds a server from before the name Boatyard that this version can't move: only one installed in %s is", data, oldDir)
+	}
+	return nil
 }

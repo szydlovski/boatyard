@@ -1,13 +1,12 @@
 // Package oldname takes over what was set up while Boatyard was still called
 // Passify: Move gives a server the new name once, and variables and files that
 // people wrote are read under the old name where the new one is missing. It
-// goes once every server has moved.
+// goes once every server has moved. The move itself isn't part of the CLI on
+// Windows, which has no servers.
 package oldname
 
 import (
-	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -35,13 +34,4 @@ func Path(path, old string) string {
 		return old
 	}
 	return path
-}
-
-// Unmoved says why a server can't start on data that Move left where it was,
-// such as a folder of its own choosing. It would come up empty otherwise.
-func Unmoved(data string) error {
-	if exists(filepath.Join(data, "passify.db")) && !exists(filepath.Join(data, "boatyard.db")) {
-		return fmt.Errorf("%s holds a server from before the name Boatyard that this version can't move: only one installed in %s is", data, oldDir)
-	}
-	return nil
 }
