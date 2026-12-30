@@ -146,7 +146,7 @@ const (
     :'n', pg_get_userbyid(datdba), pg_encoding_to_char(encoding), j->>'datcollate', j->>'datctype')
   || CASE j->>'datlocprovider'
        WHEN 'c' THEN ' LOCALE_PROVIDER libc'
-       WHEN 'i' THEN format(' LOCALE_PROVIDER icu ICU_LOCALE %L', coalesce(j->>'datlocale', j->>'daticulocale')) || coalesce(format(' ICU_RULES %L', j->>'daticurules'), '')
+       WHEN 'i' THEN format(' LOCALE_PROVIDER icu ICU_LOCALE %L', coalesce(j->>'datlocale', j->>'daticulocale')) || coalesce(' ICU_RULES ' || quote_literal(j->>'daticurules'), '')
        WHEN 'b' THEN format(' LOCALE_PROVIDER builtin BUILTIN_LOCALE %L', j->>'datlocale')
        ELSE '' END
   || (SELECT format(' TABLESPACE %I', spcname) FROM pg_tablespace t WHERE t.oid = x.dattablespace)

@@ -93,6 +93,10 @@ func TestE2ESharedPostgres(t *testing.T) {
 	if out, err := psql(prod.ID, url, "CREATE TABLE notes(t text); INSERT INTO notes VALUES ('hello'); SELECT t FROM notes"); err != nil || out != "hello" {
 		t.Fatalf("app in production: %s %v", out, err)
 	}
+	// Text sorts as people expect, not by character code.
+	if out, err := psql(prod.ID, url, "SELECT string_agg(s, ' ' ORDER BY s) FROM unnest(ARRAY['zebra','Łoś','Osa','ananas','Lampa','Żaba','Maki','Ósmy']) s"); err != nil || out != "ananas Lampa Łoś Maki Osa Ósmy Żaba zebra" {
+		t.Fatalf("sorted: %s %v", out, err)
+	}
 	// Its login reaches nothing else: not staging's database, not postgres.
 	for _, other := range []string{bSpec.Database.Database, "postgres"} {
 		u := strings.Replace(url, "/"+aSpec.Database.Database, "/"+other, 1)

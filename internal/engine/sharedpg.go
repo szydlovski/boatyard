@@ -35,8 +35,13 @@ const (
 	// SharedPGName is the shared server's container.
 	SharedPGName = "passify-postgres"
 	// SharedPGNetwork is its own network; environments are joined on top.
-	SharedPGNetwork  = "passify-postgres"
-	sharedPGVolume   = "passify_postgres_data"
+	SharedPGNetwork = "passify-postgres"
+	sharedPGVolume  = "passify_postgres_data"
+	// sharedPGInit is for the first start on an empty volume and changes
+	// nothing later. The small image's own locales sort by character code,
+	// which puts Ł and Ż after z; ICU's root locale sorts every language
+	// sensibly.
+	sharedPGInit     = "--locale-provider=icu --icu-locale=und"
 	sharedPGPassword = "shared_postgres_password"
 	sharedPGAdmin    = "postgres"
 	// sharedImage and the version mark a shared database's deploys in
@@ -199,7 +204,7 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	cfg := &container.Config{
 		Image: image,
 		// Over the network every login needs its password (SCRAM).
-		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres"},
+		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres", "POSTGRES_INITDB_ARGS=" + sharedPGInit},
 		Cmd:         []string{"postgres", "-c", "max_connections=" + strconv.Itoa(sharedPGMaxConnections)},
 		Labels:      map[string]string{LabelManaged: "true", LabelKind: "shared-postgres"},
 		StopTimeout: &grace,
