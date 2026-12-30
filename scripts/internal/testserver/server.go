@@ -188,7 +188,7 @@ func (s *Server) Restart() (time.Duration, error) {
 	if _, err := s.Fleet("stop", "main"); err != nil {
 		return 0, err
 	}
-	if _, err := s.Sh("main", "rm -f /opt/passify/stopped"); err != nil {
+	if _, err := s.Sh("main", "rm -f /opt/boatyard/stopped"); err != nil {
 		return 0, err
 	}
 	return s.Ready(2 * time.Minute)
@@ -202,7 +202,7 @@ type Process struct {
 }
 
 func (s *Server) Process() (Process, error) {
-	out, err := s.Sh("main", `p=$(cat /opt/passify/pid); cut -d')' -f2 /proc/$p/stat; grep VmRSS /proc/$p/status; ls /proc/$p/fd | wc -l`)
+	out, err := s.Sh("main", `p=$(cat /opt/boatyard/pid); cut -d')' -f2 /proc/$p/stat; grep VmRSS /proc/$p/status; ls /proc/$p/fd | wc -l`)
 	if err != nil {
 		return Process{}, err
 	}
@@ -299,6 +299,6 @@ func (s *Server) Power() error {
 			return fmt.Errorf("Docker doesn't start again: %w", err)
 		}
 	}
-	_, err := Run("docker", "exec", "-d", box, "/opt/passify/supervise")
+	_, err := Run("docker", "exec", "-d", box, "/opt/boatyard/supervise")
 	return err
 }

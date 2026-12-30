@@ -614,7 +614,7 @@ func (y *Engine) prepareMove(ctx context.Context, rep *ops.Reporter, s store.Ser
 	case sp.Kind == spec.KindBucket:
 		image, what = sp.Bucket.Image(), "the storage server"
 	}
-	if strings.HasPrefix(image, "passify/") || strings.HasPrefix(image, mesh.Registry+"/") {
+	if strings.HasPrefix(image, "boatyard/") || strings.HasPrefix(image, mesh.Registry+"/") {
 		if y.Remote() {
 			_, err := y.ship(cctx, rep, image)
 			return err
@@ -727,7 +727,7 @@ func (x *Engine) stackSettles(ctx context.Context, s store.Service) error {
 // ---- the copy ----
 
 // LabelMove marks the containers that copy a service's data.
-const LabelMove = "dev.passify.move"
+const LabelMove = "dev.boatyard.move"
 
 // dropCopiers removes the ones of a move that was cut off.
 func (x *Engine) dropCopiers(ctx context.Context, id string) error {

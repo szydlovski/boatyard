@@ -37,7 +37,7 @@ import (
 // Everything under gatePath belongs to Boatyard. A request there for a host
 // no gate is known for is refused, never answered: any 2xx would let the
 // visitor through.
-const gatePath = "/__passify"
+const gatePath = "/__boatyard"
 
 const gateDays = 7 * 24 * time.Hour
 

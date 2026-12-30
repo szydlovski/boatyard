@@ -107,7 +107,7 @@ func (l *lab) settled(r *result) {
 			r.problem("%s is %s (operation %q, pending changes %v)", s.Name, s.Status.State, s.ActiveOperationID, s.PendingChanges)
 		}
 	}
-	out, err := l.Sh("main", `docker ps -a --filter label=dev.passify.service --format '{{.Label "dev.passify.service"}}' | sort | uniq -c | awk '$1 != 1'`)
+	out, err := l.Sh("main", `docker ps -a --filter label=dev.boatyard.service --format '{{.Label "dev.boatyard.service"}}' | sort | uniq -c | awk '$1 != 1'`)
 	if err != nil {
 		r.check(err)
 	} else if out = strings.TrimSpace(out); out != "" {
@@ -308,7 +308,7 @@ func runLogs(l *lab, r *result) error {
 	_, err = l.fetch("/services/" + l.loud + "/logs?tail=500")
 	r.check(err)
 	r.ms("last 500 lines", time.Since(began))
-	out, err := l.Sh("main", `docker inspect -f '{{.LogPath}}' $(docker ps -q --filter label=dev.passify.service=`+l.loud+`) | xargs dirname | xargs -I{} sh -c 'cat {}/*-json.log* | wc -c'`)
+	out, err := l.Sh("main", `docker inspect -f '{{.LogPath}}' $(docker ps -q --filter label=dev.boatyard.service=`+l.loud+`) | xargs dirname | xargs -I{} sh -c 'cat {}/*-json.log* | wc -c'`)
 	if err != nil {
 		return err
 	}
@@ -361,7 +361,7 @@ func runDatabases(l *lab, r *result) error {
 	time.Sleep(15 * time.Second)
 	// cgroup counters: what runs inside the containers, health checks included.
 	read := func() (inside, whole float64, err error) {
-		out, err := l.Sh("main", `for c in $(docker ps -q --no-trunc --filter label=dev.passify.kind=database); do
+		out, err := l.Sh("main", `for c in $(docker ps -q --no-trunc --filter label=dev.boatyard.kind=database); do
   cat /sys/fs/cgroup/cpuacct/docker/$c/cpuacct.usage 2>/dev/null || awk '/usage_usec/{print $2*1000}' /sys/fs/cgroup/docker/$c/cpu.stat; done | awk '{s+=$1} END {print s}'
 awk '/^cpu /{print ($2+$3+$4+$7+$8)*10000000}' /proc/stat`)
 		if err != nil {
@@ -528,7 +528,7 @@ func runLoop(l *lab, r *result) error {
 // goroutines ends boatyard-server with SIGQUIT and counts what it lists; it is up
 // again when this returns.
 func (l *lab) goroutines() (int, error) {
-	out, err := l.Sh("main", `cd /opt/passify; from=$(wc -l < log); kill -QUIT $(cat pid); sleep 2; tail -n +$((from+1)) log`)
+	out, err := l.Sh("main", `cd /opt/boatyard; from=$(wc -l < log); kill -QUIT $(cat pid); sleep 2; tail -n +$((from+1)) log`)
 	if err != nil {
 		return 0, err
 	}

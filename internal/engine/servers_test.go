@@ -74,10 +74,10 @@ func TestStackRelays(t *testing.T) {
 }
 
 func TestRegistryRef(t *testing.T) {
-	if got := registryRef("passify/a-b-c:123-r4"); got != "127.0.0.1:7175/passify/a-b-c:123-r4" {
+	if got := registryRef("boatyard/a-b-c:123-r4"); got != "127.0.0.1:7175/boatyard/a-b-c:123-r4" {
 		t.Errorf("got %s", got)
 	}
-	if got := registryRef("127.0.0.1:7175/passify/x:1"); got != "127.0.0.1:7175/passify/x:1" {
+	if got := registryRef("127.0.0.1:7175/boatyard/x:1"); got != "127.0.0.1:7175/boatyard/x:1" {
 		t.Errorf("double prefix: %s", got)
 	}
 }

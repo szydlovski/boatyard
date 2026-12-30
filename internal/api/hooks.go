@@ -97,7 +97,7 @@ func (s *Server) githubHook(w http.ResponseWriter, r *http.Request) error {
 		Waiting string `json:"waiting,omitempty"`
 	}
 	var results []result
-	r.Header.Set("X-Passify-Actor", "GitHub push")
+	r.Header.Set("X-Boatyard-Actor", "GitHub push")
 	r.Header.Del("Idempotency-Key")
 	for _, lite := range all {
 		v, err := s.st.Service(r.Context(), lite.ID)

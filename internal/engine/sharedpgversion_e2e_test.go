@@ -22,7 +22,7 @@ func TestE2ESharedPostgresKeepsItsVersion(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	if exec.Command("docker", "container", "inspect", SharedPGName).Run() == nil {
-		t.Skip("a passify-postgres already runs on this Docker; not touching it")
+		t.Skip("a boatyard-postgres already runs on this Docker; not touching it")
 	}
 	const oldImage = "postgres:" + sharedPGLegacy
 	image(t, oldImage)

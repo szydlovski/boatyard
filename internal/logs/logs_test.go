@@ -23,7 +23,7 @@ func TestNormalize(t *testing.T) {
 
 func TestVectorConfig(t *testing.T) {
 	vl := VectorConfig(Config{Store: VictoriaLogs}, "http://victorialogs:9428")
-	for _, want := range []string{`"http://victorialogs:9428/insert/elasticsearch/"`, "VL-Stream-Fields: service,container_name", `dev.passify.managed=true`} {
+	for _, want := range []string{`"http://victorialogs:9428/insert/elasticsearch/"`, "VL-Stream-Fields: service,container_name", `dev.boatyard.managed=true`} {
 		if !strings.Contains(vl, want) {
 			t.Errorf("victorialogs config lacks %q:\n%s", want, vl)
 		}

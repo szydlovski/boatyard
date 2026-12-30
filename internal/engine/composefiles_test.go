@@ -109,7 +109,7 @@ func writeTree(t *testing.T, dir string, files map[string]string) {
 func TestComposeWritableMounts(t *testing.T) {
 	repo := t.TempDir()
 	dir := filepath.Join(repo, "deploy")
-	writeTree(t, repo, map[string]string{"deploy/data/x/y": "", "deploy/conf/a": "", "deploy/passify.override.json": "", ".git/HEAD": "", "deploy/.git/HEAD": ""})
+	writeTree(t, repo, map[string]string{"deploy/data/x/y": "", "deploy/conf/a": "", "deploy/boatyard.override.json": "", ".git/HEAD": "", "deploy/.git/HEAD": ""})
 	for link, to := range map[string]string{"self": ".", "viadata": "data/x", "git": "../.git"} {
 		if err := os.Symlink(to, filepath.Join(dir, link)); err != nil {
 			t.Fatal(err)
@@ -135,7 +135,7 @@ func TestComposeWritableMounts(t *testing.T) {
 		{name: "everything", volumes: bind("", rw), want: "the folder of the compose file"},
 		{name: "everything through a link", volumes: bind("self", rw), want: "the folder of the compose file"},
 		{name: "history", volumes: bind(".git/hooks", rw), want: ".git"},
-		{name: "Boatyard's file", volumes: bind("passify.override.json", rw), want: "a file Boatyard wrote"},
+		{name: "Boatyard's file", volumes: bind("boatyard.override.json", rw), want: "a file Boatyard wrote"},
 		{name: "a folder in a writable one", volumes: bind("data", rw) + "," + bind("data/x", ro), want: "data/x is inside"},
 		{name: "one that isn't there yet", volumes: bind("data", rw) + "," + bind("data/new/a", rw), want: "data/new/a is inside"},
 		{name: "a link through a writable one", volumes: bind("data", rw) + "," + bind("viadata", ro), want: "viadata is inside"},
@@ -234,7 +234,7 @@ func TestOwnGit(t *testing.T) {
 			testGit(t, repo, "config", "core.fsmonitor", "touch "+ran)
 			_ = os.Remove(ran)
 			if c.cut { // after it was moved aside
-				if err := os.Rename(filepath.Join(repo, ".git"), filepath.Join(root, "passify.old-git")); err != nil {
+				if err := os.Rename(filepath.Join(repo, ".git"), filepath.Join(root, "boatyard.old-git")); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -277,7 +277,7 @@ func TestOwnGit(t *testing.T) {
 			if in, _ := os.ReadDir(outside); len(in) > 0 {
 				t.Errorf("written through a link: %v", in)
 			}
-			if in, _ := filepath.Glob(filepath.Join(root, "passify.*")); len(in) > 0 {
+			if in, _ := filepath.Glob(filepath.Join(root, "boatyard.*")); len(in) > 0 {
 				t.Errorf("left behind: %v", in)
 			}
 			if fileExists(ran) {

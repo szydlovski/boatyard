@@ -251,7 +251,7 @@ func TestE2ERailpack(t *testing.T) {
 			"domains": []map[string]any{{"host": "rp.e2e.localhost", "port": 8080, "https": false}}}}, &app)
 	op := d.wait(app.Operation, "succeeded")
 	eventually(t, "rp.e2e.localhost", 200, "railpack hi 8080")
-	if got := docker(t, "image", "inspect", "-f", `{{index .Config.Labels "dev.passify.builder"}}`, op.Image); got != "railpack" {
+	if got := docker(t, "image", "inspect", "-f", `{{index .Config.Labels "dev.boatyard.builder"}}`, op.Image); got != "railpack" {
 		t.Errorf("builder label %q, want railpack", got)
 	}
 
@@ -282,7 +282,7 @@ func TestE2ERailpackRebuilds(t *testing.T) {
 			"build":"node build.js","start":"node server.js"}}`,
 		"build.js": `require("fs").writeFileSync("built", Math.random() + " " + [process.env.QUOTED, process.env.LATE].join("|"));`,
 		"server.js": `const f = (p) => require("fs").readFileSync(p, "utf8").trim();
-require("http").createServer((q, s) => s.end([f("node_modules/installed"), f("built"), process.env.PLAIN, process.env.PASSIFY_BUILD_ENV ?? "clean"].join("\n"))).listen(process.env.PORT || 3000);
+require("http").createServer((q, s) => s.end([f("node_modules/installed"), f("built"), process.env.PLAIN, process.env.BOATYARD_BUILD_ENV ?? "clean"].join("\n"))).listen(process.env.PORT || 3000);
 `,
 	})
 	quoted := "it's $HOME `id`\n\"two\" lines"

@@ -22,7 +22,7 @@ import (
 // drill starts touches a live service, and everything is removed after.
 
 // LabelDrill marks drill containers, so leftovers can be found and removed.
-const LabelDrill = "dev.passify.drill"
+const LabelDrill = "dev.boatyard.drill"
 
 // DrillResult is what one restored file turned out to hold.
 type DrillResult struct {
@@ -110,7 +110,7 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	for k, v := range env {
 		cfg.Env = append(cfg.Env, k+"="+v)
 	}
-	name := "passify-drill-" + suffix()
+	name := "boatyard-drill-" + suffix()
 	// MongoDB's image runs a temporary server first, and now and then the
 	// real one finds the port still taken and ends. A database's own
 	// container starts again by itself then, so this one does too.

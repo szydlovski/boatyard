@@ -762,7 +762,7 @@ func registryRef(image string) string {
 	return mesh.Registry + "/" + image
 }
 
-const registryName = "passify-registry"
+const registryName = "boatyard-registry"
 
 // RegistryImage is the registry that carries images between servers.
 var RegistryImage = "registry:3"
@@ -797,7 +797,7 @@ func (e *Engine) ensureRegistry(ctx context.Context) error {
 		HostConfig: &container.HostConfig{
 			PortBindings:  network.PortMap{p: {{HostIP: mustAddr("127.0.0.1"), HostPort: strconv.Itoa(mesh.RegistryPort)}}},
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
-			Mounts:        []mountT{namedVolume("passify_registry", "/var/lib/registry")},
+			Mounts:        []mountT{namedVolume("boatyard_registry", "/var/lib/registry")},
 			LogConfig:     logConfig(),
 		},
 	})
@@ -828,7 +828,7 @@ var emptyAuth = base64.URLEncoding.EncodeToString([]byte("{}"))
 // on the main server go through the registry; anything else is pulled
 // from where it comes from. Returns the name to run.
 func (e *Engine) ship(ctx context.Context, rep *ops.Reporter, image string) (string, error) {
-	local := strings.HasPrefix(image, "passify/") || strings.HasPrefix(image, mesh.Registry+"/")
+	local := strings.HasPrefix(image, "boatyard/") || strings.HasPrefix(image, mesh.Registry+"/")
 	if !e.Remote() || !local {
 		return image, nil
 	}

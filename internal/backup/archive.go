@@ -12,15 +12,17 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"boatyard/internal/oldname"
 )
 
 // The data archive is a gzipped tar of the data directory: a consistent
-// snapshot of the database as passify.db, plus master.key, api-token and
+// snapshot of the database as boatyard.db, plus master.key, api-token and
 // every other file Boatyard keeps there. Left out: the live database files
 // (the snapshot replaces them), the backup key, local backups and build
 // checkouts (fetched again on the next deploy).
 
-const dbName = "passify.db"
+const dbName = "boatyard.db"
 
 // skip reports whether rel (slash-separated, relative to the data dir) is
 // left out of the data archive.
@@ -198,7 +200,14 @@ func RestoreDataArchive(r io.Reader, dest string, force bool, check func(path st
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 				return err
 			}
-			if name == dbName {
+			if path.Ext(name) == ".db" && !strings.Contains(name, "/") {
+				// The database, whatever it was called when it was backed up.
+				target = filepath.Join(dest, dbName)
+				if name != dbName {
+					if err := os.WriteFile(filepath.Join(dest, oldname.Restored), nil, 0o600); err != nil {
+						return err
+					}
+				}
 				// Stale WAL files would be replayed onto the restored database.
 				for _, sfx := range []string{"-wal", "-shm", "-journal"} {
 					_ = os.Remove(target + sfx)
@@ -235,7 +244,7 @@ func RestoreDataArchive(r io.Reader, dest string, force bool, check func(path st
 		return err
 	}
 	if !sawDB || !sawKey {
-		return errors.New("the archive has no passify.db or master.key; is it a data backup?")
+		return errors.New("the archive has no boatyard.db or master.key; is it a data backup?")
 	}
 	if check != nil {
 		return check(filepath.Join(dest, dbName))

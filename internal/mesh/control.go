@@ -55,7 +55,7 @@ func NewControlKey() string {
 // EdgeNetwork is the Docker network the proxy reaches routed containers
 // on; relays prefer a container's address there and fall back to any
 // other network it is on.
-const EdgeNetwork = "passify"
+const EdgeNetwork = "boatyard"
 
 // Relays listen on service addresses and pass connections to the live
 // container of each service.
@@ -348,7 +348,7 @@ func (r *Relays) containerIP(ctx context.Context, name string) (string, error) {
 type Control struct {
 	Key    func() string
 	Relays *Relays
-	// Apply sets service addresses and relays (PUT /passify/state).
+	// Apply sets service addresses and relays (PUT /boatyard/state).
 	Apply func(addrs []string, relays []Relay) error
 	// ApplyEgress sets what containers here may reach in the mesh, when
 	// the state carries it.
@@ -373,16 +373,16 @@ func (c *Control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
-	case "/passify/ping":
+	case "/boatyard/ping":
 		w.WriteHeader(204)
-	case "/passify/probe":
+	case "/boatyard/probe":
 		code, err := Probe(r.Context(), r.URL.Query().Get("url"))
 		res := map[string]any{"code": code}
 		if err != nil {
 			res["error"] = err.Error()
 		}
 		_ = json.NewEncoder(w).Encode(res)
-	case "/passify/state":
+	case "/boatyard/state":
 		var body struct {
 			Addrs  []string      `json:"addrs"`
 			Relays []Relay       `json:"relays"`

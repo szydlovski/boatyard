@@ -20,7 +20,7 @@ import (
 	"boatyard/internal/store"
 )
 
-// The preview password door: the proxy asks /__passify/check on every
+// The preview password door: the proxy asks /__boatyard/check on every
 // request to a protected preview; only a cookie Boatyard signed for that
 // preview, and not yet expired, lets it through.
 func TestPreviewPasswordDoor(t *testing.T) {

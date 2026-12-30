@@ -130,7 +130,7 @@ func TestSamplesTellAboutContainers(t *testing.T) {
 	d := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Api-Version", "1.47")
 		if strings.HasSuffix(r.URL.Path, "/containers/json") {
-			_, _ = io.WriteString(w, `[{"Id":"c1","State":"restarting","Labels":{"dev.passify.service":"svc_1"}}]`)
+			_, _ = io.WriteString(w, `[{"Id":"c1","State":"restarting","Labels":{"dev.boatyard.service":"svc_1"}}]`)
 		}
 	}))
 	defer d.Close()

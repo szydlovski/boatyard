@@ -154,7 +154,7 @@ func (e *Engine) ServiceFolders(ctx context.Context, s store.Service) (map[strin
 // volume, or a folder of its stack, at /v. The folder is reached from inside
 // the container, so a link that the stack put in its way leads nowhere.
 func (x *Engine) inVolume(ctx context.Context, vol string, write bool, stdin io.Reader, stdout io.Writer, script string, args ...string) error {
-	name := "passify-volume-" + suffix()
+	name := "boatyard-volume-" + suffix()
 	// Docker would write all that comes out into the container's log too.
 	run := []string{"run", "--rm", "--name", name, "--log-driver", "none", "--network", "none"}
 	if stdin != nil {

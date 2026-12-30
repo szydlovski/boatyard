@@ -23,7 +23,7 @@ import (
 
 const (
 	// Interface is the WireGuard interface on every server.
-	Interface = "passify0"
+	Interface = "boatyard0"
 	// DefaultPort is WireGuard's UDP port unless a server sets another.
 	DefaultPort = 51820
 	// ControlPort is where an agent answers the main server, on its mesh

@@ -27,7 +27,7 @@ import (
 const (
 	accessPath   = gatePath + "/access"
 	keyAccess    = "access." // + service id
-	probeCookie  = "passify_probe"
+	probeCookie  = "boatyard_probe"
 	noPassword   = "No password is set yet, so nobody can sign in. Set one in Boatyard, on the service's Domains tab."
 	minAccessPwd = 8
 )
@@ -107,7 +107,7 @@ func (s *Server) accessRoutes(ctx context.Context, routes []proxy.Route) []proxy
 			}
 			secrets[r.ServiceID] = sec
 		}
-		g := gate{base: accessPath + "/" + r.ServiceID, service: r.ServiceID, cookie: "passify_access_" + r.ServiceID, what: "site",
+		g := gate{base: accessPath + "/" + r.ServiceID, service: r.ServiceID, cookie: "boatyard_access_" + r.ServiceID, what: "site",
 			mode: r.Guard.Mode, plain: !r.TLS && !r.Edge, open: r.Guard.Open, limited: len(r.Guard.Allow) > 0,
 			scope: strings.Join([]string{"access", r.ServiceID, r.Guard.Mode}, ":")}
 		for _, a := range r.Guard.Allow {

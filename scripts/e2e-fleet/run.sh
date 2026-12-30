@@ -59,7 +59,7 @@ get() { curl -fsS --max-time 5 -H "Host: $1" "http://$MAIN_IP/"; }
 says() { get "$1.fleet.test" 2>/dev/null | grep -q "$2"; }
 # quick SECONDS PATH: the API answers, whatever the status, in that time.
 quick() { curl -sS -o /dev/null --max-time "$1" -H "Authorization: Bearer $BOATYARD_TOKEN" "$BOATYARD_SERVER/api/v1$2" 2>/dev/null; }
-ctr() { fleet exec "$1" docker ps -q --filter label=dev.passify.project=fleet --filter "label=dev.passify.name=$2" | sed -n 1p; }
+ctr() { fleet exec "$1" docker ps -q --filter label=dev.boatyard.project=fleet --filter "label=dev.boatyard.name=$2" | sed -n 1p; }
 # from SERVER SERVICE CMD: run CMD in a service's container.
 from() { local c; c="$(ctr "$1" "$2")"; [ -n "$c" ] && fleet exec "$1" docker exec "$c" sh -c "$3"; }
 
@@ -104,8 +104,8 @@ p api POST /projects --body '{"name":"scratch"}' >/dev/null
 p api POST /services --body '{"project":"scratch","name":"away","spec":{"kind":"app","image":"nginx:alpine","server":"node2"}}' >/dev/null
 p deploy scratch.production.away >/dev/null
 AWAY="$(p --json api GET /services | jq -r '.[] | select(.name=="away") | .id')"
-runs_away() { fleet exec node2 docker ps -q --filter "label=dev.passify.service=$AWAY" | grep -q .; }
-no_away() { [ -z "$(fleet exec node2 docker ps -aq --filter "label=dev.passify.service=$AWAY")" ]; }
+runs_away() { fleet exec node2 docker ps -q --filter "label=dev.boatyard.service=$AWAY" | grep -q .; }
+no_away() { [ -z "$(fleet exec node2 docker ps -aq --filter "label=dev.boatyard.service=$AWAY")" ]; }
 check "a service created through the API runs on node2" within 60 runs_away
 
 # pages: what the panel loads must not wait for a server that doesn't answer.
@@ -173,4 +173,4 @@ fleet kill node2
 check "the app on main still answers" says here nginx
 fleet mesh-up 90
 check "the app on node2 answers again" within 30 says built built-ok
-check "nothing runs twice on node2" test "$(fleet exec node2 docker ps -q --filter label=dev.passify.name=built | wc -l)" = 1
+check "nothing runs twice on node2" test "$(fleet exec node2 docker ps -q --filter label=dev.boatyard.name=built | wc -l)" = 1

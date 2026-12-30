@@ -70,7 +70,7 @@ func TestSigninStaysOnTheServicesHosts(t *testing.T) {
 	}
 }
 
-// On a host services share, nobody but Boatyard answers /__passify: whatever
+// On a host services share, nobody but Boatyard answers /__boatyard: whatever
 // paths they list, over HTTPS and plain HTTP alike.
 func TestCaddyGatePagesBelongToBoatyard(t *testing.T) {
 	f := fullServer(t)

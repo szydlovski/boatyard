@@ -84,7 +84,7 @@ func (e *Engine) copyStack(ctx context.Context, s store.Service, rev int, env []
 	if err != nil {
 		return err
 	}
-	override := filepath.Join(e.composeRoot(s), "passify.override.json")
+	override := filepath.Join(e.composeRoot(s), "boatyard.override.json")
 	args := append([]string{"-p", composeProject(s)}, e.composeFileArgs(s, dir, file)...)
 	c := stackCopy{Rev: rev}
 	if c.Checked, err = composeRead(ctx, dir, env, append(args, "config", "--format", "json", "--no-env-resolution")...); err != nil {
@@ -103,7 +103,7 @@ func (e *Engine) overrideRev(s store.Service) string {
 			Labels map[string]string `json:"labels"`
 		} `json:"services"`
 	}
-	b, err := os.ReadFile(filepath.Join(e.composeRoot(s), "passify.override.json"))
+	b, err := os.ReadFile(filepath.Join(e.composeRoot(s), "boatyard.override.json"))
 	if err != nil || json.Unmarshal(b, &doc) != nil {
 		return ""
 	}

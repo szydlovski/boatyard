@@ -39,7 +39,7 @@ const (
 )
 
 const (
-	cookie  = "passify_oidc"
+	cookie  = "boatyard_oidc"
 	flowTTL = 10 * time.Minute
 )
 

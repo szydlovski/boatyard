@@ -28,7 +28,7 @@ func TestE2ESharedBucket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	if exec.Command("docker", "container", "inspect", SharedStorageName).Run() == nil {
-		t.Skip("a passify-storage already runs on this Docker; not touching it")
+		t.Skip("a boatyard-storage already runs on this Docker; not touching it")
 	}
 	image(t, (&spec.Bucket{Version: spec.GarageVersion}).Image())
 	image(t, volumeHelperImage)
@@ -295,7 +295,7 @@ func TestE2ESharedBucket(t *testing.T) {
 	}
 	var left []byte
 	for range 20 {
-		if left, _ = exec.Command("docker", "ps", "-aq", "--filter", "name=passify-pipe-").Output(); len(bytes.TrimSpace(left)) == 0 {
+		if left, _ = exec.Command("docker", "ps", "-aq", "--filter", "name=boatyard-pipe-").Output(); len(bytes.TrimSpace(left)) == 0 {
 			break
 		}
 		time.Sleep(500 * time.Millisecond)

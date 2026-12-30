@@ -40,7 +40,7 @@ func TestE2ERegistryCleanup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	if exec.Command("docker", "container", "inspect", registryName).Run() == nil {
-		t.Skip("a passify-registry already runs on this Docker; not touching it")
+		t.Skip("a boatyard-registry already runs on this Docker; not touching it")
 	}
 	image(t, RegistryImage)
 	image(t, volumeHelperImage)
@@ -78,7 +78,7 @@ func TestE2ERegistryCleanup(t *testing.T) {
 		for r := 1; r <= 7; r++ {
 			_ = exec.Command("docker", "rmi", "-f", fmt.Sprintf("%s:r%d", repo, r), registryRef(fmt.Sprintf("%s:r%d", repo, r))).Run()
 		}
-		_ = exec.Command("docker", "volume", "rm", "passify_registry").Run()
+		_ = exec.Command("docker", "volume", "rm", "boatyard_registry").Run()
 		_ = exec.Command("docker", "network", "rm", envNetwork(envs[0].ID)).Run()
 	})
 	runner := ops.NewRunner(st, ops.NewHub(), slog.New(slog.NewTextHandler(io.Discard, nil)))

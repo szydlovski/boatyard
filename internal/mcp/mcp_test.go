@@ -42,7 +42,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.bodies = map[string]string{}
 	}
 	f.bodies[key] = string(b)
-	f.actors = append(f.actors, r.Header.Get("X-Passify-Actor"))
+	f.actors = append(f.actors, r.Header.Get("X-Boatyard-Actor"))
 	f.mu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")

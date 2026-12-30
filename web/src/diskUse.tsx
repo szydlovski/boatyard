@@ -28,8 +28,8 @@ function groups(u: DiskUse): { key: string; title: string; bytes: number; note?:
     { key: "containers", title: "Containers and logs", bytes: u.containers.bytes, note: count(u.containers.items.length, "container"),
       rows: u.containers.items.map((c) => ({ key: c.name, name: c.service || c.name, bytes: c.bytes + Math.max(c.logs, 0),
         what: c.logs >= 0 ? `logs ${bytes(c.logs)}, files ${bytes(c.bytes)}` : "without its logs" })) },
-    ...(u.passify ? [{ key: "boatyard", title: "Boatyard's own files", bytes: u.passify.bytes, note: u.passify.path,
-      rows: u.passify.items.map((p) => ({ key: p.name, name: p.name, bytes: p.bytes })) }] : []),
+    ...(u.boatyard ? [{ key: "boatyard", title: "Boatyard's own files", bytes: u.boatyard.bytes, note: u.boatyard.path,
+      rows: u.boatyard.items.map((p) => ({ key: p.name, name: p.name, bytes: p.bytes })) }] : []),
     ...(u.total ? [{ key: "other", title: "Everything else", bytes: u.other, note: "the system and other programs", rows: [] }] : []),
   ];
 }
@@ -41,7 +41,7 @@ export function DiskCard({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const u = q.data;
   if (!u) return <Waiting q={q} what="what fills the disk" skel={<SkelCard lines={5} />} />;
-  const whole = u.total || u.volumes.bytes + u.images.bytes + u.buildCache.bytes + u.containers.bytes + (u.passify?.bytes ?? 0) || 1;
+  const whole = u.total || u.volumes.bytes + u.images.bytes + u.buildCache.bytes + u.containers.bytes + (u.boatyard?.bytes ?? 0) || 1;
   const pct = u.total ? (u.used / u.total) * 100 : 0;
   return (
     <div className="card card-pad disk-use">

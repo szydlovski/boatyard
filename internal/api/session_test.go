@@ -26,7 +26,7 @@ func testStore(t *testing.T) *store.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,12 +366,12 @@ func TestFlowCookieTamper(t *testing.T) {
 	s := testServer(t)
 	v := s.oidc.Seal(oidc.Flow{State: "s", Exp: timeAhead().Unix()})
 	req := httptest.NewRequest("GET", "/x", nil)
-	req.AddCookie(&http.Cookie{Name: "passify_oidc", Value: v})
+	req.AddCookie(&http.Cookie{Name: "boatyard_oidc", Value: v})
 	if f, err := s.oidc.Open(req); err != nil || f.State != "s" {
 		t.Fatalf("flow refused: %v", err)
 	}
 	req = httptest.NewRequest("GET", "/x", nil)
-	req.AddCookie(&http.Cookie{Name: "passify_oidc", Value: "e30." + strings.Split(v, ".")[1]})
+	req.AddCookie(&http.Cookie{Name: "boatyard_oidc", Value: "e30." + strings.Split(v, ".")[1]})
 	if _, err := s.oidc.Open(req); err == nil {
 		t.Fatal("tampered flow accepted")
 	}

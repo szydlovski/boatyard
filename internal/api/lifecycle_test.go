@@ -38,7 +38,7 @@ func TestServiceLifecycle(t *testing.T) {
 	runs := func(want string) {
 		t.Helper()
 		c, ok := f.docker.lastCreate("acme-production-")
-		if !ok || c.Image != "nginx:alpine" || !slices.Contains(c.Env, want) || c.Labels["dev.passify.service"] != id {
+		if !ok || c.Image != "nginx:alpine" || !slices.Contains(c.Env, want) || c.Labels["dev.boatyard.service"] != id {
 			t.Errorf("Docker was asked for %+v (found %v), want %s", c, ok, want)
 		}
 	}

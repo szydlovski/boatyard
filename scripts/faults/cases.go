@@ -117,7 +117,7 @@ func (l *lab) serves(when, id string, limit time.Duration, ok func() error) bool
 
 // one checks that a service has a single container left.
 func (l *lab) one(when, id string) {
-	out, err := l.Sh("main", "docker ps -a --filter label=dev.passify.service="+id+" --format '{{.Names}} ({{.State}})'")
+	out, err := l.Sh("main", "docker ps -a --filter label=dev.boatyard.service="+id+" --format '{{.Names}} ({{.State}})'")
 	if err != nil {
 		l.problem("%s: %v", when, err)
 	} else if n := len(strings.Split(strings.TrimSpace(out), "\n")); n != 1 || strings.TrimSpace(out) == "" {
@@ -139,7 +139,7 @@ func postgres() map[string]any {
 
 // psql runs SQL in a database's live container.
 func (l *lab) psql(id, sql string) (string, error) {
-	out, err := l.Sh("main", `c=$(docker ps -q --filter label=dev.passify.service=`+id+` | head -1); [ -n "$c" ] || { echo "no container runs" >&2; exit 1; }
+	out, err := l.Sh("main", `c=$(docker ps -q --filter label=dev.boatyard.service=`+id+` | head -1); [ -n "$c" ] || { echo "no container runs" >&2; exit 1; }
 docker exec "$c" psql -tA -h 127.0.0.1 -U app -d app -c "`+sql+`" 2>&1`)
 	return strings.TrimSpace(out), err
 }
@@ -307,7 +307,7 @@ volumes:
 	if err != nil {
 		return err
 	}
-	front := `docker exec $(docker ps -q --filter label=dev.passify.service=` + id + ` --filter label=com.docker.compose.service=front | head -1) `
+	front := `docker exec $(docker ps -q --filter label=dev.boatyard.service=` + id + ` --filter label=com.docker.compose.service=front | head -1) `
 	if _, err := l.Sh("main", front+"sh -c 'echo kept > /kept/file'"); err != nil {
 		return err
 	}

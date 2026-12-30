@@ -11,7 +11,7 @@ Everything the panel, the CLI and the MCP server do goes through this API.
 curl -H "Authorization: Bearer $(cat data/api-token)" https://boatyard.example.com/api/v1/system
 ```
 
-Automated clients should also send `X-Passify-Actor: <who>` so the activity feed says who did what. Services can be addressed by id or as `project.environment.name`.
+Automated clients should also send `X-Boatyard-Actor: <who>` so the activity feed says who did what. Services can be addressed by id or as `project.environment.name`.
 
 ## Examples
 

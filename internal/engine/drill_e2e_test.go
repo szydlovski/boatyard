@@ -64,7 +64,7 @@ func image(t *testing.T, ref string) {
 func seed(t *testing.T, d *spec.DB, ready, client, script, dump string) []byte {
 	t.Helper()
 	image(t, d.Image())
-	name := "passify-drill-seed-" + suffix()
+	name := "boatyard-drill-seed-" + suffix()
 	// Started again when it fails, as Boatyard's own databases are: now and
 	// then MongoDB finds its port still taken by the image's temporary
 	// server.

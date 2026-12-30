@@ -43,7 +43,7 @@ func fakeContainerAPI(t *testing.T, containers []string) *client.Client {
 			http.NotFound(w, r)
 			return
 		}
-		// The label the caller filtered on, e.g. {"label":["dev.passify.oneoff"]}.
+		// The label the caller filtered on, e.g. {"label":["dev.boatyard.oneoff"]}.
 		want := ""
 		if f := r.URL.Query().Get("filters"); f != "" {
 			if dec, err := url.QueryUnescape(f); err == nil {
@@ -93,8 +93,8 @@ func fakeContainerAPI(t *testing.T, containers []string) *client.Client {
 }
 
 // TestCallerIgnoresForgedOneOffLabel checks that a container's own pinned
-// service label (dev.passify.service) decides who it is, and an image- or
-// compose-supplied dev.passify.oneoff label on the same container cannot
+// service label (dev.boatyard.service) decides who it is, and an image- or
+// compose-supplied dev.boatyard.oneoff label on the same container cannot
 // make it pass for another service. A genuine one-off (oneoff label, no
 // service label) still resolves. Regression for the Tailscale device-reach
 // finding.

@@ -160,7 +160,7 @@ func TestSitesPruneAndRoute(t *testing.T) {
 	if err := st.MarkDeployed(ctx, s.ID, 1, SitePrefix+"r7-abc"); err != nil {
 		t.Fatal(err)
 	}
-	if !e.SiteExists(s.ID, SitePrefix+"r7-abc") || e.SiteExists(s.ID, SitePrefix+"r2-abc") || e.SiteExists(s.ID, "passify/x:1") {
+	if !e.SiteExists(s.ID, SitePrefix+"r7-abc") || e.SiteExists(s.ID, SitePrefix+"r2-abc") || e.SiteExists(s.ID, "boatyard/x:1") {
 		t.Fatal("SiteExists")
 	}
 	routes, err := e.Routes(ctx)
@@ -218,7 +218,7 @@ func TestHashedEnv(t *testing.T) {
 
 func TestSiteServerSpec(t *testing.T) {
 	sp := &spec.Service{Kind: spec.KindStatic, Server: "edge", Domains: []spec.Domain{{Host: "a.test", Paths: []string{"/docs"}}}}
-	app := siteServerSpec(sp, "passify/x:site-r1")
+	app := siteServerSpec(sp, "boatyard/x:site-r1")
 	if app.Kind != spec.KindApp || app.Server != "edge" || app.Domains[0].Port != SiteServerPort || app.Domains[0].Paths[0] != "/docs" {
 		t.Errorf("got %+v", app)
 	}

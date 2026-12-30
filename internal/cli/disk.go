@@ -53,7 +53,7 @@ type diskUse struct {
 			Name  string `json:"name"`
 			Bytes int64  `json:"bytes"`
 		} `json:"items"`
-	} `json:"passify"`
+	} `json:"boatyard"`
 	Other     int64 `json:"other"`
 	Removable int64 `json:"removable"`
 }

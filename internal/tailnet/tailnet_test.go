@@ -428,7 +428,7 @@ func TestDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "nas for %s over %s, %s%s", r.Host, r.Header.Get("X-Forwarded-Proto"), r.Header.Get("Tailscale-User-Login"), r.Header.Get("X-Passify-Service"))
+		fmt.Fprintf(w, "nas for %s over %s, %s%s", r.Host, r.Header.Get("X-Forwarded-Proto"), r.Header.Get("Tailscale-User-Login"), r.Header.Get("X-Boatyard-Service"))
 	}))
 	secure, err := nas.Listen("tcp", ":5001")
 	if err != nil {

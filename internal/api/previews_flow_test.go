@@ -25,7 +25,7 @@ func previewProject(t *testing.T, f *full) (webID string) {
 			"env":     map[string]string{"STRIPE_SECRET_KEY": "sk_live", "NODE_ENV": "production", "CACHE": "${{cache.url}}"},
 			"domains": []map[string]any{{"host": "web.acme.dev", "port": 3000}}}}, &c)
 	// As if it had been built and deployed from main.
-	if err := f.st.MarkDeployed(context.Background(), c.Service.ID, 1, "passify/acme-production-web:abc123-r1"); err != nil {
+	if err := f.st.MarkDeployed(context.Background(), c.Service.ID, 1, "boatyard/acme-production-web:abc123-r1"); err != nil {
 		t.Fatal(err)
 	}
 	var db createdSvc
@@ -135,7 +135,7 @@ func TestPreviewsFlow(t *testing.T) {
 	}
 	var web ServiceView
 	f.want(200, "GET", "/api/v1/services/acme.pr-5.web", nil, &web)
-	if web.Spec.Image != "passify/acme-production-web:abc123-r1" || web.Spec.Git != nil {
+	if web.Spec.Image != "boatyard/acme-production-web:abc123-r1" || web.Spec.Git != nil {
 		t.Errorf("web in the preview should run production's image: %+v", web.Spec)
 	}
 	if _, leaked := web.Spec.Env["STRIPE_SECRET_KEY"]; leaked {

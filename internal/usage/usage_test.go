@@ -21,11 +21,11 @@ func TestServices(t *testing.T) {
 		w.Header().Set("Api-Version", "1.47")
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/containers/json"):
-			if !strings.Contains(r.URL.Query().Get("filters"), "dev.passify.service") || r.URL.Query().Get("all") != "1" {
+			if !strings.Contains(r.URL.Query().Get("filters"), "dev.boatyard.service") || r.URL.Query().Get("all") != "1" {
 				t.Errorf("asked for %s", r.URL.RawQuery)
 			}
 			c := func(id, svc, state string) string {
-				return fmt.Sprintf(`{"Id":%q,"State":%q,"Labels":{"dev.passify.service":%q}}`, id, state, svc)
+				return fmt.Sprintf(`{"Id":%q,"State":%q,"Labels":{"dev.boatyard.service":%q}}`, id, state, svc)
 			}
 			fmt.Fprintf(w, "[%s]", strings.Join([]string{c("a1", "svc_a", "running"), c("a2", "svc_a", "running"),
 				c("b1", "svc_b", "restarting"), c("b2", "svc_b", "restarting"), c("c1", "svc_c", "exited"), c("d1", "svc_d", "running")}, ","))

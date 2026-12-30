@@ -2,7 +2,7 @@
 """Update an older Boatyard, full of things people have, to a new build and
 check that nothing was lost.
 
-  scripts/e2e-fleet/update.py <boatyard-server> <boatyard> [--from 1.6.4]
+  scripts/e2e-fleet/update.py <boatyard-server> <boatyard> [--from 2.8.0]
 
 Starts the older release on two servers (fleet.sh), fills it with an app, a
 static site, databases, a bucket, a compose stack, a service on the second
@@ -29,12 +29,12 @@ STARTED = time.time()
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("server")
 ap.add_argument("boatyard")
-ap.add_argument("--from", dest="old", default="1.6.4", help="release to start from")
+ap.add_argument("--from", dest="old", default="2.8.0", help="release to start from, 2.8.0 at the earliest")
 ap.add_argument("--old-dir", help="folder with that release's boatyard-server and boatyard")
 args = ap.parse_args()
 
 work = pathlib.Path(tempfile.mkdtemp())
-env = dict(os.environ, FLEET=os.environ.get("FLEET", f"boatyard-update-{os.getpid()}"), BOATYARD_CONFIG=str(work / "cli.json"), PASSIFY_CONFIG=str(work / "old-cli.json"))
+env = dict(os.environ, FLEET=os.environ.get("FLEET", f"boatyard-update-{os.getpid()}"), BOATYARD_CONFIG=str(work / "cli.json"))
 failed = []
 
 
@@ -107,7 +107,7 @@ def page(host, path="/"):
 
 
 def ctr(service, server="main", all=False):
-    out = fleet("exec", server, "docker", "ps", "-aq" if all else "-q", "--filter", f"label=dev.passify.service={ids[service]}").split()
+    out = fleet("exec", server, "docker", "ps", "-aq" if all else "-q", "--filter", f"label=dev.boatyard.service={ids[service]}").split()
     return out[0] if out else ""
 
 
@@ -123,7 +123,7 @@ def containers():
     """Every service container on both servers, with when it was started."""
     out = {}
     for s in ("main", "node2"):
-        names = fleet("exec", s, "docker", "ps", "-q", "--filter", "label=dev.passify.service").split()
+        names = fleet("exec", s, "docker", "ps", "-q", "--filter", "label=dev.boatyard.service").split()
         if names:
             for line in fleet("exec", s, "docker", "inspect", "-f", "{{.Name}} {{.Id}} {{.State.StartedAt}}", *names).splitlines():
                 name, rest = line.split(" ", 1)
@@ -207,8 +207,8 @@ def release(version):
     d = work / "old"
     d.mkdir()
     assets = json.loads(sh("gh", "api", f"repos/{REPO}/releases/tags/v{version}"))["assets"]
-    for name, before in (("boatyard-server", "passifyd"), ("boatyard", "passify")):  # before the new name
-        a = next(x for n in (name, before) for x in assets if x["name"] == f"{n}-linux-amd64")
+    for name in ("boatyard-server", "boatyard"):
+        a = next(x for x in assets if x["name"] == f"{name}-linux-amd64")
         with open(d / name, "wb") as f:
             subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{REPO}/releases/assets/{a['id']}"], stdout=f, check=True)
         (d / name).chmod(0o755)
@@ -335,7 +335,7 @@ try:
     step(f"Starting {args.old} on two servers, to update to {new_version}")
     fleet("up", old / "boatyard-server", *IMAGES)
     for k, v in re.findall(r"(\w+)=(\S+)", fleet("env").replace('"', "")):
-        if k in ("BOATYARD_SERVER", "BOATYARD_TOKEN", "PASSIFY_SERVER", "PASSIFY_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
+        if k in ("BOATYARD_SERVER", "BOATYARD_TOKEN", "MAIN", "NODE", "MAIN_IP", "NODE_IP"):
             env[k] = v
     step("Filling it")
     fill(old / "boatyard")
@@ -376,9 +376,7 @@ try:
     now = containers()
     moved = [n for n, c in ran.items() if now.get(n) != c]
     check(f"no service container restarted ({len(ran)})", not moved, ", ".join(moved))
-    # Texts that name the product may follow its name; history keeps the old one.
-    named = lambda v: json.loads(json.dumps(v).replace("Passify", "Boatyard").replace("passify", "boatyard"))
-    diffs = list(differences(named(before), named(snapshot())))
+    diffs = list(differences(before, snapshot()))
     check(f"the API still shows everything it did ({len(before)} answers)", not diffs, f"{len(diffs)} differences")
     for d in diffs[:40]:
         print("      " + d)

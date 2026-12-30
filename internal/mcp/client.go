@@ -23,7 +23,7 @@ const DefaultActor = "Claude via MCP"
 type Client struct {
 	BaseURL string // e.g. http://127.0.0.1:7171
 	Token   string // API bearer token
-	Actor   string // X-Passify-Actor; DefaultActor when empty
+	Actor   string // X-Boatyard-Actor; DefaultActor when empty
 	HTTP    *http.Client
 }
 
@@ -95,7 +95,7 @@ func (c *Client) Do(ctx context.Context, method, path string, query url.Values, 
 	if actor == "" {
 		actor = DefaultActor
 	}
-	req.Header.Set("X-Passify-Actor", actor)
+	req.Header.Set("X-Boatyard-Actor", actor)
 	hc := c.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: 2 * time.Minute}

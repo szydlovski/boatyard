@@ -48,7 +48,7 @@ func (c FolderConfig) Validate() error {
 // markerName is the file that says "this really is the backup folder". It is
 // written when the location is saved. When it is missing the share is not
 // mounted, and writing would fill the server's own disk.
-const markerName = ".passify-backups"
+const markerName = ".boatyard-backups"
 
 type folderTarget struct {
 	cfg     FolderConfig

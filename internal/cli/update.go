@@ -112,7 +112,7 @@ func (a *app) cmdUpdate(ctx context.Context, c *mcp.Client, args []string) error
 			return fmt.Errorf("the update didn't start and was rolled back: %s", now.LastUpdate.Message)
 		}
 	}
-	return fmt.Errorf("Boatyard didn't come back as %s within 3 minutes; check journalctl -u boatyard on the server (-u passify where it was installed under that name)", rec.To)
+	return fmt.Errorf("Boatyard didn't come back as %s within 3 minutes; check journalctl -u boatyard on the server (-u boatyard where it was installed under that name)", rec.To)
 }
 
 type versionNotes struct {

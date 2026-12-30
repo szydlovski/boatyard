@@ -31,7 +31,7 @@ func useCaddy(t *testing.T, e *Engine) {
 	}
 	t.Cleanup(func() {
 		_ = exec.Command("docker", "rm", "-f", CaddyName).Run()
-		_ = exec.Command("docker", "volume", "rm", "-f", "passify_caddy_data", "passify_caddy_config").Run()
+		_ = exec.Command("docker", "volume", "rm", "-f", "boatyard_caddy_data", "boatyard_caddy_config").Run()
 	})
 }
 

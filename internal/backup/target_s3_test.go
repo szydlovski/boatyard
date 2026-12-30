@@ -20,7 +20,7 @@ import (
 // same requests, credentials and time (the PUT with
 // s3={"payload_signing_enabled": False}, as Boatyard sends UNSIGNED-PAYLOAD).
 func TestSigV4MatchesBotocore(t *testing.T) {
-	c := newS3(S3Config{Endpoint: "https://acct.r2.example.com", Region: "auto", Bucket: "my-bucket", Prefix: "passify/",
+	c := newS3(S3Config{Endpoint: "https://acct.r2.example.com", Region: "auto", Bucket: "my-bucket", Prefix: "boatyard/",
 		AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"})
 	c.now = func() time.Time { return time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC) }
 	var got []string
@@ -29,13 +29,13 @@ func TestSigV4MatchesBotocore(t *testing.T) {
 		return &http.Response{StatusCode: 204, Body: io.NopCloser(strings.NewReader(""))}, nil
 	})}
 	ctx := context.Background()
-	_, _ = c.request(ctx, "GET", "", url.Values{"list-type": {"2"}, "prefix": {"passify/"}, "continuation-token": {"a+b"}}, nil, 0)
-	_, _ = c.request(ctx, "PUT", "passify/20261210-030000/pg-a.b.c-d x.dump.pfyb", nil, strings.NewReader("hello"), 5)
-	_, _ = c.request(ctx, "DELETE", "passify/x", nil, nil, 0)
+	_, _ = c.request(ctx, "GET", "", url.Values{"list-type": {"2"}, "prefix": {"boatyard/"}, "continuation-token": {"a+b"}}, nil, 0)
+	_, _ = c.request(ctx, "PUT", "boatyard/20261210-030000/pg-a.b.c-d x.dump.pfyb", nil, strings.NewReader("hello"), 5)
+	_, _ = c.request(ctx, "DELETE", "boatyard/x", nil, nil, 0)
 	want := []string{
-		"GET https://acct.r2.example.com/my-bucket?continuation-token=a%2Bb&list-type=2&prefix=passify%2F ab586a3a5e9461cc4017bcd24b84b4ae9ee72e6f219517e14980989f995d9326",
-		"PUT https://acct.r2.example.com/my-bucket/passify/20261210-030000/pg-a.b.c-d%20x.dump.pfyb 8356485a5739aa105da4e3a6156ca9b0eca3ad532936841acfe31b41b52a3225",
-		"DELETE https://acct.r2.example.com/my-bucket/passify/x 8300eba3b701c8d99fe9401ab8f694909f7ce55ea33e5f6ed895abf2cae48ccc",
+		"GET https://acct.r2.example.com/my-bucket?continuation-token=a%2Bb&list-type=2&prefix=boatyard%2F f597910e004b9f3aed1707ae42986d907e1f2a730b963a2866c6edb2ef59efb5",
+		"PUT https://acct.r2.example.com/my-bucket/boatyard/20261210-030000/pg-a.b.c-d%20x.dump.pfyb b9d94f984df266df60af5faad9961e89b8addc36f32857702c5c407a3ffa22c6",
+		"DELETE https://acct.r2.example.com/my-bucket/boatyard/x 804690ef94e369b15763e42818268671ce69b071c87479a05650a77efde87627",
 	}
 	for i := range want {
 		if i >= len(got) || got[i] != want[i] {

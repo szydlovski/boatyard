@@ -99,7 +99,7 @@ func TestE2EStaticAndComposeElsewhere(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	if exec.Command("docker", "container", "inspect", registryName).Run() == nil {
-		t.Skip("a passify-registry already runs on this Docker; not touching it")
+		t.Skip("a boatyard-registry already runs on this Docker; not touching it")
 	}
 	for _, img := range []string{"caddy:2", "nginx:alpine", RegistryImage, volumeHelperImage} {
 		image(t, img)

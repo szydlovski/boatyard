@@ -93,7 +93,7 @@ func errCode(err error) string {
 
 var errStalled = errors.New("nothing happened")
 
-const probeName = ".passify-write-test"
+const probeName = ".boatyard-write-test"
 
 // partialSuffix marks a file that is still being written. Leftovers of cut
 // connections are cleaned up with the old backups.

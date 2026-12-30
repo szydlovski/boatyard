@@ -47,7 +47,7 @@ func (l *lab) holds(id string) func() error {
 		if err == nil || !strings.Contains(err.Error(), "no space left") || !strings.Contains(err.Error(), "runc") {
 			return err
 		}
-		out, err := l.Sh("main", `c=$(docker ps -q --filter label=dev.passify.service=`+id+` | head -1); [ -n "$c" ] || { echo "no container runs" >&2; exit 1; }
+		out, err := l.Sh("main", `c=$(docker ps -q --filter label=dev.boatyard.service=`+id+` | head -1); [ -n "$c" ] || { echo "no container runs" >&2; exit 1; }
 nc -z -w 3 $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $c | cut -d' ' -f1) 5432`)
 		if err != nil {
 			return fmt.Errorf("the database takes no connections: %w %s", err, out)
@@ -179,7 +179,7 @@ func (l *lab) settled(when string) {
 	}
 }
 
-func (l *lab) restarts() (string, error) { return l.Sh("main", "cat /opt/passify/pid") }
+func (l *lab) restarts() (string, error) { return l.Sh("main", "cat /opt/boatyard/pid") }
 
 func fullDeploy(l *lab) error {
 	if err := l.project(); err != nil {

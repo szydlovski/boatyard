@@ -653,7 +653,7 @@ func TestHistoryAndSettingsFrom164(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	set("storage.locations", `[{"id":"st_b2","name":"B2","endpoint":"https://s3.example.com","region":"eu","bucket":"b","prefix":"passify/","accessKeyId":"k","secretAccessKey":"s"}]`)
+	set("storage.locations", `[{"id":"st_b2","name":"B2","endpoint":"https://s3.example.com","region":"eu","bucket":"b","prefix":"boatyard/","accessKeyId":"k","secretAccessKey":"s"}]`)
 	set("backup.config", `{"enabled":true,"hour":4,"local":true,"keepLocal":5,"keepDays":30,"storage":"st_b2"}`)
 	set("backup.apps.config", `{"local":false,"keepLocal":2,"keepDays":9,"storage":"st_b2","policies":[{"serviceId":"`+e.db+`","enabled":true,"hour":2,"databases":["db"]}]}`)
 	set("backup.runs", `[{"id":"20261221-040000","kind":"system","trigger":"schedule","state":"succeeded","startedAt":"2026-12-21T04:00:00Z","finishedAt":"2026-12-21T04:01:00Z","items":[{"kind":"data","name":"data.tar.gz.pfyb","size":5,"verified":true,"uploaded":true}],"offsite":true,"local":true}]`)

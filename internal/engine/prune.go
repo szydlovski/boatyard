@@ -15,7 +15,7 @@ import (
 	"boatyard/internal/mesh"
 )
 
-// Every build leaves an image (passify/<project>-<env>-<name>:<sha>-r<rev>)
+// Every build leaves an image (boatyard/<project>-<env>-<name>:<sha>-r<rev>)
 // and build cache behind, and every new version of a downloaded image leaves
 // the one before. Left alone, they fill the disk. Cleanup keeps the image
 // each service runs plus the newest few before it (for quick rollbacks) and

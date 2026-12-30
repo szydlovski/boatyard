@@ -181,7 +181,7 @@ func setup(t *testing.T) env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func (e *env) reopen(t *testing.T) {
 }
 
 var testS3 = func(url string) *S3Config {
-	return &S3Config{Endpoint: url, Bucket: "b", Prefix: "passify", AccessKeyID: "key", SecretAccessKey: "s"}
+	return &S3Config{Endpoint: url, Bucket: "b", Prefix: "boatyard", AccessKeyID: "key", SecretAccessKey: "s"}
 }
 
 // testStorage saves a storage location for the fake S3 and returns its id.
@@ -272,7 +272,7 @@ func TestSystemBackupAndRestore(t *testing.T) {
 	if len(run.Items) != 1 || !run.Items[0].Verified || !run.Items[0].Uploaded || run.Items[0].Error != "" {
 		t.Fatalf("items %+v", run.Items)
 	}
-	if keys := f.keys(); strings.Join(keys, ",") != "passify/system/"+run.ID+"/data.tar.gz.pfyb" {
+	if keys := f.keys(); strings.Join(keys, ",") != "boatyard/system/"+run.ID+"/data.tar.gz.pfyb" {
 		t.Fatalf("uploaded %v", keys)
 	}
 	if bytes.Contains(f.objects[f.keys()[0]], []byte("pfy_tok")) {
@@ -289,7 +289,7 @@ func TestSystemBackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := *testS3(srv.URL)
-	c.Prefix = "passify/"
+	c.Prefix = "boatyard/"
 	rc, err := newS3(c).Open(ctx, "system/"+run.ID+"/data.tar.gz.pfyb")
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +317,7 @@ func TestSystemBackupAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st2, err := store.Open(filepath.Join(newDir, "passify.db"), box)
+	st2, err := store.Open(filepath.Join(newDir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestAppBackupsAreOptIn(t *testing.T) {
 	if strings.Join(names, ",") != want {
 		t.Fatalf("items %v", names)
 	}
-	if keys := f.keys(); len(keys) != 2 || !strings.HasPrefix(keys[0], "passify/apps/"+run.ID+"/") {
+	if keys := f.keys(); len(keys) != 2 || !strings.HasPrefix(keys[0], "boatyard/apps/"+run.ID+"/") {
 		t.Fatalf("uploaded %v", keys)
 	}
 	if run.Local {

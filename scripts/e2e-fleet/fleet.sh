@@ -33,7 +33,7 @@
 #               (needs root)
 #
 # Boatyard's data is /data on main. boatyard-server runs under a small loop that
-# stands in for systemd: it restarts it, and puts passifyd.prev back when a
+# stands in for systemd: it restarts it, and puts boatyard-server.prev back when a
 # new version fails to start, like boatyard-rollback.service. INVOCATION_ID
 # tells boatyard-server that something restarts it, so it can update itself.
 # Needs Docker, leave to run privileged containers, curl and jq.
@@ -87,11 +87,11 @@ load() {
   local p; for p in "${pids[@]}"; do wait "$p" || die "couldn't copy the images"; done
 }
 
-# supervise BOX: start the loop that runs /opt/passify/cmd.
+# supervise BOX: start the loop that runs /opt/boatyard/cmd.
 supervise() {
-  docker exec -i "$1" sh -c 'cat > /opt/passify/supervise && chmod +x /opt/passify/supervise' <<'SUP'
+  docker exec -i "$1" sh -c 'cat > /opt/boatyard/supervise && chmod +x /opt/boatyard/supervise' <<'SUP'
 #!/bin/sh
-cd /opt/passify
+cd /opt/boatyard
 fails=0
 while :; do
   while [ -e stopped ]; do sleep 0.2; done
@@ -101,14 +101,14 @@ while :; do
   wait $!
   echo "supervise: boatyard-server exited with $?" >> log
   if [ $(($(date +%s) - began)) -lt 10 ]; then fails=$((fails + 1)); else fails=0; fi
-  if [ $fails -ge 5 ] && [ -f passifyd.pending ] && [ -f passifyd.prev ]; then
-    mv -f passifyd passifyd.failed; mv -f passifyd.prev passifyd; rm -f passifyd.pending; fails=0
+  if [ $fails -ge 5 ] && [ -f boatyard-server.pending ] && [ -f boatyard-server.prev ]; then
+    mv -f boatyard-server boatyard-server.failed; mv -f boatyard-server.prev boatyard-server; rm -f boatyard-server.pending; fails=0
     echo "supervise: put the previous version back" >> log
   fi
   sleep 0.5
 done
 SUP
-  docker exec -d "$1" /opt/passify/supervise
+  docker exec -d "$1" /opt/boatyard/supervise
 }
 
 # disk_for BOX: a file system of FLEET_DISK MiB, as the volume BOX-disk.
@@ -135,27 +135,27 @@ up() {
     if [ -n "${FLEET_DISK:-}" ]; then disk_for "$b"; disk=(-v "$b-disk:/var/lib/docker"); fi
     docker run -d --privileged --name "$b" --hostname "${b#"$FLEET"-}" --network "$FLEET" "${disk[@]}" \
       -e DOCKER_TLS_CERTDIR= "$IMAGE" dockerd --host=unix:///var/run/docker.sock >/dev/null
-    docker exec "$b" mkdir -p /opt/passify /data
+    docker exec "$b" mkdir -p /opt/boatyard /data
     if [ -n "${FLEET_DISK:-}" ]; then
       losetup -d "$(docker volume inspect -f '{{.Options.device}}' "$b-disk")" # goes with the last mount
       docker exec "$b" sh -c 'mkdir -p /var/lib/docker/boatyard && mount --bind /var/lib/docker/boatyard /data'
     fi
-    docker cp -q "$bin" "$b:/opt/passify/passifyd"
+    docker cp -q "$bin" "$b:/opt/boatyard/boatyard-server"
   done
   for b in "${boxes[@]}"; do wait_for 60 "Docker on $b" docker exec "$b" docker info; done
   load "${BASE_IMAGES[@]}" "$@"
 
-  docker exec -i "$MAIN" sh -c 'cat > /opt/passify/cmd' <<'CMD'
-export PASSIFY_DATA=/data PASSIFY_LISTEN=0.0.0.0:7171 INVOCATION_ID=fleet
-exec /opt/passify/passifyd
+  docker exec -i "$MAIN" sh -c 'cat > /opt/boatyard/cmd' <<'CMD'
+export BOATYARD_DATA=/data BOATYARD_LISTEN=0.0.0.0:7171 INVOCATION_ID=fleet
+exec /opt/boatyard/boatyard-server
 CMD
   supervise "$MAIN"
   wait_for 60 "Boatyard on main" api GET /system
   [ "${FLEET_NODES:-2}" = 1 ] && return
   local tok; tok="$(api POST /servers '{"name":"node2"}' | jq -r .token)"
-  docker exec -i "$NODE" sh -c 'cat > /opt/passify/cmd' <<CMD
+  docker exec -i "$NODE" sh -c 'cat > /opt/boatyard/cmd' <<CMD
 export INVOCATION_ID=fleet
-exec /opt/passify/passifyd agent -server http://$(ip_of "$MAIN"):7171 -token $tok
+exec /opt/boatyard/boatyard-server agent -server http://$(ip_of "$MAIN"):7171 -token $tok
 CMD
   supervise "$NODE"
   mesh_up 120
@@ -204,12 +204,12 @@ cut_link() {
 }
 
 pid_kill() { # pid_kill BOX SIGNAL (cmd execs boatyard-server, so the pid is its own)
-  docker exec "$1" sh -c "kill -$2 \$(cat /opt/passify/pid)" 2>/dev/null || true
+  docker exec "$1" sh -c "kill -$2 \$(cat /opt/boatyard/pid)" 2>/dev/null || true
 }
-gone() { ! docker exec "$1" sh -c 'kill -0 $(cat /opt/passify/pid)' 2>/dev/null; }
-stop_() { docker exec "$1" touch /opt/passify/stopped; pid_kill "$1" TERM; wait_for 60 "boatyard-server to stop" gone "$1"; }
+gone() { ! docker exec "$1" sh -c 'kill -0 $(cat /opt/boatyard/pid)' 2>/dev/null; }
+stop_() { docker exec "$1" touch /opt/boatyard/stopped; pid_kill "$1" TERM; wait_for 60 "boatyard-server to stop" gone "$1"; }
 start_() {
-  docker exec "$1" rm -f /opt/passify/stopped
+  docker exec "$1" rm -f /opt/boatyard/stopped
   if [ "$1" = "$MAIN" ]; then wait_for 60 "Boatyard on main" api GET /system; fi
 }
 
@@ -228,7 +228,6 @@ case "$cmd" in
     exists "$NODE" && node_ip="$(ip_of "$NODE")"
     cat <<ENV
 export BOATYARD_SERVER=http://$main_ip:7171 BOATYARD_TOKEN=$(token)
-export PASSIFY_SERVER=http://$main_ip:7171 PASSIFY_TOKEN=$(token) # for the CLI of older releases
 export MAIN=$MAIN NODE=$NODE MAIN_IP=$main_ip NODE_IP=$node_ip
 export NO_PROXY="$main_ip,$node_ip,\${NO_PROXY:-}" no_proxy="$main_ip,$node_ip,\${no_proxy:-}"
 ENV
@@ -244,12 +243,12 @@ ENV
   swap)
     b="$(box "${1:-}")"; [ -x "${2:-}" ] || die "usage: fleet.sh swap <main|node2> <boatyard-server>"
     stop_ "$b"
-    docker cp -q "$2" "$b:/opt/passify/passifyd"
+    docker cp -q "$2" "$b:/opt/boatyard/boatyard-server"
     start_ "$b"
     ;;
   load) load "$@" ;;
   exec) b="$(box "${1:-}")"; shift; docker exec -i "$b" "$@" ;;
-  logs) docker exec "$(box "${1:-}")" cat /opt/passify/log ;;
+  logs) docker exec "$(box "${1:-}")" cat /opt/boatyard/log ;;
   help|-h|--help) usage ;;
   *) die "unknown command '$cmd' (fleet.sh help)" ;;
 esac

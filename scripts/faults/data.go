@@ -100,7 +100,7 @@ func (l *lab) fillData() (db, app string, err error) {
 }
 
 func (l *lab) inApp(id, cmd string) error {
-	out, err := l.Sh("main", `docker exec $(docker ps -q --filter label=dev.passify.service=`+id+` | head -1) sh -c '`+cmd+`'`)
+	out, err := l.Sh("main", `docker exec $(docker ps -q --filter label=dev.boatyard.service=`+id+` | head -1) sh -c '`+cmd+`'`)
 	if err != nil {
 		return fmt.Errorf("%w %s", err, out)
 	}

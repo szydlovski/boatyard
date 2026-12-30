@@ -22,7 +22,7 @@ import (
 // LabelOneOff marks a one-off container (pre-deploy command or cron job
 // run) with the service it belongs to. One-off containers carry no
 // LabelService, so nothing mistakes them for the service's own.
-const LabelOneOff = "dev.passify.oneoff"
+const LabelOneOff = "dev.boatyard.oneoff"
 
 // oneOff runs command with sh -c in a new container of image, with the
 // service's variables, files, volumes, limits and network, streams its

@@ -86,7 +86,7 @@ var openSelf = func() (*os.File, error) {
 // owner and mode of the file (or folder) that was there, and drops the old
 // file's logs, which must never be replayed into another database.
 const restoreSQLite = `set -e
-f="/v/$1"; t="$f.passify-restore"; d="$(dirname "$f")"
+f="/v/$1"; t="$f.boatyard-restore"; d="$(dirname "$f")"
 mkdir -p "$d"; trap 'rm -f "$t"' EXIT
 gzip -dc > "$t"
 [ "$(head -c 15 "$t")" = "SQLite format 3" ] || { echo "not a SQLite database" >&2; exit 1; }

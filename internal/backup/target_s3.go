@@ -29,7 +29,7 @@ type S3Config struct {
 	Endpoint        string `json:"endpoint"` // https://<account>.r2.cloudflarestorage.com, https://s3.eu-central-1.amazonaws.com
 	Region          string `json:"region"`   // "auto" for R2
 	Bucket          string `json:"bucket"`
-	Prefix          string `json:"prefix,omitempty"` // e.g. "passify/"
+	Prefix          string `json:"prefix,omitempty"` // e.g. "boatyard/"
 	AccessKeyID     string `json:"accessKeyId"`
 	SecretAccessKey string `json:"secretAccessKey,omitempty"`
 }

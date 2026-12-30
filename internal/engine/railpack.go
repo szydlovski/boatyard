@@ -32,7 +32,7 @@ const (
 	RailpackImage   = "ghcr.io/railwayapp/railpack-frontend:" + RailpackVersion
 
 	// LabelBuilder marks images Railpack built: they listen on $PORT.
-	LabelBuilder = "dev.passify.builder"
+	LabelBuilder = "dev.boatyard.builder"
 )
 
 // railpackInfo is the part of `railpack prepare --info-out` Boatyard reads.
@@ -202,7 +202,7 @@ func (e *Engine) railpackBuild(ctx context.Context, rep *ops.Reporter, appDir, w
 	}
 	penv := []string{"DOCKER_BUILDKIT=1"}
 	for i, k := range sortedKeys(env) {
-		v := fmt.Sprintf("PASSIFY_BUILD_SECRET_%d", i)
+		v := fmt.Sprintf("BOATYARD_BUILD_SECRET_%d", i)
 		args = append(args, "--secret", "id="+k+",env="+v)
 		penv = append(penv, v+"="+env[k])
 	}
@@ -225,7 +225,7 @@ func (e *Engine) railpackBuild(ctx context.Context, rep *ops.Reporter, appDir, w
 }
 
 // buildEnvSecret carries every variable of a build in one secret.
-const buildEnvSecret = "PASSIFY_BUILD_ENV"
+const buildEnvSecret = "BOATYARD_BUILD_ENV"
 
 // withBuildEnv starts a command with the variables in buildEnvSecret. The
 // command follows as it is: Railpack splits it into words, not a shell.
@@ -330,7 +330,7 @@ func mergesLayers(status [][2]string) bool {
 }
 
 // noFiles matches nothing in any image.
-const noFiles = "/.passify-no-such-file-*"
+const noFiles = "/.boatyard-no-such-file-*"
 
 // unmergedPlan makes Railpack copy files from step to step instead of merging
 // layers. It has no setting for that, but it copies when two inputs overlap:

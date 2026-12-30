@@ -1015,7 +1015,7 @@ func (s *Service) Validate() error {
 		switch {
 		case !dockerRe.MatchString(n):
 			add("networks[%d]: %q is not a Docker network name", i, n)
-		case slices.Contains([]string{"host", "none", "bridge", "passify"}, n) || strings.HasPrefix(n, "pfy-"):
+		case slices.Contains([]string{"host", "none", "bridge", "boatyard"}, n) || strings.HasPrefix(n, "pfy-"):
 			add("networks[%d]: %s can't be joined: it is Docker's own or belongs to Boatyard", i, n)
 		}
 	}

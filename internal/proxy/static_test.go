@@ -13,8 +13,8 @@ func TestRenderStaticSite(t *testing.T) {
 		return string(b)
 	}
 	spa := render(Route{Host: "app.dev", TLS: true, Upstream: "static:80",
-		Static: &StaticSite{Root: "/srv/passify-sites/svc_1/r3-abc/root", SPA: true, AssetsDir: "assets"}})
-	for _, want := range []string{`"handler":"file_server"`, `"root":"/srv/passify-sites/svc_1/r3-abc/root"`,
+		Static: &StaticSite{Root: "/srv/boatyard-sites/svc_1/r3-abc/root", SPA: true, AssetsDir: "assets"}})
+	for _, want := range []string{`"handler":"file_server"`, `"root":"/srv/boatyard-sites/svc_1/r3-abc/root"`,
 		`"try_files":["/index.html"]`, `"/assets/*"`, `immutable`, `"{http.request.uri.path}.html"`} {
 		if !strings.Contains(spa, want) {
 			t.Errorf("spa config lacks %s", want)

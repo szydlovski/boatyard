@@ -18,7 +18,7 @@ BOATYARD_HTTP_PORT=18080 BOATYARD_HTTPS_PORT=18443 ./boatyard-server
 ```
 
 On first start it creates `data/` with the SQLite database, the master key
-that seals secrets, and `data/api-token`. It also starts a `passify-caddy`
+that seals secrets, and `data/api-token`. It also starts a `boatyard-caddy`
 container.
 
 | Variable | Default | |
@@ -138,7 +138,7 @@ Integrations → Storage and picked by each system. Both may share one bucket
 without it the backups can't be read.
 
 - **Boatyard itself**, automatic: every night (03:00 server time by default)
-  a consistent copy of its data directory (`passify.db` via SQLite's
+  a consistent copy of its data directory (`boatyard.db` via SQLite's
   `VACUUM INTO`, `master.key`, `api-token`, …). The last 3 runs stay in
   `data/backups/system/` as a best effort; pick a storage location so they survive
   losing the server (14 days by default). No app data is in it.
@@ -206,7 +206,7 @@ WireGuard mesh with the main server and every other agent:
   starts on the new server, traffic switches, the old one is removed. A
   database, bucket or anything with volumes doesn't move by a spec edit:
   back it up, create a new service on the other server and restore there.
-- **The mesh** is `10.209.0.0/16` on interface `passify0`: the kernel's
+- **The mesh** is `10.209.0.0/16` on interface `boatyard0`: the kernel's
   WireGuard when there is one, otherwise WireGuard built into boatyard-server.
   Each server's Mesh card sets its UDP port (default 51820) and the
   `host:port` others send to over IPv4 and IPv6; empty ones are detected
@@ -218,7 +218,7 @@ WireGuard mesh with the main server and every other agent:
   on its mesh address and needs a key only the main server has. Agents need
   root, Docker and `ip` (iproute2). Where iptables is present, Boatyard
   inserts `INPUT` rules for the WireGuard port and for traffic arriving on
-  `passify0`, so a default-deny firewall such as ufw doesn't cut the mesh;
+  `boatyard0`, so a default-deny firewall such as ufw doesn't cut the mesh;
   a cloud provider's firewall still needs the UDP port opened by hand.
   `BOATYARD_MESH=off` turns it all off.
 - Servers list in the CLI: `boatyard machines`.
@@ -329,7 +329,7 @@ up like any other.
 
 `{"kind": "database", "database": {"engine": "postgres", "shared": true}}` is
 a shared database: a database and login of its own (named by Boatyard) on one
-Postgres server Boatyard runs for the whole instance (`passify-postgres`,
+Postgres server Boatyard runs for the whole instance (`boatyard-postgres`,
 created on first use, joined to each environment as
 `shared-postgres.internal`). Cheap, but it shares that server's resources,
 version and restarts; `connections` caps its logins (default 20). Fixed once
@@ -338,7 +338,7 @@ created.
 ## API in one minute
 
 Send `Authorization: Bearer $(cat data/api-token)`. Agents should also send
-`X-Passify-Actor: Claude via MCP` so the activity feed says who did what.
+`X-Boatyard-Actor: Claude via MCP` so the activity feed says who did what.
 Services can be addressed by id or as `project.environment.name`.
 
 ```sh

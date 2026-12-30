@@ -27,7 +27,7 @@ place.
 shows, then confirm. From then on any other server is refused, so nobody can
 pose as it. After reinstalling the NAS, confirm the new one.
 
-**Mounted folder:** Boatyard leaves a file named `.passify-backups` there. When
+**Mounted folder:** Boatyard leaves a file named `.boatyard-backups` there. When
 the file is missing, or the folder is on the server's own disk, the share is
 not mounted: Boatyard writes nothing instead of filling the server's disk.
 Mount the share so that the user running Boatyard (root) may write to it, and
@@ -72,7 +72,7 @@ number stays, so a dead NAS can't fill the disk; older ones then never reach it.
 
 ## Boatyard itself (automatic)
 
-Every night (03:00 server time by default) Boatyard takes a consistent copy of its data directory: `passify.db` through SQLite's `VACUUM INTO`, the master key, the API token and the rest. The last 3 runs stay in `data/backups/system/`; pick a storage location so they survive losing the server. No app data is in it, apart from what Compose stacks wrote to folders beside their file, without its owners: back those up with the stack.
+Every night (03:00 server time by default) Boatyard takes a consistent copy of its data directory: `boatyard.db` through SQLite's `VACUUM INTO`, the master key, the API token and the rest. The last 3 runs stay in `data/backups/system/`; pick a storage location so they survive losing the server. No app data is in it, apart from what Compose stacks wrote to folders beside their file, without its owners: back those up with the stack.
 
 ## Your apps (opt in)
 
@@ -124,7 +124,7 @@ another program that reads that log doesn't see it.
 
 When Postgres was swapped but the old data couldn't be saved, the restore fails
 and says so. The old data then stays on the database server as
-`<name>__passify_old`, and the next restore that keeps a copy saves it first.
+`<name>__boatyard_old`, and the next restore that keeps a copy saves it first.
 
 A MySQL or MariaDB inside a stack is restored with the login in the stack's
 environment. Without root's password, a backup with views or triggers that root

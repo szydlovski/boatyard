@@ -38,7 +38,7 @@ export function Domains({ embedded }: { embedded?: boolean } = {}) {
   const managed = (dns?.connections.length ?? 0) > 0;
   const grouped = new Map<string, Route[]>();
   // Boatyard's own sign-in pages on a protected domain aren't a service.
-  for (const r of (routes.data ?? []).filter((x) => x.serviceId !== "passify-preview")) grouped.set(r.host, [...(grouped.get(r.host) ?? []), r]);
+  for (const r of (routes.data ?? []).filter((x) => x.serviceId !== "boatyard-preview")) grouped.set(r.host, [...(grouped.get(r.host) ?? []), r]);
   const domains: Domain[] = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([host, rs]) => ({
     host, dns: dnsByHost.get(host.toLowerCase()),
     routes: rs.sort((a, b) => (b.paths?.[0] ?? "").length - (a.paths?.[0] ?? "").length),
@@ -92,7 +92,7 @@ export function Domains({ embedded }: { embedded?: boolean } = {}) {
           <div className="card dom-list">
             {shown.map((d) => {
               const st = health(d);
-              const svcs = d.routes.map((r) => byId.get(r.serviceId)?.name ?? (r.serviceId === "passify" ? "Boatyard panel" : "—"));
+              const svcs = d.routes.map((r) => byId.get(r.serviceId)?.name ?? (r.serviceId === "boatyard" ? "Boatyard panel" : "—"));
               return (
                 <button key={d.host} type="button" className="dom-row" onClick={() => setOpen(d.host)}>
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -136,7 +136,7 @@ function DomainSheet({ d, byId, onClose }: { d: Domain; byId: Map<string, Servic
             <div key={i} className="dom-route">
               <span className="mono" style={{ fontSize: 12.5 }}>{r.paths?.length ? r.paths.join(", ") : d.routes.length > 1 ? "/ (everything else)" : "/"}</span>
               <span>{s ? <Link to={`/p/${s.project}/${s.environment}/${s.name}`}><span className="muted">{s.project} / </span>{s.name}</Link>
-                : r.serviceId === "passify" ? <Link to="/settings/domains">Boatyard panel</Link> : "—"}</span>
+                : r.serviceId === "boatyard" ? <Link to="/settings/domains">Boatyard panel</Link> : "—"}</span>
               <span className="mono muted" style={{ fontSize: 12 }}>{r.redirect ? `redirects to ${r.redirect.url.replace("https://", "")}` : r.stopped ? <span style={{ color: "var(--warn)" }}>stopped · 503</span> : r.upstream}{r.guard && <> · {r.guard.mode === "password" ? "password" : r.guard.mode === "signin" ? "sign-in" : "some addresses only"}</>}</span>
             </div>
           );

@@ -29,7 +29,7 @@ import (
 
 // ownNamesLabel marks the containers of a stack whose services all have the
 // name their links lead to.
-const ownNamesLabel = "dev.passify.names"
+const ownNamesLabel = "dev.boatyard.names"
 
 // ownName is a name on the environment's network that only this service has.
 func ownName(serviceID string) string { return strings.ReplaceAll(serviceID, "_", "-") }

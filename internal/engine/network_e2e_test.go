@@ -24,10 +24,10 @@ func TestE2ECaddyAdminIsPrivate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	if _, err := e.docker.ContainerInspect(ctx, CaddyName, client.ContainerInspectOptions{}); err == nil {
-		t.Skip("a passify-caddy container already runs on this Docker; not touching it")
+		t.Skip("a boatyard-caddy container already runs on this Docker; not touching it")
 	}
-	if _, err := e.docker.VolumeInspect(ctx, "passify_caddy_data", client.VolumeInspectOptions{}); err == nil {
-		t.Skip("passify_caddy_data exists on this Docker; not touching it")
+	if _, err := e.docker.VolumeInspect(ctx, "boatyard_caddy_data", client.VolumeInspectOptions{}); err == nil {
+		t.Skip("boatyard_caddy_data exists on this Docker; not touching it")
 	}
 	image(t, "caddy:2")
 	image(t, "curlimages/curl:latest")
@@ -36,7 +36,7 @@ func TestE2ECaddyAdminIsPrivate(t *testing.T) {
 	t.Cleanup(func() {
 		bg := context.Background()
 		_, _ = e.docker.ContainerRemove(bg, CaddyName, client.ContainerRemoveOptions{Force: true})
-		for _, v := range []string{"passify_caddy_data", "passify_caddy_config"} {
+		for _, v := range []string{"boatyard_caddy_data", "boatyard_caddy_config"} {
 			_, _ = e.docker.VolumeRemove(bg, v, client.VolumeRemoveOptions{Force: true})
 		}
 	})
@@ -63,7 +63,7 @@ func TestE2ECaddyAdminIsPrivate(t *testing.T) {
 	}
 	// A neighbour app, on the same network as the proxy, tries both ways
 	// Caddy's old TCP admin accepted.
-	for _, host := range []string{"passify-caddy:2019", "localhost:2019"} {
+	for _, host := range []string{"boatyard-caddy:2019", "localhost:2019"} {
 		out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "--network", EdgeNetwork, "curlimages/curl:latest",
 			"-s", "-m", "5", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Host: "+host, "http://"+CaddyName+":2019/config/").CombinedOutput()
 		if err == nil || strings.TrimSpace(string(out)) == "200" {

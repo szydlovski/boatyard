@@ -72,7 +72,7 @@ type tailnetState struct {
 func (e *Engine) SetTailnet(t Tailnet) {
 	e.tailnet.net = t
 	e.tailnet.fwd = tcpfwd.New(e.log)
-	e.tailnet.nat.Chain = "PASSIFY-TAILNET"
+	e.tailnet.nat.Chain = "BOATYARD-TAILNET"
 }
 
 // CloseTailnet ends the apps' connections to devices.

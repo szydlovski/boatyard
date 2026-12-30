@@ -36,7 +36,7 @@ func selfSigned(t *testing.T, name string) PEMCert {
 
 func previewRoutes() []Route {
 	auth := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": "host.docker.internal:7171"}},
-		"rewrite": map[string]any{"method": "GET", "uri": "/__passify/check"},
+		"rewrite": map[string]any{"method": "GET", "uri": "/__boatyard/check"},
 		"handle_response": []any{map[string]any{"match": map[string]any{"status_code": []int{2}},
 			"routes": []any{map[string]any{"handle": []any{map[string]any{"handler": "vars"}}}}}}}
 	wake := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": "host.docker.internal:7171"}}}
@@ -44,7 +44,7 @@ func previewRoutes() []Route {
 		{Host: "shop.example.com", Upstream: "web:80", TLS: true},
 		{Host: "web-pr-1-shop.apps.example.com", Upstream: "web2:80", TLS: true, Generated: true, AccessLog: true, Before: []map[string]any{auth}},
 		{Host: "api-pr-1-shop.apps.example.com", Upstream: "stopped:80", Stopped: true, TLS: true, Generated: true, AccessLog: true, Handle: wake},
-		{Host: "web-pr-1-shop.apps.example.com", Paths: []string{"/__passify"}, Upstream: "host.docker.internal:7171", TLS: true, Generated: true, Handle: wake},
+		{Host: "web-pr-1-shop.apps.example.com", Paths: []string{"/__boatyard"}, Upstream: "host.docker.internal:7171", TLS: true, Generated: true, Handle: wake},
 	}
 }
 
@@ -55,7 +55,7 @@ func TestRenderPreviewFeatures(t *testing.T) {
 	b, _ := json.Marshal(doc)
 	s := string(b)
 	for _, want := range []string{`"skip_certificates":["api-pr-1-shop.apps.example.com","web-pr-1-shop.apps.example.com"]`,
-		`"load_pem"`, `"logger_names"`, `"/__passify/check"`, `"/__passify/*"`} {
+		`"load_pem"`, `"logger_names"`, `"/__boatyard/check"`, `"/__boatyard/*"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %s in %s", want, s)
 		}
@@ -97,12 +97,12 @@ func TestCaddyForwardAuthLive(t *testing.T) {
 	defer app.Close()
 	pfy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/__passify/check":
+		case r.URL.Path == "/__boatyard/check":
 			if c, _ := r.Cookie("ok"); c != nil {
 				w.WriteHeader(204)
 				return
 			}
-			http.Redirect(w, r, "/__passify/auth?return="+r.Header.Get("X-Forwarded-Uri"), http.StatusFound)
+			http.Redirect(w, r, "/__boatyard/auth?return="+r.Header.Get("X-Forwarded-Uri"), http.StatusFound)
 		default:
 			w.WriteHeader(503)
 			fmt.Fprint(w, "waking "+r.Host)
@@ -112,7 +112,7 @@ func TestCaddyForwardAuthLive(t *testing.T) {
 	up := strings.TrimPrefix(app.URL, "http://")
 	pu := strings.TrimPrefix(pfy.URL, "http://")
 	auth := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": pu}},
-		"rewrite": map[string]any{"method": "GET", "uri": "/__passify/check"},
+		"rewrite": map[string]any{"method": "GET", "uri": "/__boatyard/check"},
 		"headers": map[string]any{"request": map[string]any{"set": map[string]any{"X-Forwarded-Uri": []string{"{http.request.uri}"}}}},
 		"handle_response": []any{map[string]any{"match": map[string]any{"status_code": []int{2}},
 			"routes": []any{map[string]any{"handle": []any{map[string]any{"handler": "vars"}}}}}}}
@@ -121,7 +121,7 @@ func TestCaddyForwardAuthLive(t *testing.T) {
 	c := New(Config{HTTPPort: port, HTTPSPort: port + 1})
 	doc := c.Render([]Route{
 		{Host: "web.test", Upstream: up, AccessLog: true, Before: []map[string]any{auth}},
-		{Host: "web.test", Paths: []string{"/__passify"}, Upstream: pu, Handle: wake},
+		{Host: "web.test", Paths: []string{"/__boatyard"}, Upstream: pu, Handle: wake},
 		{Host: "asleep.test", Upstream: "stopped:1", Stopped: true, AccessLog: true, Handle: wake},
 	})
 	doc["admin"] = map[string]any{"disabled": true}
@@ -155,20 +155,20 @@ func TestCaddyForwardAuthLive(t *testing.T) {
 		t.Fatal("caddy not answering")
 		return 0, "", ""
 	}
-	if code, _, loc := get("web.test", "/page?x=1", false); code != 302 || loc != "/__passify/auth?return=/page?x=1" {
+	if code, _, loc := get("web.test", "/page?x=1", false); code != 302 || loc != "/__boatyard/auth?return=/page?x=1" {
 		t.Errorf("without cookie: %d %q", code, loc)
 	}
 	if code, body, _ := get("web.test", "/page", true); code != 200 || body != "app" {
 		t.Errorf("with cookie: %d %q", code, body)
 	}
-	if code, body, _ := get("web.test", "/__passify/auth", false); code != 503 || body != "waking web.test" {
+	if code, body, _ := get("web.test", "/__boatyard/auth", false); code != 503 || body != "waking web.test" {
 		t.Errorf("boatyard path: %d %q", code, body)
 	}
 	if code, body, _ := get("asleep.test", "/", false); code != 503 || body != "waking asleep.test" {
 		t.Errorf("asleep: %d %q", code, body)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if !strings.Contains(logs.String(), `"host":"asleep.test"`) || !strings.Contains(logs.String(), "http.log.access.passify_access") {
+	if !strings.Contains(logs.String(), `"host":"asleep.test"`) || !strings.Contains(logs.String(), "http.log.access.boatyard_access") {
 		t.Errorf("access log: %s", logs.String())
 	}
 }

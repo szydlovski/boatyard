@@ -4,6 +4,31 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.8.0 (2026-12-30)
+
+Your server itself moves to the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. There is nothing to do by hand, and no data is copied or changed: volumes and folders only get their new names.
+
+If any part of it fails, or the power does, the server goes back to version 2.7.0 and to how it was by itself.
+
+### After the update
+
+- **Sign in to the panel again.** Deploy tokens, API tokens and connected assistants go on working.
+- Your own scripts on the server need the new names, if they use any of these:
+
+| Before | Now |
+| --- | --- |
+| `/opt/passify`, `/etc/passify/passify.env` | `/opt/boatyard`, `/etc/boatyard/boatyard.env` |
+| `passify.service` | `boatyard.service` |
+| containers `passify-caddy`, `passify-postgres`, `passify-storage` | `boatyard-caddy`, `boatyard-postgres`, `boatyard-storage` |
+| container labels `dev.passify.…` | `dev.boatyard.…` |
+
+### Changed
+
+- **Backups from before the move** restore as always.
+- **Your DNS records and Cloudflare Tunnel** follow by themselves: their notes and the tunnel's target get the new name.
+- A server with more servers joined to it, or with its data in a folder of your choosing, can't move. It says so and stays on 2.7.0.
+- `passify.json`, `PASSIFY_` variables and the `passify` command go on working in this version. **The next one no longer knows them,** so rename them in your repositories now.
+
 ## 2.7.0 (2026-12-30)
 
 Passify is now called **Boatyard**. Only the name changes: your apps, data, backups, domains and sign-ins stay as they are, and there is nothing to do by hand for the update.

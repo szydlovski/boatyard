@@ -180,8 +180,8 @@ func TestRemoteServers(t *testing.T) {
 	if err != nil || got.ID != b.ID || got.ControlKey != "control-key-plain" {
 		t.Fatalf("by token = %+v, %v", got, err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(dir, "passify.db"))
-	wal, _ := os.ReadFile(filepath.Join(dir, "passify.db-wal"))
+	raw, _ := os.ReadFile(filepath.Join(dir, "boatyard.db"))
+	wal, _ := os.ReadFile(filepath.Join(dir, "boatyard.db-wal"))
 	if strings.Contains(string(raw)+string(wal), "control-key-plain") {
 		t.Fatal("control key stored in plain text")
 	}
@@ -372,7 +372,7 @@ func TestMetricsPerServer(t *testing.T) {
 func TestMetricsMigrateFromV03(t *testing.T) {
 	st, dir := open(t)
 	st.Close()
-	path := filepath.Join(dir, "passify.db")
+	path := filepath.Join(dir, "boatyard.db")
 	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)

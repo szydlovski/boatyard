@@ -24,8 +24,8 @@ import (
 // environment uses). The proxy (Open) may reach every address.
 
 // ServiceLabel marks a container with the service it belongs to (the
-// engine's dev.passify.service).
-const ServiceLabel = "dev.passify.service"
+// engine's dev.boatyard.service).
+const ServiceLabel = "dev.boatyard.service"
 
 // EgressPolicy is what this server's containers may reach in the mesh.
 type EgressPolicy struct {
@@ -39,7 +39,7 @@ type EgressPolicy struct {
 
 // FirewallChain is the iptables chain Boatyard keeps the rules in; Docker's
 // DOCKER-USER chain (or FORWARD, without it) jumps to it.
-const FirewallChain = "PASSIFY-MESH"
+const FirewallChain = "BOATYARD-MESH"
 
 type firewall struct {
 	mu      sync.Mutex

@@ -28,16 +28,16 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 	for name, c := range map[string]struct {
 		installed, prev, pending, want string
 	}{
-		"an ordinary update":                     {binary("2.0.0"), binary("1.6.4"), "", "2.0.0"},
-		"the first update":                       {binary("2.0.0"), "", "", "2.0.0"},
-		"again while the new one fails":          {binary("2.1.0"), binary("2.0.0"), "2.1.0\nstart\n", "2.0.0"},
-		"again while the new one can't even run": {broken, binary("2.0.0"), "2.1.0\n", "2.0.0"},
-		"a leftover about another version":       {binary("2.0.0"), binary("1.6.4"), "1.9.0\n", "2.0.0"},
-		"no earlier copy":                        {binary("2.1.0"), "", "2.1.0\n", "2.1.0"},
+		"an ordinary update":                     {binary("3.0.0"), binary("1.6.4"), "", "3.0.0"},
+		"the first update":                       {binary("3.0.0"), "", "", "3.0.0"},
+		"again while the new one fails":          {binary("3.1.0"), binary("3.0.0"), "3.1.0\nstart\n", "3.0.0"},
+		"again while the new one can't even run": {broken, binary("3.0.0"), "3.1.0\n", "3.0.0"},
+		"a leftover about another version":       {binary("3.0.0"), binary("1.6.4"), "1.9.0\n", "3.0.0"},
+		"no earlier copy":                        {binary("3.1.0"), "", "3.1.0\n", "3.1.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			for file, content := range map[string]string{"boatyard-server": c.installed, "boatyard-server.prev": c.prev, "boatyard-server.pending": c.pending, "new": binary("2.1.1")} {
+			for file, content := range map[string]string{"boatyard-server": c.installed, "boatyard-server.prev": c.prev, "boatyard-server.pending": c.pending, "new": binary("3.1.1")} {
 				if content == "" {
 					continue
 				}
@@ -50,7 +50,7 @@ func TestInstallKeepsTheVersionThatWorked(t *testing.T) {
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
-			for file, want := range map[string]string{"boatyard-server": binary("2.1.1"), "boatyard-server.prev": binary(c.want), "boatyard-server.pending": "2.1.1\n"} {
+			for file, want := range map[string]string{"boatyard-server": binary("3.1.1"), "boatyard-server.prev": binary(c.want), "boatyard-server.pending": "3.1.1\n"} {
 				if got, _ := os.ReadFile(filepath.Join(dir, file)); string(got) != want {
 					t.Errorf("%s is %q, want %q", file, got, want)
 				}
