@@ -22,7 +22,7 @@ func TestRestoreBefore280(t *testing.T) {
 	_ = gz.Close()
 	dest := filepath.Join(t.TempDir(), "data")
 	err := RestoreDataArchive(&b, dest, false, nil)
-	if err == nil || !strings.Contains(err.Error(), "restore it with boatyard-server 2.8.0") {
+	if err == nil || !strings.Contains(err.Error(), "restore it with boatyard-server 2.9.0") {
 		t.Errorf("got %v", err)
 	}
 	if ents, _ := os.ReadDir(dest); len(ents) > 0 {

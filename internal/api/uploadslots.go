@@ -239,7 +239,7 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := validSpec(next, v.Name); err != nil {
+	if err := s.validSpec(ctx, next, v.Name); err != nil {
 		return err
 	}
 	if v, err = s.st.UpdateSpec(ctx, v.ID, v.Revision, sl.Actor, next); err != nil {

@@ -4,14 +4,43 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.9.0 (2026-12-30)
+
+Postgres 18 for shared databases, and builds that print a lot no longer fail at the very end. There is nothing to do by hand after the update.
+
+### New
+
+- **Upgrade the shared Postgres server from 17 to 18**, with everything on it: Settings → Servers & updates → **Upgrade to 18…**. Assistants can do it too, after asking you. Nothing is upgraded until you say so.
+- **All shared databases are away while it runs:** about 10 seconds for a little data, longer for a lot. Boatyard copies everything and compares both copies before it switches. If anything fails, the old version starts again.
+- **The old data stays for 7 days.** You can go back to it in the same place, without what was written to any shared database since.
+
+### Changed
+
+- **A new shared Postgres server runs Postgres 18.** One that is there already stays on 17 until you upgrade it.
+- **Text on a new shared server sorts the way people do.** Before, letters such as Ł, É and Ö came after z. Databases that are there already keep their order, also after an upgrade.
+- **Earlier names of files, variables and the command go on working in this version too.** A later version won't know them, so rename them when you can.
+
+### Fixed
+
+- **A build that prints thousands of lines** no longer fails with "WaitDelay expired before I/O complete" after it has finished. Its log is saved much faster, and so the deploy ends sooner.
+- **Stopping or deleting a shared bucket** while the storage server was down could fail with "its key can't be closed" and leave the key open. Boatyard now waits until the storage server answers.
+- **Restoring a backup in place** failed on Postgres databases that sort text with ICU, and changed nothing. It works now.
+- **Updating from 2.7.0 straight to this version** keeps connected assistants and CLI sign-ins. With 2.8.0 they had to connect again.
+- Shared databases show the Postgres version they really run on, and restore tests use that version.
+
+### Before you go back to an older version
+
+Once the shared Postgres server is on 18, stay on 2.9.0 or newer. An older version doesn't know where the upgraded data is if it ever has to make the server's container anew.
+
 ## 2.8.0 (2026-12-30)
 
-Your server's own folders, containers, volumes and service get the name Boatyard, once, during this update. **Sites and apps are away for about 10 to 30 seconds** while databases, apps and the proxy restart, so pick a quiet moment. No data is copied or changed. If any part of it fails, or the power does, the server goes back to version 2.7.0 by itself.
+Your server's own folders, containers, volumes and service get the name Boatyard, once, during this update. **Sites and apps are away while it runs:** about 10 seconds on a small server, a minute or two with dozens of services, so pick a quiet moment. No data is copied or changed. If any part of it fails, or the power does, the server goes back to version 2.7.0 by itself.
 
 ### After the update
 
-- **Sign in to the panel again.** Deploy tokens, API tokens and connected assistants go on working.
+- **Sign in to the panel again, and connect your assistants again.** Deploy tokens and API tokens go on working.
 - Your own scripts on the server need the new names: the folder `/opt/boatyard`, the settings in `/etc/boatyard/boatyard.env`, `boatyard.service`, the containers `boatyard-caddy`, `boatyard-postgres` and `boatyard-storage`, and container labels that start with `dev.boatyard.`.
+- **If a firewall such as ufw runs on the server,** let the Docker network `boatyard` reach port 7171, as its rule did for the network before. Without it the panel's domain doesn't answer.
 
 ### Changed
 

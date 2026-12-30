@@ -3,6 +3,7 @@ package tailnet
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -57,6 +58,8 @@ type NodeStatus struct {
 	// KeyExpiry is when it has to sign in again; tagged devices never do.
 	KeyExpiry *time.Time `json:"keyExpiry,omitempty"`
 	Error     string     `json:"error,omitempty"`
+	// Unsaved: it is signed in, but only until the next restart.
+	Unsaved bool `json:"unsaved,omitempty"`
 }
 
 // Device is another device on the network.
@@ -268,7 +271,8 @@ func (n *node) session(ctx context.Context, useKey bool) error {
 		}()
 	}
 
-	started, ranBefore, asked := time.Now(), false, false
+	started, ranBefore, asked, told := time.Now(), false, false, false
+	var since time.Time // it runs
 	failed := 0
 	certs := certTry{}
 	for {
@@ -297,12 +301,21 @@ func (n *node) session(ctx context.Context, useKey bool) error {
 		if st != nil {
 			switch st.BackendState {
 			case ipn.Running.String():
-				ranBefore, asked = true, false
+				ranBefore, asked, told = true, false, false
 				wait = 15 * time.Second
+				if since.IsZero() {
+					since = time.Now()
+				}
+				n.checkSaved(time.Since(since) > savedWait)
 				if n.want.raw == 0 && len(st.CertDomains) > 0 {
 					certs.next(func() bool { return n.certificate(ctx, lc) })
 				}
 			case ipn.NeedsLogin.String():
+				since = time.Time{}
+				if st.AuthURL != "" && !told {
+					told = true
+					n.log.Warn("tailscale: device waits for someone to sign it in (Settings → Tailscale)")
+				}
 				switch {
 				case n.want.key != "" && !useKey, ranBefore && useKey:
 					return errSignIn
@@ -322,6 +335,29 @@ func (n *node) session(ctx context.Context, useKey bool) error {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// savedWait is how long a sign-in may take to reach the disk.
+var savedWait = 10 * time.Second
+
+// checkSaved notes whether the sign-in is on disk. tsnet leaves one it can't
+// save in memory and says so nowhere, so the next restart would lose it.
+func (n *node) checkSaved(late bool) {
+	unsaved := !signedIn(filepath.Join(n.dir, "tailscaled.state"))
+	if unsaved && !late {
+		return
+	}
+	if unsaved && !n.status().Unsaved {
+		n.log.Warn("tailscale: the sign-in isn't saved; the device has to sign in again after the next restart")
+	}
+	n.set(func(s *NodeStatus) { s.Unsaved = unsaved })
+}
+
+// signedIn: the state file has a sign-in, not only the device's own key.
+func signedIn(file string) bool {
+	b, err := os.ReadFile(file)
+	var st map[ipn.StateKey][]byte
+	return err == nil && json.Unmarshal(b, &st) == nil && len(st[ipn.CurrentProfileStateKey]) > 0
 }
 
 // certTry asks for the certificate until there is one, at growing intervals:

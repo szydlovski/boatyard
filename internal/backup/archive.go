@@ -201,7 +201,7 @@ func RestoreDataArchive(r io.Reader, dest string, force bool, check func(path st
 			// The database comes first.
 			if !sawDB && path.Ext(name) == ".db" && !strings.Contains(name, "/") {
 				if name != dbName {
-					return errors.New("this backup is from before version 2.8.0: restore it with boatyard-server 2.8.0, then update")
+					return errors.New("this backup is from before version 2.8.0: restore it with boatyard-server 2.9.0, then update")
 				}
 				// Stale WAL files would be replayed onto the restored database.
 				for _, sfx := range []string{"-wal", "-shm", "-journal"} {

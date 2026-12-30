@@ -839,6 +839,12 @@ func runTo(ctx context.Context, stdout, stderr io.Writer, dir string, env []stri
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
+		if errors.Is(err, exec.ErrWaitDelay) {
+			// It ended well (exec says this only then), but its output was not
+			// read to the end in time: saving the log is slow, or a program it
+			// left behind keeps the pipe open. At most the log's end is missing.
+			return nil
+		}
 		return fmt.Errorf("%s %s: %w", name, firstArg(args), err)
 	}
 	return nil

@@ -81,6 +81,17 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	if d == nil {
 		return DrillResult{}, fmt.Errorf("no database settings")
 	}
+	if d.Shared {
+		// The saved settings may name the version of before the server was
+		// made.
+		v, err := e.SharedPGVersion(ctx)
+		if err != nil {
+			return DrillResult{}, err
+		}
+		own := *d
+		own.Version = v
+		d = &own
+	}
 	scratch, err := drillServer(d)
 	if err != nil {
 		return DrillResult{}, err

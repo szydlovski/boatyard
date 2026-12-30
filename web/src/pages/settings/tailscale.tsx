@@ -143,6 +143,7 @@ function ThisServer({ v }: { v: Tailscale }) {
       )}
       {n.state === "approval" && <div className="notice"><div className="notice-title">Waiting for approval</div><div className="muted" style={{ fontSize: 13 }}>Your network asks an admin to approve new devices. Approve {v.hostname} under <Out to={ADMIN + "/machines"}>Machines</Out>.</div></div>}
       {n.error && <div className="error-box">{n.error}</div>}
+      {n.state === "running" && n.unsaved && <div className="error-box">The sign-in isn't saved, so it ends with the next restart or update. Turn Tailscale off and on again here and sign in once more.</div>}
       {n.state === "running" && n.keyExpiry && <div className="muted" style={{ fontSize: 13 }}>The sign-in ends on {new Date(n.keyExpiry).toLocaleDateString()}. Turn off key expiry for it under <Out to={ADMIN + "/machines"}>Machines</Out>, or use an OAuth client below.</div>}
       <label className="check" style={{ alignItems: "flex-start" }}>
         <input type="checkbox" checked={v.panel} disabled={busy} style={{ marginTop: 3 }} onChange={(e) => void save({ panel: e.target.checked })} />

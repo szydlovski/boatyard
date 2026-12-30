@@ -148,14 +148,17 @@ func (t *tools) runIsolated(ctx context.Context, in scriptIn) (ScriptResult, err
 	if outOfMemory(stderr.String()) {
 		return ScriptResult{Error: fmt.Sprintf("the script used more than %d MB of memory and was stopped", scriptMemory>>20)}, nil
 	}
-	return ScriptResult{Error: "the script stopped unexpectedly: " + lastLines(stderr.String(), 3)}, nil
+	return ScriptResult{Error: "the script stopped unexpectedly: " + firstLines(stderr.String(), 3)}, nil
 }
 
 // outOfMemory reads a child's last words: the Go runtime's, the kernel
 // refusing memory (ENOMEM, errno 12), or the race detector's own
-// allocator failing under the same limit.
+// allocator failing under the same limit. A SIGSEGV counts too: Go's
+// garbage collector uses its work queue's memory without checking that it
+// got any (spanQueue.tryDrain in Go 1.27). A script can't cause one itself,
+// since the interpreter is plain Go, where a nil pointer is a panic.
 func outOfMemory(stderr string) bool {
-	for _, s := range []string{"out of memory", "cannot allocate memory", "failed to allocate", "errno: 12"} {
+	for _, s := range []string{"out of memory", "cannot allocate memory", "failed to allocate", "errno: 12", "SIGSEGV: segmentation violation"} {
 		if strings.Contains(stderr, s) {
 			return true
 		}
@@ -175,10 +178,14 @@ func scriptChildEnv(env []string) []string {
 	return out
 }
 
-func lastLines(s string, n int) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
+// firstLines is the start of a crash report: Go says what went wrong
+// first, and ends with the registers.
+func firstLines(s string, n int) string {
+	var lines []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" && len(lines) < n {
+			lines = append(lines, l)
+		}
 	}
 	return strings.Join(lines, " | ")
 }

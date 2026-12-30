@@ -13,6 +13,7 @@ TestDrillVolume 1
 TestDrillVolumeElsewhere 18
 TestE2EBackupsToSeveralPlaces 23
 TestE2EBuildCacheLimit 5
+TestE2EBuildCacheOfImages 12
 TestE2ECaddyAdminIsPrivate 5
 TestE2ECancelWhileStopping 17
 TestE2ECleanUpKnowsNothing 16
@@ -49,7 +50,11 @@ TestE2ERestoreAndUndo 46
 TestE2ERoutedAppsAreIsolated 22
 TestE2ESharedBucket 29
 TestE2ESharedPostgres 8
+TestE2ESharedPostgresKeepsItsVersion 13
+TestE2ESharedPostgresNewerICU 20
 TestE2ESharedPostgresReplaced 39
+TestE2ESharedPostgresUpgrade 80
+TestE2ESharedPostgresUpgradeKilled 65
 TestE2EStackCutOff 16
 TestE2EStackCutOffWhileStopping 20
 TestE2EStackKeepsItsNetwork 2

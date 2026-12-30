@@ -184,7 +184,7 @@ func (s *Server) cloneEnvironment(ctx context.Context, p store.Project, base sto
 	// Services.
 	for _, b := range svcs {
 		sp := previewSpec(b, res.Hosts, opt.Preview, opt.Prepare, opt.OmitSecrets, opt.Overrides)
-		if err := validSpec(sp, b.Name); err != nil {
+		if err := s.validSpec(ctx, sp, b.Name); err != nil {
 			return fail(fmt.Errorf("%s: %w", b.Name, err))
 		}
 		v, err := s.st.CreateService(ctx, env.ID, b.Name, actor+" (clone of "+base.Name+")", sp)

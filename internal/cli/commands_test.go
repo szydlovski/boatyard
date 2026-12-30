@@ -420,7 +420,7 @@ func TestDisk(t *testing.T) {
 	f.on("GET /servers/local/disk", use)
 	out := mustCLI(t, "disk")
 	contains(t, "disk", out, "30.0 GB of 40.0 GB used (75%)", "Build cache", "leaves at most 4.0 GB", "acme.production.db", "no container has it",
-		"goes with the next cleanup", "logs", "up to 200.0 MB: boatyard disk clean")
+		"goes with the next cleanup", "logs", "about 200.0 MB: boatyard disk clean")
 	if strings.Contains(out, "unknown") || strings.Contains(out, "Boatyard's own") {
 		t.Errorf("lists what nobody knows: %s", out)
 	}

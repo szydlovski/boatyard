@@ -79,7 +79,8 @@ func (e *Engine) SharedPGUnfinished(ctx context.Context) bool {
 			return true
 		}
 	}
-	return false
+	_, upgrading := e.sharedPGUpgrade(ctx)
+	return upgrading
 }
 
 // MendSharedPG finishes or undoes a replacement that was cut short, and
@@ -139,6 +140,18 @@ func (e *Engine) replaceSharedPG(ctx context.Context, rep *ops.Reporter, old con
 	if img, err := e.docker.ImageInspect(ctx, cfg.Image); err != nil || img.ID != old.Image {
 		cfg.Image = old.Image
 	}
+	began := time.Now()
+	if err := e.swapSharedPG(ctx, rep, old, cfg, hc); err != nil {
+		return err
+	}
+	rep.Logf("shared Postgres server replaced; its databases were away for about %s", time.Since(began).Round(time.Second))
+	return nil
+}
+
+// swapSharedPG stops the server and starts a new container with these
+// settings on the networks of the old one. The caller holds sharedPGMu, and
+// sharedPGUse for writing.
+func (e *Engine) swapSharedPG(ctx context.Context, rep *ops.Reporter, old container.InspectResponse, cfg container.Config, hc container.HostConfig) error {
 	if beforeSwap != nil {
 		beforeSwap(&cfg)
 	}
@@ -183,7 +196,6 @@ func (e *Engine) replaceSharedPG(ctx context.Context, rep *ops.Reporter, old con
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Minute)
 	defer cancel()
 	rep.Step("Switch over")
-	began := time.Now()
 	err = e.stop(ctx, rep, SharedPGName, sharedPGGrace)
 	if err == nil {
 		_, err = e.docker.ContainerRename(ctx, SharedPGName, client.ContainerRenameOptions{NewName: sharedPGOld})
@@ -192,17 +204,23 @@ func (e *Engine) replaceSharedPG(ctx context.Context, rep *ops.Reporter, old con
 		_, err = e.docker.ContainerRename(ctx, sharedPGNext, client.ContainerRenameOptions{NewName: SharedPGName})
 	}
 	// This starts the new container, or the old one again.
-	if err = errors.Join(err, e.mendSharedPG(ctx, rep)); err != nil {
-		return err
-	}
-	rep.Logf("shared Postgres server replaced; its databases were away for about %s", time.Since(began).Round(time.Second))
-	return nil
+	return errors.Join(err, e.mendSharedPG(ctx, rep))
 }
 
-// mendSharedPG brings a replacement to an end from wherever it stands: with
-// the new container if it runs, or else with the old one. It returns an error
-// when the new one didn't make it. The caller holds sharedPGMu.
+// mendSharedPG brings a replacement or an upgrade to an end from wherever it
+// stands: with the new container if it runs, or else with the old one. It
+// returns an error when the new one didn't make it. The caller holds
+// sharedPGMu.
 func (e *Engine) mendSharedPG(ctx context.Context, rep *ops.Reporter) error {
+	if u, ok := e.sharedPGUpgrade(ctx); ok {
+		return e.mendSharedPGUpgrade(ctx, rep, u)
+	}
+	return e.mendSwap(ctx, rep, nil)
+}
+
+// mendSwap does that for the containers. works is called when the new one
+// runs, before the old one goes.
+func (e *Engine) mendSwap(ctx context.Context, rep *ops.Reporter, works func() error) error {
 	exists := func(name string) (bool, error) {
 		_, err := e.docker.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 		if cerrdefs.IsNotFound(err) {
@@ -211,7 +229,9 @@ func (e *Engine) mendSharedPG(ctx context.Context, rep *ops.Reporter) error {
 		return err == nil, err
 	}
 	remove := func(name string) error {
-		if _, err := e.docker.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true}); err != nil && !cerrdefs.IsNotFound(err) {
+		// Only the nameless volume Postgres 18's image asks for goes along,
+		// which is empty: the data is in a volume with a name.
+		if _, err := e.docker.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil && !cerrdefs.IsNotFound(err) {
 			return fmt.Errorf("remove the container %s: %w", name, err)
 		}
 		return nil
@@ -252,6 +272,11 @@ func (e *Engine) mendSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	var failed error
 	if cur {
 		if failed = start(); failed == nil {
+			if works != nil {
+				if err := works(); err != nil {
+					return err
+				}
+			}
 			return remove(sharedPGOld)
 		}
 		e.tailLogs(ctx, rep, SharedPGName, 30)

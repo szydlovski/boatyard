@@ -22,7 +22,7 @@ Each server's page shows what fills its disk: volumes, images, build cache, cont
 Once a day, and when you press **Clean up…** there or run `boatyard disk clean`, Boatyard removes on every server:
 
 - images it built or downloaded that no container has. The one each service runs and the two before it stay for rollbacks, and so does what Boatyard asked for in the last 24 hours.
-- build cache that no build used for a week, and the longest unused beyond a tenth of the disk (at least 2 GB, at most 20 GB). The next build of an app may take longer after that.
+- the build cache of the images it removes, build cache that no build used for a week, and the longest unused beyond a tenth of the disk (at least 2 GB, at most 20 GB). Cache of layers that images have too counts, as Docker keeps its own copy of them. The next build of an app may take longer after that.
 - images without a name, and copies kept for other servers that no service needs.
 
 It never touches volumes, or images that Boatyard didn't bring: the page lists those as unused, and `docker image rm` removes them. A downloaded image only goes while its registry still has exactly that one, so an image you built or loaded on the server by hand stays.

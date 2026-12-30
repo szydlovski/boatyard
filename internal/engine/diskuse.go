@@ -37,8 +37,8 @@ type DiskUse struct {
 	// Other is the rest: the system, other programs, and on other servers
 	// also container logs.
 	Other int64 `json:"other"`
-	// Removable is what a cleanup would free now, or less: layers of a
-	// removed image can stay as build cache.
+	// Removable is what a cleanup would free now. It can be more: the cache
+	// of the images that go isn't counted.
 	Removable int64 `json:"removable"`
 }
 
@@ -55,7 +55,7 @@ type DiskImage struct {
 	Size  int64 `json:"size"`
 	// State: used, kept (a service needs it, or it is there for a
 	// rollback), removable (the next cleanup removes it) or other (unused,
-	// and not Boatyard's, so it stays).
+	// but it stays: not Boatyard's, or no registry has it).
 	State  string   `json:"state"`
 	UsedBy []string `json:"usedBy,omitempty"`
 }
@@ -181,7 +181,8 @@ func (e *Engine) DiskUse(ctx context.Context, serverID string, keep int) (DiskUs
 	}
 	out.Used, out.Total, _ = x.diskSpace(ctx)
 	out.BuildCache.Limit = cacheLimit(out.Total)
-	out.Removable += max(u.unusedCache, u.cacheBytes-out.BuildCache.Limit, 0)
+	_, freed := cacheToRemove(u.cache, u.twice, nil, out.BuildCache.Limit, time.Now())
+	out.Removable += freed
 	known := out.Images.Bytes + out.BuildCache.Bytes + out.Volumes.Bytes + out.Containers.Bytes
 	if out.Boatyard != nil {
 		known += out.Boatyard.Bytes

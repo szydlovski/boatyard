@@ -532,6 +532,8 @@ func (s *Server) attentionTailscale(ctx context.Context, svcs []ServiceView, now
 			it.Message = what + " waits for approval in Tailscale's admin console"
 		case n.State == tailnet.StateError:
 			it.Message = what + " can't connect to Tailscale: " + n.Error
+		case n.State == tailnet.StateRunning && n.Unsaved:
+			it.Message = "the Tailscale sign-in of " + what + " isn't saved, so it ends with the next restart or update: turn Tailscale off and on there and sign in again"
 		case n.State == tailnet.StateRunning && n.KeyExpiry != nil && n.KeyExpiry.Sub(now) < 14*24*time.Hour:
 			it.Message = fmt.Sprintf("the Tailscale sign-in of %s ends on %s: turn off key expiry for it in Tailscale's admin console, or connect with an OAuth client", what, n.KeyExpiry.Local().Format("2 January"))
 		default:

@@ -83,7 +83,7 @@ export interface BridgeLink {
 // The owner's Tailscale network, which Boatyard can join as a device.
 export interface TailscaleNode {
   hostname: string; state: "off" | "starting" | "login" | "approval" | "running" | "error"; loginUrl?: string; name?: string; ips?: string[];
-  https: boolean; httpsOff?: boolean; certError?: string; tags?: string[]; keyExpiry?: string; error?: string;
+  https: boolean; httpsOff?: boolean; certError?: string; tags?: string[]; keyExpiry?: string; error?: string; unsaved?: boolean;
 }
 export interface TailscaleDevice { name: string; fullName: string; os?: string; ips?: string[]; online: boolean; tags?: string[] }
 export interface Tailscale {

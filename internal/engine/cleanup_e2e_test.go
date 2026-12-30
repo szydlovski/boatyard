@@ -108,7 +108,7 @@ func TestE2ECleanupDownloadedImages(t *testing.T) {
 			t.Errorf("%s: %d bytes of its own", web[0], im.Bytes)
 		}
 	}
-	for ref, want := range map[string]string{web[0]: ImageRemovable, web[1]: ImageRemovable, web[2]: ImageKept, web[3]: ImageKept, web[4]: ImageUsed, foreign: ImageOther} {
+	for ref, want := range map[string]string{web[0]: ImageRemovable, web[1]: ImageRemovable, web[2]: ImageKept, web[3]: ImageKept, web[4]: ImageUsed, foreign: ImageOther, byHand: ImageOther} {
 		if state[ref] != want {
 			t.Errorf("%s is %q, want %s", ref, state[ref], want)
 		}
@@ -159,7 +159,7 @@ func TestE2ECleanupDownloadedImages(t *testing.T) {
 }
 
 // Builds of the last week can fill a disk by themselves: the longest unused
-// go until the limit is met, and what an image also has doesn't count.
+// go until the limit is met.
 func TestE2EBuildCacheLimit(t *testing.T) {
 	e := dockerEngine(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -185,13 +185,13 @@ func TestE2EBuildCacheLimit(t *testing.T) {
 	if was.cacheBytes < 40*mb {
 		t.Fatalf("five builds left %d bytes", was.cacheBytes)
 	}
-	if err := e.trimCache(ctx, was.cacheBytes+mb); err != nil {
+	if err := e.trimCache(ctx, nil, was.cacheBytes+mb); err != nil {
 		t.Fatal(err)
 	}
 	if u, _ := e.dockerUse(ctx); u.cacheBytes != was.cacheBytes {
 		t.Errorf("under the limit, but went from %d to %d", was.cacheBytes, u.cacheBytes)
 	}
-	if err := e.trimCache(ctx, 20*mb); err != nil {
+	if err := e.trimCache(ctx, nil, 20*mb); err != nil {
 		t.Fatal(err)
 	}
 	u, err := e.dockerUse(ctx)
@@ -207,5 +207,88 @@ func TestE2EBuildCacheLimit(t *testing.T) {
 	}
 	if !strings.Contains(left, mark+"-4;") || strings.Contains(left, mark+"-0;") {
 		t.Errorf("the newest should stay and the oldest go:\n%s", left)
+	}
+}
+
+// Build cache of layers that images have too takes space of its own (Docker's
+// containerd image store), so the limit covers it. And the cleanup frees at
+// least what the disk view promises, also when old cache can't go because
+// newer cache builds on it.
+func TestE2EBuildCacheOfImages(t *testing.T) {
+	e := dockerEngine(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if !e.canMerge(ctx) {
+		t.Skip("the older image store keeps one copy")
+	}
+	image(t, volumeHelperImage)
+	const mb = 1 << 20
+	mark := suffix()
+	tag := func(n int) string { return fmt.Sprintf("boatyard/cache-production-%s:%d", mark, n) }
+	t.Cleanup(func() {
+		for n := range 5 {
+			_ = exec.Command("docker", "rmi", "-f", tag(n)).Run()
+		}
+	})
+	for n := range 5 {
+		cmd := exec.Command("docker", "build", "-q", "-t", tag(n), "-")
+		cmd.Stdin = strings.NewReader(fmt.Sprintf("FROM %s\nRUN echo %s; head -c 8388608 /dev/urandom > /deps\nRUN echo %d; head -c 16777216 /dev/urandom > /big\n", volumeHelperImage, mark, n))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("build: %s", out)
+		}
+	}
+	mine := func(u dockerUse) (n int) {
+		for _, c := range u.cache {
+			if c.Shared && strings.Contains(c.Description, "head -c 16777216") {
+				n++
+			}
+		}
+		return n
+	}
+	was, err := e.dockerUse(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mine(was) != 5 || was.cacheBytes < 5*16*mb {
+		t.Fatalf("%d records, %d bytes of cache", mine(was), was.cacheBytes)
+	}
+	used, _, ok := e.diskSpace(ctx)
+	if err := e.trimCache(ctx, nil, 90*mb); err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.dockerUse(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := mine(u); n != 2 || u.cacheBytes > 90*mb {
+		t.Errorf("%d of 5 records left, %d bytes", n, u.cacheBytes)
+	}
+	if now, _, ok2 := e.diskSpace(ctx); !ok || !ok2 || int64(used)-int64(now) < 3*16*mb {
+		t.Errorf("the disk went from %d to %d", used, now)
+	}
+	for n := range 5 { // the images don't need it
+		if out, err := exec.Command("docker", "run", "--rm", tag(n), "wc", "-c", "/big").CombinedOutput(); err != nil || !strings.HasPrefix(string(out), "16777216") {
+			t.Errorf("image %d: %s", n, out)
+		}
+	}
+
+	// No service has these images, so they go, and their cache with them.
+	d, err := e.DiskUse(ctx, "", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.PruneImages(ctx, 2)
+	if err != nil || len(rep.Errors) > 0 {
+		t.Fatal(err, rep.Errors)
+	}
+	t.Logf("promised %d MB, freed %d MB", d.Removable/mb, rep.SpaceReclaimed/mb)
+	if d.Removable < 5*2*16*mb || rep.SpaceReclaimed < uint64(d.Removable)*9/10 {
+		t.Errorf("promised %d, freed %d", d.Removable, rep.SpaceReclaimed)
+	}
+	if u, _ := e.dockerUse(ctx); strings.Contains(fmt.Sprint(u.cache), mark) {
+		t.Error("cache of the removed images stayed")
+	}
+	if d, err = e.DiskUse(ctx, "", 2); err != nil || d.Removable > 2*mb {
+		t.Errorf("right after a cleanup there is %d to clean up: %v", d.Removable, err)
 	}
 }

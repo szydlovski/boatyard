@@ -1024,10 +1024,22 @@ type LogLine struct {
 	Line string `json:"line"`
 }
 
-func (s *Store) AppendLog(ctx context.Context, opID string, seq int, line string) (LogLine, error) {
-	l := LogLine{Seq: seq, TS: now(), Line: line}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO op_logs(op_id,seq,ts,line) VALUES(?,?,?,?)`, opID, seq, l.TS, line)
-	return l, err
+// AppendLog saves lines, numbered from seq, in one transaction: each one
+// waits for the disk, about 10 ms on a small server, however much it holds.
+func (s *Store) AppendLog(ctx context.Context, opID string, seq int, lines ...string) ([]LogLine, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	out := make([]LogLine, len(lines))
+	for i, line := range lines {
+		out[i] = LogLine{Seq: seq + i, TS: now(), Line: line}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO op_logs(op_id,seq,ts,line) VALUES(?,?,?,?)`, opID, out[i].Seq, out[i].TS, line); err != nil {
+			return nil, err
+		}
+	}
+	return out, tx.Commit()
 }
 
 func (s *Store) Logs(ctx context.Context, opID string, after int) ([]LogLine, error) {

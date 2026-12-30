@@ -539,7 +539,7 @@ func (s *Server) serviceURLs(ctx context.Context) map[string][]string {
 	return out
 }
 
-func (s *Server) view(v store.Service, statuses map[string]engine.Status) ServiceView {
+func (s *Server) view(ctx context.Context, v store.Service, statuses map[string]engine.Status) ServiceView {
 	st, ok := statuses[v.ID]
 	if !ok {
 		st = engine.Status{State: "missing"}
@@ -554,6 +554,7 @@ func (s *Server) view(v store.Service, statuses map[string]engine.Status) Servic
 		host := v.Name
 		if v.Spec.IsShared() {
 			host = spec.SharedPostgresHost
+			s.sharedVersion(ctx, v.Spec)
 		}
 		out.Connection = d.URL(host, d.Database, d.User, d.Password)
 	}
@@ -583,7 +584,7 @@ func (s *Server) servicesView(ctx context.Context, f store.ServiceFilter) ([]Ser
 	out := make([]ServiceView, 0, len(svcs))
 	urls, private := s.serviceURLs(ctx), s.privateURLs(ctx)
 	for _, v := range svcs {
-		sv := s.view(v, statuses)
+		sv := s.view(ctx, v, statuses)
 		private(&sv)
 		sv.URLs = urls[v.ID]
 		out = append(out, sv)
@@ -633,7 +634,7 @@ func (s *Server) getService(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	statuses, _ := s.eng.Statuses(r.Context())
-	sv := s.view(v, statuses)
+	sv := s.view(r.Context(), v, statuses)
 	sv.URLs = s.serviceURLs(r.Context())[v.ID]
 	s.privateURLs(r.Context())(&sv)
 	sv.Provides = v.Spec.RefFields(v.Name)
@@ -641,12 +642,24 @@ func (s *Server) getService(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func validSpec(sp *spec.Service, name string) error {
+func (s *Server) validSpec(ctx context.Context, sp *spec.Service, name string) error {
 	sp.Normalize(name)
+	s.sharedVersion(ctx, sp)
 	if err := sp.Validate(); err != nil {
 		return &apiError{Status: 422, Code: "invalid_spec", Message: err.Error(), Hint: "fix every listed problem and resend"}
 	}
 	return nil
+}
+
+// sharedVersion puts the shared server's real version into a shared
+// database's spec. Without an answer from Docker it stays as it is.
+func (s *Server) sharedVersion(ctx context.Context, sp *spec.Service) {
+	if s.eng == nil || !sp.IsShared() {
+		return
+	}
+	if v, err := s.eng.SharedPGVersion(ctx); err == nil {
+		sp.Database.Version = v
+	}
 }
 
 func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
@@ -732,7 +745,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	if err := ownDatabase(body.Spec); err != nil {
 		return err
 	}
-	if err := validSpec(body.Spec, body.Name); err != nil {
+	if err := s.validSpec(r.Context(), body.Spec, body.Name); err != nil {
 		return err
 	}
 	if err := s.domainClash(r.Context(), "", body.Spec); err != nil {
@@ -755,7 +768,7 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	resp := map[string]any{"service": s.view(v, nil)}
+	resp := map[string]any{"service": s.view(r.Context(), v, nil)}
 	ws := append(s.domainWarnings(r.Context(), nil, body.Spec), s.accessWarnings(r.Context(), v.ID, body.Spec)...)
 	ws = append(ws, s.tailscaleWarnings(r.Context(), body.Spec)...)
 	if g := body.Spec.Git; g != nil && !strings.HasPrefix(g.Repo, engine.UploadPrefix) && g.Repo != engine.UploadWaiting {
@@ -828,7 +841,7 @@ func (s *Server) planService(w http.ResponseWriter, r *http.Request) error {
 	if err := s.dataSwitch(r.Context(), &v, body.Spec); err != nil {
 		return err
 	}
-	if err := validSpec(body.Spec, v.Name); err != nil {
+	if err := s.validSpec(r.Context(), body.Spec, v.Name); err != nil {
 		return err
 	}
 	if err := s.domainClash(r.Context(), v.ID, body.Spec); err != nil {
@@ -892,6 +905,19 @@ func (s *Server) getSharedPostgres(w http.ResponseWriter, r *http.Request) error
 	out := map[string]any{"running": st.Running, "version": st.Version, "databases": st.Databases, "sizeBytes": st.SizeBytes, "services": list}
 	if hour, due := s.sharedPGDue(r.Context()); due {
 		out["restartHour"] = hour
+	}
+	if st.Running {
+		if v := s.eng.SharedPGNewer(r.Context()); v != "" {
+			out["upgradeTo"] = v
+		}
+	}
+	kept := s.eng.SharedPGCopies(r.Context())
+	if kept == nil {
+		kept = []engine.Kept{}
+	}
+	out["kept"] = kept
+	if op := s.runner.Busy(sharedPGLock); op != "" {
+		out["activeOperationId"] = op
 	}
 	writeJSON(w, 200, out)
 	return nil
@@ -1369,7 +1395,7 @@ func (s *Server) putSpec(w http.ResponseWriter, r *http.Request) error {
 	if err := s.dataSwitch(r.Context(), &v, body.Spec); err != nil {
 		return err
 	}
-	if err := validSpec(body.Spec, v.Name); err != nil {
+	if err := s.validSpec(r.Context(), body.Spec, v.Name); err != nil {
 		return err
 	}
 	if err := s.domainClash(r.Context(), v.ID, body.Spec); err != nil {
@@ -1395,7 +1421,7 @@ func (s *Server) putSpec(w http.ResponseWriter, r *http.Request) error {
 		}
 		s.notify("activity") // other open pages show the new settings
 	}
-	resp["service"] = s.view(v, nil)
+	resp["service"] = s.view(r.Context(), v, nil)
 	if r.URL.Query().Get("deploy") == "1" && plan.Effect != "none" {
 		var op store.Operation
 		if plan.Effect == "routes" && v.DeployedRevision != 0 {
@@ -1592,7 +1618,7 @@ func (s *Server) setImage(r *http.Request, v store.Service, image string) (store
 		return v, err
 	}
 	sp.Image = image
-	if err := validSpec(sp, v.Name); err != nil {
+	if err := s.validSpec(r.Context(), sp, v.Name); err != nil {
 		return v, err
 	}
 	return s.st.UpdateSpec(r.Context(), v.ID, v.Revision, actor(r), sp)
@@ -1690,7 +1716,7 @@ func (s *Server) rollback(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if old.Kind == spec.KindDatabase { // its data volume may have another name now
-		if err := validSpec(old, v.Name); err != nil {
+		if err := s.validSpec(r.Context(), old, v.Name); err != nil {
 			return err
 		}
 	}
