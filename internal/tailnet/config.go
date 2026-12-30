@@ -130,12 +130,10 @@ func DefaultHostname() string {
 	return h
 }
 
-// authKey is what tsnet signs a device in with. Keys made from an OAuth
-// client secret would by default be for devices that vanish when they go
-// offline.
+// authKey is what a device signs in with (see deviceKey).
 func (c Config) authKey() (key string, tags []string) {
 	if c.KeyKind() == KeyOAuth {
-		return c.Key + "?ephemeral=false&preauthorized=true", c.Tags
+		return c.Key, c.Tags
 	}
 	return c.Key, nil
 }

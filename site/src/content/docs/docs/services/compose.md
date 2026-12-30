@@ -69,3 +69,5 @@ Stacks can run on another server too: see [More servers](/docs/multi-server/).
 ## Taking over a running stack
 
 `compose.project` sets the compose project name. Give it the name of a stack that already runs on the server (`docker compose ls` lists them) and the first deploy replaces its containers in place and keeps its volumes. The name can't change after the first deploy, and a [stack file](/docs/stack-file/) can't set it. Until a deploy has worked, the running stack isn't Passify's: deleting the service leaves its containers, networks and volumes alone.
+
+Without it the name is project, environment and service joined with dashes. Two stacks on one server can't have the same one, or Docker would give them the same containers and volumes: Passify refuses the second (`shop` / `eu-production` / `app` next to `shop-eu` / `production` / `app`). Give it another name.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -149,15 +150,36 @@ func (m *Manager) targetWorked(ctx context.Context, id, name string) {
 	m.targetEvent(TargetEvent{ID: id, Name: name, State: "working"})
 }
 
-// lockTarget makes one job at a time use a location.
-func (m *Manager) lockTarget(ctx context.Context, id string) (func(), error) {
+func (m *Manager) lock(id string) chan struct{} {
 	m.lockMu.Lock()
+	defer m.lockMu.Unlock()
 	l := m.locks[id]
 	if l == nil {
 		l = make(chan struct{}, 1)
 		m.locks[id] = l
 	}
-	m.lockMu.Unlock()
+	return l
+}
+
+// Hold keeps a service's data to one backup or one restore at a time, until
+// the func is called. It waits for the one that runs.
+func (m *Manager) Hold(ctx context.Context, serviceID string) (func(), error) {
+	return m.lockTarget(ctx, "service "+serviceID)
+}
+
+func (m *Manager) tryHold(serviceID string) (func(), bool) {
+	l := m.lock("service " + serviceID)
+	select {
+	case l <- struct{}{}:
+		return func() { <-l }, true
+	default:
+		return nil, false
+	}
+}
+
+// lockTarget makes one job at a time use a location.
+func (m *Manager) lockTarget(ctx context.Context, id string) (func(), error) {
+	l := m.lock(id)
 	select {
 	case l <- struct{}{}:
 		return func() { <-l }, nil
@@ -667,6 +689,10 @@ func (r rules) leftOver() bool {
 
 // pruneTarget applies the retention of a location to what is really there.
 func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule rules) error {
+	twins, err := m.twins(ctx, l)
+	if err != nil {
+		return err
+	}
 	objs, err := t.List(ctx)
 	if err != nil {
 		return err
@@ -728,16 +754,17 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 		all[s] = append(all[s], file{o.Key, parts[1], name, at, good})
 	}
 	var hidden error
-	for s, files := range all {
+	// done picks the files that a rule is through with; ok is false when
+	// their service has none here (any more).
+	done := func(rule rules, s series, files []file) (gone []file, ok bool) {
 		k := Kind(s.kind)
 		rt := rule.of(k, service[s])
 		if service[s] == "" && k == Apps {
 			rt = rule.unknown(k)
 		}
 		if rt == nil {
-			continue // no longer a target: what is there is left alone
+			return nil, false
 		}
-		sort.Slice(files, func(i, j int) bool { return files[i].run > files[j].run })
 		var times []time.Time
 		var good []file
 		for _, f := range files {
@@ -755,7 +782,6 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 				}
 			}
 		}
-		var gone []file
 		for i, x := range expired {
 			if x {
 				gone = append(gone, good[i])
@@ -767,6 +793,25 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 				gone = append(gone, f)
 			}
 		}
+		return gone, true
+	}
+	for s, files := range all {
+		sort.Slice(files, func(i, j int) bool { return files[i].run > files[j].run })
+		gone, ok := done(rule, s, files)
+		if !ok {
+			continue // no longer a target: what is there is left alone
+		}
+		for _, r := range twins {
+			also, ok := done(r, s, files)
+			gone = slices.DeleteFunc(gone, func(f file) bool {
+				if !ok { // its own copies are left alone, too
+					run := history[s.kind+"/"+f.run]
+					it := run.item(f.name)
+					return it != nil && it.copyIn(r.id) != nil
+				}
+				return !slices.Contains(also, f)
+			})
+		}
 		for _, f := range gone {
 			if err := t.Delete(ctx, f.key); errors.Is(err, errOnlyHidden) {
 				hidden = err
@@ -775,11 +820,13 @@ func (m *Manager) pruneTarget(ctx context.Context, t target, l Location, rule ru
 			}
 			m.log.Info("old backup removed", "storage", l.Name, "file", f.key)
 			if r, ok := history[s.kind+"/"+f.run]; ok && r.item(f.name) != nil {
-				m.setCopy(context.WithoutCancel(ctx), job{kind: k, run: f.run, item: Item{Name: f.name}}, l.ID, nil)
+				for _, x := range append([]rules{rule}, twins...) {
+					m.setCopy(context.WithoutCancel(ctx), job{kind: Kind(s.kind), run: f.run, item: Item{Name: f.name}}, x.id, nil)
+				}
 			}
 		}
 	}
-	m.sweepTarget(ctx, t, l, rule, hidden, now)
+	m.sweepTarget(ctx, t, l, append(twins, rule), hidden, now)
 	return nil
 }
 
@@ -791,14 +838,22 @@ const sweepGrace = 7 * 24 * time.Hour
 // that keeps versions and still take room in it, but only those that every
 // rule for this location is done with: what someone else deleted too early
 // stays recoverable for as long as it was meant to be kept.
-func (m *Manager) sweepTarget(ctx context.Context, t target, l Location, rule rules, hidden error, now time.Time) {
+func (m *Manager) sweepTarget(ctx context.Context, t target, l Location, all []rules, hidden error, now time.Time) {
 	sw, ok := t.(sweeper)
 	if !ok || hidden == nil && now.Sub(m.targetStates(ctx)[l.ID].Swept) < 24*time.Hour {
 		return
 	}
 	done := func(k Kind, made time.Time) bool {
-		w := rule.unknown(k)
-		return w != nil && made.Before(now.AddDate(0, 0, -w.longest()))
+		for i, rule := range all {
+			w := rule.unknown(k)
+			if w == nil && i < len(all)-1 {
+				continue // nothing of another location in this place
+			}
+			if w == nil || !made.Before(now.AddDate(0, 0, -w.longest())) {
+				return false
+			}
+		}
+		return true
 	}
 	n, size, err := sw.sweep(ctx, func(name string, at time.Time) bool {
 		if !isBackupName(name) || now.Sub(at) < sweepGrace {

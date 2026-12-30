@@ -212,7 +212,7 @@ func (x *Engine) stackState(ctx context.Context, s store.Service) (map[string]co
 // dropReplacements removes the containers that Compose made to replace ones
 // that are still there: started later, both would run on the same data.
 // Compose may have asked those to stop just now, and gone away since.
-func (x *Engine) dropReplacements(ctx context.Context, s store.Service) error {
+func (x *Engine) dropReplacements(ctx context.Context, rep *ops.Reporter, s store.Service) error {
 	now := time.Now()
 	replaced := func() (old, made []container.Summary, err error) {
 		list, err := x.stackContainers(ctx, s)
@@ -254,6 +254,7 @@ func (x *Engine) dropReplacements(ctx context.Context, s store.Service) error {
 		if _, err := x.docker.ContainerRemove(ctx, c.ID, client.ContainerRemoveOptions{}); err != nil && !cerrdefs.IsNotFound(err) {
 			return fmt.Errorf("remove %s: %w", containerName(c), err)
 		}
+		rep.Logf("removed %s, which was to replace a container that is still there", containerName(c))
 	}
 	return nil
 }
@@ -265,7 +266,7 @@ func (x *Engine) stackGoesBack(ctx context.Context, rep *ops.Reporter, s store.S
 	defer cancel()
 	e := x.main
 	rep.Step("Go back")
-	if err := x.dropReplacements(ctx, s); err != nil {
+	if err := x.dropReplacements(ctx, rep, s); err != nil {
 		return fmt.Errorf("%w; the previous version could not be put back: %w", cause, err)
 	}
 	if c == nil {

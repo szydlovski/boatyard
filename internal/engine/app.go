@@ -1010,6 +1010,16 @@ func (e *Engine) remove(ctx context.Context, rep *ops.Reporter, s store.Service,
 	notTaken := untaken(s, sp)
 	if notTaken {
 		rep.Logf("this stack was never deployed here, so what runs or is stored under the compose project %s stays as it is", sp.Compose.Project)
+	} else if sp.Kind == spec.KindCompose {
+		own := s
+		own.Spec = sp
+		list, err := e.stackSharers(ctx, composeProject(own), s.ID, false)
+		if err != nil {
+			return err
+		}
+		if notTaken = len(list) > 0; notTaken {
+			rep.Logf("%s runs under the same compose project, %s: only this stack's own containers go, the volumes stay", stackNames(list), composeProject(own))
+		}
 	}
 	if sp.Kind == spec.KindCompose && !notTaken {
 		args := []string{"down", "--remove-orphans"}

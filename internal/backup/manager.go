@@ -271,7 +271,7 @@ type Manager struct {
 	lateSelf bool
 
 	lockMu  sync.Mutex
-	locks   map[string]chan struct{} // storage location → in use
+	locks   map[string]chan struct{} // storage location or service → in use
 	stateMu sync.Mutex               // targetStates
 
 	booted time.Time // when this Manager started
@@ -949,15 +949,12 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 		if n, err := m.DropGone(ctx); err == nil {
 			cfg = n
 		}
-		for _, p := range cfg.Policies {
-			if (len(only) == 0 && !p.Enabled) || (len(only) > 0 && !slices.Contains(only, p.ServiceID)) {
-				continue
-			}
+		save := func(p Policy) {
 			targets = cfg.TargetsOf(p.ServiceID)
 			s, err := m.st.Service(ctx, p.ServiceID)
 			if err != nil {
 				r.Items = append(r.Items, Item{Kind: "service", ServiceID: p.ServiceID, Error: "service not found: " + err.Error()})
-				continue
+				return
 			}
 			if s.DeployedRevision > 0 {
 				if sp, err := m.st.Spec(ctx, s.ID, s.DeployedRevision); err == nil {
@@ -969,7 +966,7 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 				have, err := m.backupable(ctx, s, s.Desired != "stopped")
 				if err != nil {
 					r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "find what there is to back up: " + err.Error()})
-					continue
+					return
 				}
 				was := p.Databases
 				p = p.Resolve(have)
@@ -988,7 +985,7 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 				}
 				if len(p.Databases)+len(p.Volumes)+len(p.SQLite) == 0 && !p.Bucket {
 					r.Items = append(r.Items, Item{Kind: "service", ServiceID: s.ID, Service: target, Error: "it has no database, volume or files now; not backed up"})
-					continue
+					return
 				}
 			}
 			for _, name := range p.Databases {
@@ -1064,6 +1061,31 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					return err
 				})
 			}
+		}
+		// A service that is being restored now waits until the others are done:
+		// a copy made meanwhile could be of half its data.
+		var later []Policy
+		for _, p := range cfg.Policies {
+			if (len(only) == 0 && !p.Enabled) || (len(only) > 0 && !slices.Contains(only, p.ServiceID)) {
+				continue
+			}
+			free, ok := m.tryHold(p.ServiceID)
+			if !ok {
+				later = append(later, p)
+				continue
+			}
+			save(p)
+			free()
+		}
+		for _, p := range later {
+			m.log.Info("backup waits for a restore", "run", r.ID, "service", p.ServiceID)
+			free, err := m.Hold(ctx, p.ServiceID)
+			if err != nil {
+				r.Items = append(r.Items, Item{Kind: "service", ServiceID: p.ServiceID, Error: "a restore into it was still running; not backed up"})
+				continue
+			}
+			save(p)
+			free()
 		}
 		if len(r.Items) == 0 {
 			_ = os.RemoveAll(dir)

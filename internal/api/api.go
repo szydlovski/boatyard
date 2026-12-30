@@ -738,6 +738,9 @@ func (s *Server) createService(w http.ResponseWriter, r *http.Request) error {
 	if err := s.domainClash(r.Context(), "", body.Spec); err != nil {
 		return err
 	}
+	if err := s.stackClash(r.Context(), store.Service{Project: p.Name, Environment: envName, Name: body.Name, Spec: body.Spec}); err != nil {
+		return err
+	}
 	if upload != nil { // or a refusal below would leave the service behind
 		if _, err := s.uploadBase(r, p.Name+"."+envName+"."+body.Name, body.Spec, upload.Output); err != nil {
 			return err
@@ -829,6 +832,11 @@ func (s *Server) planService(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := s.domainClash(r.Context(), v.ID, body.Spec); err != nil {
+		return err
+	}
+	as := v
+	as.Spec = body.Spec
+	if err := s.stackClash(r.Context(), as); err != nil {
 		return err
 	}
 	plan, err := s.planDeploy(r.Context(), v, body.Spec)
@@ -1147,6 +1155,14 @@ func (s *Server) domainClash(ctx context.Context, selfID string, sp *spec.Servic
 	return s.hostClash(ctx, selfID, sp, false)
 }
 
+// stackClash refuses a compose stack that Docker couldn't tell from another.
+func (s *Server) stackClash(ctx context.Context, v store.Service) error {
+	if err := s.eng.StackClash(ctx, v, true); err != nil {
+		return &apiError{Status: 409, Code: "stack_name_taken", Message: err.Error()}
+	}
+	return nil
+}
+
 // hostClash is domainClash's part about hosts. For a rollback only hosts
 // that the service doesn't serve already count.
 func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service, rollback bool) error {
@@ -1357,6 +1373,11 @@ func (s *Server) putSpec(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := s.domainClash(r.Context(), v.ID, body.Spec); err != nil {
+		return err
+	}
+	as := v
+	as.Spec = body.Spec
+	if err := s.stackClash(r.Context(), as); err != nil {
 		return err
 	}
 	plan, err := s.planDeploy(r.Context(), v, body.Spec)

@@ -397,7 +397,7 @@ func TestConfig(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Error(err)
 	}
-	if key, tags := c.authKey(); key != "tskey-client-abc-def?ephemeral=false&preauthorized=true" || strings.Join(tags, " ") != "tag:backup tag:x" {
+	if key, tags := c.authKey(); key != "tskey-client-abc-def" || strings.Join(tags, " ") != "tag:backup tag:x" {
 		t.Error(key, tags)
 	}
 	// An auth key carries its own tags.

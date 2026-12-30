@@ -20,7 +20,8 @@ Add places for copies once in **Settings → Backups → Storage locations**:
 | **Mounted folder** | A share (SMB, NFS) you mounted on the server | The path, such as `/mnt/nas/passify` |
 
 **Check and save** writes a small file, lists it, reads it back and deletes it.
-Give every Passify its own folder or prefix.
+Give every Passify its own folder or prefix. Two locations can't be the same
+place.
 
 **SFTP** shows the server's fingerprint first. Compare it with what your NAS
 shows, then confirm. From then on any other server is refused, so nobody can
@@ -105,6 +106,9 @@ reason, then once a day until it works. The alert goes wherever
 **Restore…** on a run uses the first good copy: this server's, then the places
 in order. Pick another under **From**. A copy is downloaded and checked before
 anything is overwritten.
+
+A backup and a restore of the same service wait for each other. The other
+services' backups go on meanwhile.
 
 **What a restore replaces is saved first.** It is listed for a week as **before a
 restore**, on this server only, and **Undo restore…** brings it back. Without

@@ -666,6 +666,14 @@ func (s *Server) fetchBackup(ctx context.Context, f backupFile, rep *ops.Reporte
 	return open, done, nil
 }
 
+// holdData keeps backups away from a service while it is restored: one made
+// meanwhile could hold half of its data. A backup that reads it now ends first.
+func (s *Server) holdData(ctx context.Context, serviceID string, rep *ops.Reporter) (func(), error) {
+	t := time.AfterFunc(time.Second, func() { rep.Logf("waiting for a backup of this service to end") })
+	defer t.Stop()
+	return s.backups.Hold(ctx, serviceID)
+}
+
 // restoreDatabase restores a dump into a database service, or into a
 // database adopted from a compose stack (database "<compose service>/<db>").
 func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store.Service, sp *spec.Service, src backupFile, db string, newDB bool) error {
@@ -733,6 +741,11 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 			return err
 		}
 		defer done()
+		free, err := s.holdData(ctx, v.ID, rep)
+		if err != nil {
+			return err
+		}
+		defer free()
 		rep.Step("Restore database")
 		mode := "replacing its contents"
 		if newDB {
@@ -865,6 +878,11 @@ func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Ser
 			return err
 		}
 		defer done()
+		free, err := s.holdData(ctx, v.ID, rep)
+		if err != nil {
+			return err
+		}
+		defer free()
 		rep.Step("Restore " + what)
 		old, err := src.saveReplaced(rep, func() (backup.Opener, error) { return save(ctx) })
 		if err != nil {

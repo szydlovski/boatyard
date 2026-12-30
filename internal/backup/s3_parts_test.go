@@ -244,12 +244,12 @@ func TestSweepRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.m.sweepTarget(ctx, c, l, rule, nil, now)
+	w.m.sweepTarget(ctx, c, l, []rules{rule}, nil, now)
 	if len(f.files) != 3 || f.files["p/apps/"+run(400)+"/old.pfyb"] != nil {
 		t.Fatalf("%v", f.files)
 	}
 	put("apps/"+run(401)+"/old.pfyb", 30)
-	w.m.sweepTarget(ctx, c, l, rule, nil, now.Add(time.Hour))
+	w.m.sweepTarget(ctx, c, l, []rules{rule}, nil, now.Add(time.Hour))
 	if len(f.files) != 4 {
 		t.Fatal("swept twice in a day")
 	}

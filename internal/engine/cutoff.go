@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
@@ -235,7 +236,11 @@ func (x *Engine) cleanUpContainers(ctx context.Context, rep *ops.Reporter, s sto
 
 // stackPlaceOf is which container of its stack c is: its service and number.
 func stackPlaceOf(c container.Summary) string {
-	return c.Labels[composeServiceLabel] + " " + cmp.Or(c.Labels["com.docker.compose.container-number"], "1")
+	name := c.Labels[composeServiceLabel] + " " + cmp.Or(c.Labels["com.docker.compose.container-number"], "1")
+	if strings.EqualFold(c.Labels["com.docker.compose.oneoff"], "true") {
+		name += " " + c.ID // of "docker compose run": it stands in for nothing
+	}
+	return name
 }
 
 // cleanUpStack finishes what compose had begun: a container that was to

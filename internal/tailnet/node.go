@@ -211,7 +211,12 @@ func (n *node) session(ctx context.Context, useKey bool) error {
 		UserLogf: func(f string, a ...any) { n.log.Debug("tailscale: " + fmt.Sprintf(f, a...)) },
 		Logf:     func(string, ...any) {}}
 	if useKey {
-		srv.AuthKey = n.want.key
+		// Here and not in tsnet, which can't be stopped while it asks.
+		key, err := deviceKey(ctx, n.want.key, strings.Split(n.want.tags, ","))
+		if err != nil {
+			return err
+		}
+		srv.AuthKey = key
 	}
 	if n.want.tags != "" {
 		srv.AdvertiseTags = strings.Split(n.want.tags, ",")

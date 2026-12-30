@@ -197,6 +197,13 @@ func (e *Engine) dropLeftover(ctx context.Context, l Leftover) {
 func (x *Engine) cleanAll(ctx context.Context, l Leftover) error {
 	ctx, cancel := context.WithTimeout(ctx, cleanTimeout)
 	defer cancel()
+	if l.Project != "" && !l.Untaken {
+		list, err := x.stackSharers(ctx, l.Project, l.ServiceID, false)
+		if err != nil {
+			return err
+		}
+		l.Untaken = len(list) > 0 // its volumes and networks are theirs too
+	}
 	if err := x.cleanContainers(ctx, l); err != nil {
 		return err
 	}

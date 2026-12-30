@@ -165,6 +165,9 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	if err != nil {
 		return err
 	}
+	if err := e.StackClash(ctx, s, false); err != nil {
+		return err
+	}
 	if x.Remote() {
 		if err := stackPortClash(sp); err != nil {
 			return err
@@ -277,6 +280,10 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	if e.Converting(ctx, s.ID) == nil {
 		orphans = []string{"--remove-orphans"}
 	} // else the old database stays until the new file runs
+	// What an earlier deploy left behind must not start beside the old ones.
+	if err := x.dropReplacements(ctx, rep, s); err != nil {
+		return err
+	}
 	before, err := x.stackState(ctx, s)
 	if err != nil {
 		return err
@@ -407,7 +414,13 @@ func (e *Engine) retireStack(ctx context.Context, rep *ops.Reporter, s store.Ser
 	w := rep.Writer()
 	defer w.Flush()
 	down := slices.Concat([]string{"compose", "-p", composeProject(s)}, e.composeFileArgs(s, dir, file), []string{"down", "--remove-orphans"})
-	if err := run(fctx, w, dir, cliEnvOf(fctx), "docker", down...); err != nil {
+	list, err := from.stackSharers(ctx, composeProject(s), s.ID, false)
+	if err == nil && len(list) > 0 { // down would take theirs, too
+		err = from.removeOthers(ctx, rep, s.ID, "", 10)
+	} else if err == nil {
+		err = run(fctx, w, dir, cliEnvOf(fctx), "docker", down...)
+	}
+	if err != nil {
 		if from.Remote() {
 			e.retired(ctx, rep, s, s.Spec, serverID, err)
 			return
@@ -655,6 +668,12 @@ func (e *Engine) composeRun(ctx context.Context, rep *ops.Reporter, s store.Serv
 		full = append(full, e.composeFileArgs(s, dir, file)...)
 		if o := filepath.Join(e.composeRoot(s), "passify.override.json"); fileExists(o) {
 			full = append(full, "-f", o)
+		}
+	}
+	if args[0] == "start" || args[0] == "restart" {
+		// Compose starts whatever there is.
+		if err := x.dropReplacements(ctx, rep, s); err != nil {
+			return err
 		}
 	}
 	// Written down first, so that it is finished when it is cut off.

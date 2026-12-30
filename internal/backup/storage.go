@@ -1,13 +1,16 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -219,6 +222,14 @@ func (m *Manager) SaveLocation(ctx context.Context, l Location) (Location, error
 	if old != nil {
 		was = old.where()
 	}
+	if was != l.where() {
+		// Each would delete the other's copies by its own rules.
+		for i, x := range ls {
+			if i != at && x.place() == l.place() {
+				return l, fmt.Errorf("%q already keeps its copies in that place; use it, or give this one a folder of its own", x.Name)
+			}
+		}
+	}
 	if at >= 0 {
 		ls[at] = l
 	} else {
@@ -243,6 +254,53 @@ func (l Location) where() string {
 		return fmt.Sprintf("sftp %s %s", l.SFTP.addr(), l.SFTP.Path)
 	}
 	return fmt.Sprintf("s3 %s %s %s", l.Endpoint, l.Bucket, l.Prefix)
+}
+
+// place is where, the same for every way to write it.
+func (l Location) place() string {
+	switch l.Kind() {
+	case TypeFolder:
+		return "folder " + path.Clean(l.Folder.Path)
+	case TypeSFTP:
+		c := *l.SFTP
+		c.Host = strings.ToLower(strings.TrimSuffix(c.Host, "."))
+		p := path.Clean(c.Path)
+		if !path.IsAbs(p) {
+			p = c.User + ":" + p // in that user's own folder
+		}
+		return "sftp " + c.addr() + " " + p
+	}
+	at := strings.ToLower(l.Endpoint)
+	if u, err := url.Parse(l.Endpoint); err == nil && u.Host != "" {
+		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		port := u.Port()
+		if port == "" {
+			port = map[string]string{"http": "80"}[strings.ToLower(u.Scheme)]
+		}
+		at = net.JoinHostPort(host, cmp.Or(port, "443")) + strings.TrimRight(u.Path, "/")
+	}
+	return "s3 " + at + " " + l.Bucket + " " + l.Prefix
+}
+
+// twins are the rules of the other locations in the same place as l, which
+// versions before 2.6.2 let someone save.
+func (m *Manager) twins(ctx context.Context, l Location) ([]rules, error) {
+	ls, err := m.Locations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []rules
+	for _, x := range ls {
+		if x.ID == l.ID || x.place() != l.place() {
+			continue
+		}
+		r, err := m.rulesFor(ctx, x.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 // UsedBy names the backup systems that keep files in a location.

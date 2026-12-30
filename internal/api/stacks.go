@@ -182,6 +182,15 @@ func (s *Server) planStack(ctx context.Context, p store.Project, env store.Envir
 			c.Action, c.Error = "error", errorText(err)
 			return
 		}
+		as := store.Service{Project: p.Name, Environment: env.Name, Name: c.Service}
+		if c.cur != nil {
+			as = *c.cur
+		}
+		as.Spec = c.sp
+		if err := s.stackClash(ctx, as); err != nil {
+			c.Action, c.Error = "error", errorText(err)
+			return
+		}
 		if c.cur == nil {
 			c.Action = "create"
 			return
