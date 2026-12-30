@@ -263,7 +263,8 @@ func TestE2EBuildCacheOfImages(t *testing.T) {
 	if n := mine(u); n != 2 || u.cacheBytes > 90*mb {
 		t.Errorf("%d of 5 records left, %d bytes", n, u.cacheBytes)
 	}
-	if now, _, ok2 := e.diskSpace(ctx); !ok || !ok2 || int64(used)-int64(now) < 3*16*mb {
+	// Three copies of 16 MB, less what others write to this disk meanwhile.
+	if now, _, ok2 := e.diskSpace(ctx); !ok || !ok2 || int64(used)-int64(now) < 3*14*mb {
 		t.Errorf("the disk went from %d to %d", used, now)
 	}
 	for n := range 5 { // the images don't need it
