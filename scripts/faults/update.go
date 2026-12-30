@@ -48,10 +48,10 @@ func killUpdate(l *lab) error {
 	}
 	settled := func(when string) error {
 		if !l.back(when) {
-			out, _ := l.Sh("main", "ls /opt/passify; tail -2 /opt/passify/log")
+			out, _ := l.Sh("main", "ls /opt/boatyard; tail -2 /opt/boatyard/log")
 			l.say("  there is: %s", strings.Join(strings.Fields(out), " "))
 			// Put it back by hand, so the other moments are tried too.
-			if _, err := l.Sh("main", "cd /opt/passify && [ -e passifyd ] || cp passifyd.prev passifyd"); err != nil {
+			if _, err := l.Sh("main", "cd /opt/boatyard && [ -e boatyard-server ] || cp boatyard-server.prev boatyard-server"); err != nil {
 				return err
 			}
 			if !l.back(when + ", with the binary put back by hand") {
@@ -82,7 +82,7 @@ func killUpdate(l *lab) error {
 				return err
 			}
 			trace := exec.Command("strace", "-f", "-qq", "-o", "/dev/null", "-p", strconv.Itoa(pid),
-				"-P", "/opt/passify/passifyd", "-e", "trace=link,linkat,rename,renameat,renameat2",
+				"-P", "/opt/boatyard/boatyard-server", "-e", "trace=link,linkat,rename,renameat,renameat2",
 				"-e", fmt.Sprintf("inject=link,linkat,rename,renameat,renameat2:error=EINTR:signal=KILL:when=%d", n))
 			if err := trace.Start(); err != nil {
 				return err

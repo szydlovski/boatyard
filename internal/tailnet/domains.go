@@ -178,7 +178,7 @@ func (m *Manager) deviceHandler(d DeviceDomain) http.Handler {
 // dropOwnHeaders removes what only Boatyard or Tailscale may say.
 func dropOwnHeaders(h http.Header) {
 	for k := range h {
-		if strings.HasPrefix(k, "X-Passify-") || strings.HasPrefix(k, "Tailscale-") {
+		if strings.HasPrefix(k, "X-Boatyard-") || strings.HasPrefix(k, "Tailscale-") {
 			h.Del(k)
 		}
 	}

@@ -29,7 +29,7 @@ volumes:
   pgdata: {}
 `
 	old := func(id string) string {
-		return `c=$(docker ps -q --filter label=dev.passify.service=` + id + ` --filter label=com.docker.compose.service=pg | head -1); [ -n "$c" ] || { echo "the old database doesn't run" >&2; exit 1; }
+		return `c=$(docker ps -q --filter label=dev.boatyard.service=` + id + ` --filter label=com.docker.compose.service=pg | head -1); [ -n "$c" ] || { echo "the old database doesn't run" >&2; exit 1; }
 docker exec "$c" psql -tA -h 127.0.0.1 -U app -d app -c `
 	}
 	host := func(i int) string { return fmt.Sprintf("stack-%d.faults.test", i) }

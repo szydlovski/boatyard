@@ -6,7 +6,7 @@ import type { VersionNote } from "./api";
 import { VersionNotes } from "./notes";
 import { useEffect, useSyncExternalStore } from "react";
 
-const KEY = "passify.updating";
+const KEY = "boatyard.updating";
 const GIVE_UP_MS = 5 * 60_000;
 
 type Pending = { since: string; at: number; notes?: VersionNote[] } | null;

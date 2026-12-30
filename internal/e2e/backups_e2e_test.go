@@ -204,7 +204,7 @@ func TestE2EBackupsToSeveralPlaces(t *testing.T) {
 	sftp["password"] = nasPassword
 	nas := location(map[string]any{"name": "NAS", "type": "sftp", "sftp": sftp})
 	bucket := location(map[string]any{"name": "Bucket", "endpoint": "http://127.0.0.1:" + s.bucketPort, "region": "us-east-1", "bucket": "backups",
-		"prefix": "passify", "accessKeyId": "GK" + strings.Repeat("12", 12), "secretAccessKey": strings.Repeat("cd", 32)})
+		"prefix": "boatyard", "accessKeyId": "GK" + strings.Repeat("12", 12), "secretAccessKey": strings.Repeat("cd", 32)})
 	docker(t, "exec", "-u", "backup", s.nas, "mkdir", "-p", "/config/share")
 	dir, remount := s.mount(t)
 	share := location(map[string]any{"name": "Share", "type": "folder", "folder": map[string]any{"path": dir}})

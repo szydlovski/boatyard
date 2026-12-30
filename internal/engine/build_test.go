@@ -233,7 +233,7 @@ func TestBuildImageKeepsValuesOffTheCommandLine(t *testing.T) {
 		Args:    map[string]string{"B_ARG": "arg-value", "A_ARG": "a"},
 		Secrets: map[string]string{"NPM_TOKEN": "npm-secret"}}
 	_, err := withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.buildImage(WithNoCache(ctx), rep, dir, "passify/x:1", b, map[string]string{"z": "1", "a": "2"})
+		return e.buildImage(WithNoCache(ctx), rep, dir, "boatyard/x:1", b, map[string]string{"z": "1", "a": "2"})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -244,10 +244,10 @@ func TestBuildImageKeepsValuesOffTheCommandLine(t *testing.T) {
 	}
 	args := strings.Join(c[0], " ")
 	for _, want := range []string{
-		"build --progress plain -f " + filepath.Join(dir, "deploy", "Dockerfile") + " -t passify/x:1",
+		"build --progress plain -f " + filepath.Join(dir, "deploy", "Dockerfile") + " -t boatyard/x:1",
 		"--target prod", "--no-cache --pull",
 		"--build-arg A_ARG --build-arg B_ARG",
-		"--secret id=NPM_TOKEN,env=PASSIFY_BUILD_SECRET_0",
+		"--secret id=NPM_TOKEN,env=BOATYARD_BUILD_SECRET_0",
 		"--label a=2 --label z=1",
 	} {
 		if !strings.Contains(args, want) {
@@ -261,7 +261,7 @@ func TestBuildImageKeepsValuesOffTheCommandLine(t *testing.T) {
 		t.Errorf("a value on the command line: %s", args)
 	}
 	env := envOf(0)
-	for _, want := range []string{"B_ARG=arg-value", "PASSIFY_BUILD_SECRET_0=npm-secret", "DOCKER_BUILDKIT=1"} {
+	for _, want := range []string{"B_ARG=arg-value", "BOATYARD_BUILD_SECRET_0=npm-secret", "DOCKER_BUILDKIT=1"} {
 		if !strings.Contains(env, want+"\n") {
 			t.Errorf("env lacks %s", want)
 		}
@@ -270,7 +270,7 @@ func TestBuildImageKeepsValuesOffTheCommandLine(t *testing.T) {
 	// A failed build is an error.
 	fakeDockerCLI(t, "echo 'failed to solve' >&2; exit 1")
 	log, err := withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.buildImage(ctx, rep, dir, "passify/x:1", &spec.Build{Dockerfile: "Dockerfile", Context: "."}, nil)
+		return e.buildImage(ctx, rep, dir, "boatyard/x:1", &spec.Build{Dockerfile: "Dockerfile", Context: "."}, nil)
 	})
 	if err == nil || !slices.Contains(log, "failed to solve") {
 		t.Errorf("failed build: %v %v", err, log)
@@ -364,8 +364,8 @@ func TestRailpackBuildStampsLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.railpackBuild(WithNoCache(ctx), rep, app, work, "passify/x:2", "svc_1", env, map[string]string{"VITE_X": "v"},
-			map[string]string{LabelBuilder: spec.BuilderRailpack, "dev.passify.service": "svc_1"})
+		return e.railpackBuild(WithNoCache(ctx), rep, app, work, "boatyard/x:2", "svc_1", env, map[string]string{"VITE_X": "v"},
+			map[string]string{LabelBuilder: spec.BuilderRailpack, "dev.boatyard.service": "svc_1"})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -376,12 +376,12 @@ func TestRailpackBuildStampsLabels(t *testing.T) {
 	}
 	build := strings.Join(c[0], " ")
 	for _, want := range []string{"BUILDKIT_SYNTAX=" + RailpackImage, "cache-key=svc_1", "secrets-hash=" + secretsHash(map[string]string{"VITE_X": "v"}),
-		"-f " + filepath.Join(work, "plan.json"), "--no-cache", "--secret id=SECRET,env=PASSIFY_BUILD_SECRET_0", "--secret id=VITE_X,env=PASSIFY_BUILD_SECRET_1"} {
+		"-f " + filepath.Join(work, "plan.json"), "--no-cache", "--secret id=SECRET,env=BOATYARD_BUILD_SECRET_0", "--secret id=VITE_X,env=BOATYARD_BUILD_SECRET_1"} {
 		if !strings.Contains(build, want) {
 			t.Errorf("build %q lacks %q", build, want)
 		}
 	}
-	if strings.Contains(build, "s-value") || !strings.Contains(envOf(0), "PASSIFY_BUILD_SECRET_0=s-value\n") {
+	if strings.Contains(build, "s-value") || !strings.Contains(envOf(0), "BOATYARD_BUILD_SECRET_0=s-value\n") {
 		t.Error("the secret's value went the wrong way")
 	}
 	stamp := strings.Join(c[1], " ")
@@ -392,7 +392,7 @@ func TestRailpackBuildStampsLabels(t *testing.T) {
 	// The stamp isn't tried when the build fails.
 	calls, _ = fakeDockerCLI(t, "exit 1")
 	_, err = withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.railpackBuild(ctx, rep, app, work, "passify/x:2", "svc_1", nil, nil, nil)
+		return e.railpackBuild(ctx, rep, app, work, "boatyard/x:2", "svc_1", nil, nil, nil)
 	})
 	if err == nil || len(calls()) != 1 {
 		t.Errorf("failed build: %v, %d calls", err, len(calls()))
@@ -411,7 +411,7 @@ func TestBuildAppPicksTheBuilder(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(withDockerfile, "Dockerfile"), []byte("FROM scratch\n"), 0o644)
 	sp := &spec.Service{Kind: spec.KindApp, Build: &spec.Build{Builder: spec.BuilderAuto, Dockerfile: "Dockerfile", Context: "."}}
 	log, err := withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.buildApp(ctx, rep, withDockerfile, "passify/a:1", sp, nil, "svc_a")
+		return e.buildApp(ctx, rep, withDockerfile, "boatyard/a:1", sp, nil, "svc_a")
 	})
 	if err != nil || len(calls()) != 1 || calls()[0][0] != "build" || !slices.Contains(log, "building with Dockerfile") {
 		t.Fatalf("Dockerfile build: %v %v %v", err, calls(), log)
@@ -422,7 +422,7 @@ func TestBuildAppPicksTheBuilder(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(src, "package.json"), []byte("{}"), 0o644)
 	sp.Env = map[string]string{"VITE_API": "https://api"}
 	log, err = withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.buildApp(ctx, rep, src, "passify/a:2", sp, map[string]string{"dev.passify.service": "svc_a"}, "svc_a")
+		return e.buildApp(ctx, rep, src, "boatyard/a:2", sp, map[string]string{"dev.boatyard.service": "svc_a"}, "svc_a")
 	})
 	if err != nil {
 		t.Fatalf("Railpack build: %v %v", err, log)
@@ -461,7 +461,7 @@ func TestSteadyPlan(t *testing.T) {
 		secrets[buildEnvSecret] != "export A='it'\\''s $HOME\nnext'\nexport NPM_TOKEN='t'\n" {
 		t.Errorf("secrets %q", secrets)
 	}
-	for _, want := range []string{`"future":1.5`, `"path":"/bin"`, `"customName":"tools"`, `"customName":"npm ci"`, `exec \"$@\"' sh npm ci"`, `' sh sh -c 'a `, `"secrets":["NPM_TOKEN","PASSIFY_BUILD_ENV"]`} {
+	for _, want := range []string{`"future":1.5`, `"path":"/bin"`, `"customName":"tools"`, `"customName":"npm ci"`, `exec \"$@\"' sh npm ci"`, `' sh sh -c 'a `, `"secrets":["BOATYARD_BUILD_ENV","NPM_TOKEN"]`} {
 		if !strings.Contains(string(one), want) {
 			t.Errorf("plan lacks %s:\n%s", want, one)
 		}

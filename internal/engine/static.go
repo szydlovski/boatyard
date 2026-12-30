@@ -31,7 +31,7 @@ import (
 // points the route at an earlier one.
 const (
 	// SitesMount is where the proxy container sees <data>/sites.
-	SitesMount = "/srv/passify-sites"
+	SitesMount = "/srv/boatyard-sites"
 	// SitePrefix marks a static site's build in live_image.
 	SitePrefix = "site:"
 	// keepSites is how many earlier builds stay for instant rollbacks.
@@ -241,8 +241,8 @@ func (e *Engine) siteImage(ctx context.Context, rep *ops.Reporter, s store.Servi
 	defer os.RemoveAll(work)
 	dockerfile := "FROM " + e.cfg.CaddyImage + "\n" +
 		"COPY root /srv/site\n" +
-		"COPY server.json /etc/caddy/passify.json\n" +
-		`CMD ["caddy", "run", "--config", "/etc/caddy/passify.json"]` + "\n"
+		"COPY server.json /etc/caddy/boatyard.json\n" +
+		`CMD ["caddy", "run", "--config", "/etc/caddy/boatyard.json"]` + "\n"
 	if err := os.WriteFile(filepath.Join(work, "Dockerfile"), []byte(dockerfile), 0o644); err != nil {
 		return "", err
 	}
@@ -391,7 +391,7 @@ func plainFiles(dir string) bool {
 // dropStackFiles removes Boatyard's own files from a site published from
 // the top of its source: they describe the deploy, they aren't the site.
 func dropStackFiles(root string) {
-	for _, f := range []string{"boatyard.json", ".boatyardignore", "passify.json", ".passifyignore"} {
+	for _, f := range []string{"boatyard.json", ".boatyardignore", "boatyard.json", ".boatyardignore"} {
 		_ = os.Remove(filepath.Join(root, f))
 	}
 }

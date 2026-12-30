@@ -110,7 +110,7 @@ function KeptData({ s }: { s: Service }) {
   const where = s.spec?.bucket?.shared
     ? <>Its files stay on the shared storage server, in the bucket <code>{s.spec.bucket.name}</code>, which nothing can open any more. You can delete them later under Settings → Servers &amp; updates.</>
     : s.spec?.database?.shared
-    ? <>Its database <code>{s.spec.database.database}</code> stays on the shared Postgres server (the container <code>passify-postgres</code>), with its login closed.</>
+    ? <>Its database <code>{s.spec.database.database}</code> stays on the shared Postgres server (the container <code>boatyard-postgres</code>), with its login closed.</>
     : <>Its data stays on the server, in Docker volumes whose names start with <code>pfy_{s.id}_</code>.</>;
   return <>{where} <b>A new service with the same name starts empty.</b></>;
 }

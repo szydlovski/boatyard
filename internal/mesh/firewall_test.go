@@ -30,12 +30,12 @@ func TestEgressRules(t *testing.T) {
 	}}
 	got := EgressRules(p, map[string][]string{"svc_a": {"172.18.0.4", "fd00::4"}, "svc_b": {"172.19.0.2"}}, []string{"172.20.0.2"})
 	for _, want := range []string{
-		":PASSIFY-MESH - [0:0]",
-		"-A PASSIFY-MESH ! -d 10.209.0.0/16 -j RETURN",
-		"-A PASSIFY-MESH -s 172.20.0.2/32 -j RETURN",
-		"-A PASSIFY-MESH -s 172.18.0.4/32 -d 10.209.0.9/32 -j RETURN",
-		"-A PASSIFY-MESH -s 172.18.0.4/32 -d 10.209.1.5/32 -j RETURN",
-		"-A PASSIFY-MESH -i br-+ -j DROP",
+		":BOATYARD-MESH - [0:0]",
+		"-A BOATYARD-MESH ! -d 10.209.0.0/16 -j RETURN",
+		"-A BOATYARD-MESH -s 172.20.0.2/32 -j RETURN",
+		"-A BOATYARD-MESH -s 172.18.0.4/32 -d 10.209.0.9/32 -j RETURN",
+		"-A BOATYARD-MESH -s 172.18.0.4/32 -d 10.209.1.5/32 -j RETURN",
+		"-A BOATYARD-MESH -i br-+ -j DROP",
 		"COMMIT",
 	} {
 		if !strings.Contains(got, want+"\n") {
@@ -62,9 +62,9 @@ func TestRedirectRules(t *testing.T) {
 		{Host: "10.209.0.3", Port: 3000, Listening: true},
 		{Host: "10.209.0.4", Port: 443},
 	})
-	want := "*nat\n:PASSIFY-RELAY - [0:0]\n" +
-		"-A PASSIFY-RELAY -d 10.209.0.3/32 -p tcp --dport 80 -j DNAT --to-destination 10.209.0.3:40001\n" +
-		"-A PASSIFY-RELAY -d 10.209.0.3/32 -j ACCEPT\nCOMMIT\n"
+	want := "*nat\n:BOATYARD-RELAY - [0:0]\n" +
+		"-A BOATYARD-RELAY -d 10.209.0.3/32 -p tcp --dport 80 -j DNAT --to-destination 10.209.0.3:40001\n" +
+		"-A BOATYARD-RELAY -d 10.209.0.3/32 -j ACCEPT\nCOMMIT\n"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

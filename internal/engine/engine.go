@@ -40,16 +40,16 @@ import (
 )
 
 const (
-	EdgeNetwork = "passify"
-	CaddyName   = "passify-caddy"
+	EdgeNetwork = "boatyard"
+	CaddyName   = "boatyard-caddy"
 
-	LabelManaged  = "dev.passify.managed"
+	LabelManaged  = "dev.boatyard.managed"
 	LabelService  = mesh.ServiceLabel
-	LabelRevision = "dev.passify.revision"
-	LabelKind     = "dev.passify.kind"
-	LabelProject  = "dev.passify.project"
-	LabelEnv      = "dev.passify.environment"
-	LabelName     = "dev.passify.name"
+	LabelRevision = "dev.boatyard.revision"
+	LabelKind     = "dev.boatyard.kind"
+	LabelProject  = "dev.boatyard.project"
+	LabelEnv      = "dev.boatyard.environment"
+	LabelName     = "dev.boatyard.name"
 )
 
 type Config struct {
@@ -274,7 +274,7 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 			// Caddy --resume would bring back the old admin listener from
 			// its autosave; that volume holds nothing else. Routes are
 			// loaded again right after.
-			if _, err := e.docker.VolumeRemove(ctx, "passify_caddy_config", client.VolumeRemoveOptions{Force: true}); err != nil {
+			if _, err := e.docker.VolumeRemove(ctx, "boatyard_caddy_config", client.VolumeRemoveOptions{Force: true}); err != nil {
 				e.log.Warn("could not reset the proxy's saved config", "err", err)
 			}
 		}
@@ -301,8 +301,8 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 		exposed[p] = struct{}{}
 	}
 	mounts := []mountT{
-		namedVolume("passify_caddy_data", "/data"),
-		namedVolume("passify_caddy_config", "/config"),
+		namedVolume("boatyard_caddy_data", "/data"),
+		namedVolume("boatyard_caddy_config", "/config"),
 		bindMount(sites, SitesMount, true),
 	}
 	if socket {
@@ -318,7 +318,7 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 		Name: CaddyName,
 		Config: &container.Config{
 			Image:        e.cfg.CaddyImage,
-			Cmd:          []string{"caddy", "run", "--config", "/etc/caddy/passify.json", "--resume"},
+			Cmd:          []string{"caddy", "run", "--config", "/etc/caddy/boatyard.json", "--resume"},
 			Labels:       map[string]string{LabelManaged: "true", LabelKind: "proxy"},
 			ExposedPorts: exposed,
 		},
@@ -336,7 +336,7 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 	}
 	// Seed a config that only opens the admin API; real routes follow.
 	seed, _ := jsonMarshal(e.caddy.Render(nil))
-	if err := copyFile(ctx, e.docker, res.ID, "/etc/caddy", "passify.json", seed); err != nil {
+	if err := copyFile(ctx, e.docker, res.ID, "/etc/caddy", "boatyard.json", seed); err != nil {
 		return fmt.Errorf("seed caddy config: %w", err)
 	}
 	if _, err := e.docker.ContainerStart(ctx, res.ID, client.ContainerStartOptions{}); err != nil {
@@ -458,7 +458,8 @@ func (e *Engine) discoverLive(ctx context.Context) error {
 		rev, _ := strconv.Atoi(c.Labels[LabelRevision])
 		// A container that never ran is what an interrupted deploy leaves.
 		// Settings that need no new container leave it at an older revision.
-		if !up && (c.State != container.StateExited || rev > deployed[id]) {
+		// One that is noted as live and never ran was made again while stopped.
+		if again := c.State == container.StateCreated && noted[id] != "" && noted[id] == strings.TrimPrefix(c.Names[0], "/"); !up && !again && (c.State != container.StateExited || rev > deployed[id]) {
 			continue
 		}
 		name := strings.TrimPrefix(c.Names[0], "/")
@@ -783,7 +784,7 @@ func slug(parts ...string) string {
 }
 
 func imageRepo(s store.Service) string {
-	return "passify/" + slug(s.Project, s.Environment, s.Name)
+	return "boatyard/" + slug(s.Project, s.Environment, s.Name)
 }
 
 func labels(s store.Service, rev int) map[string]string {

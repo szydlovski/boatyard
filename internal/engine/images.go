@@ -57,7 +57,7 @@ func imageRef(ref string) string {
 
 // builtHere: Boatyard built the image, on the main server.
 func builtHere(ref string) bool {
-	return strings.HasPrefix(strings.TrimPrefix(ref, mesh.Registry+"/"), "passify/")
+	return strings.HasPrefix(strings.TrimPrefix(ref, mesh.Registry+"/"), "boatyard/")
 }
 
 func (e *Engine) notedImages(ctx context.Context) []notedImage {

@@ -49,7 +49,7 @@ func Open(path string) (*Box, error) {
 	if err != nil {
 		return nil, err
 	}
-	mk := sha256.Sum256(append([]byte("passify fingerprint\x00"), key...))
+	mk := sha256.Sum256(append([]byte("boatyard fingerprint\x00"), key...))
 	return &Box{aead: aead, mac: mk[:]}, nil
 }
 

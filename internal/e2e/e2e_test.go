@@ -163,7 +163,7 @@ func start(t *testing.T) *daemon {
 		t.Skip("set BOATYARD_E2E_DOCKER=1 to run against Docker")
 	}
 	if exec.Command("docker", "container", "inspect", engine.CaddyName).Run() == nil ||
-		exec.Command("docker", "volume", "inspect", "passify_caddy_data").Run() == nil {
+		exec.Command("docker", "volume", "inspect", "boatyard_caddy_data").Run() == nil {
 		t.Skip("this Docker already runs a Boatyard proxy; not touching it")
 	}
 	for _, img := range []string{"caddy:2", "nginx:alpine", "redis:7-alpine"} {
@@ -174,7 +174,7 @@ func start(t *testing.T) *daemon {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func start(t *testing.T) *daemon {
 			}
 		}
 		_ = exec.Command("docker", "rm", "-f", engine.CaddyName).Run()
-		_ = exec.Command("docker", "volume", "rm", "-f", "passify_caddy_data", "passify_caddy_config").Run()
+		_ = exec.Command("docker", "volume", "rm", "-f", "boatyard_caddy_data", "boatyard_caddy_config").Run()
 		nets, _ := exec.Command("docker", "network", "ls", "-q", "--filter", "name=pfy-").Output()
 		for _, n := range strings.Fields(string(nets)) {
 			_ = exec.Command("docker", "network", "rm", n).Run()

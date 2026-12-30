@@ -187,9 +187,9 @@ func (l *Link) Apply(n Node) error {
 func (l *Link) firewall(port int) {
 	p := fmt.Sprint(port)
 	rules := [][]string{
-		{"iptables", "INPUT", "-i", Interface, "-j", "ACCEPT", "-m", "comment", "--comment", "passify mesh"},
-		{"iptables", "INPUT", "-p", "udp", "--dport", p, "-j", "ACCEPT", "-m", "comment", "--comment", "passify mesh"},
-		{"ip6tables", "INPUT", "-p", "udp", "--dport", p, "-j", "ACCEPT", "-m", "comment", "--comment", "passify mesh"},
+		{"iptables", "INPUT", "-i", Interface, "-j", "ACCEPT", "-m", "comment", "--comment", "boatyard mesh"},
+		{"iptables", "INPUT", "-p", "udp", "--dport", p, "-j", "ACCEPT", "-m", "comment", "--comment", "boatyard mesh"},
+		{"ip6tables", "INPUT", "-p", "udp", "--dport", p, "-j", "ACCEPT", "-m", "comment", "--comment", "boatyard mesh"},
 	}
 	for _, r := range rules {
 		bin, chain, spec := r[0], r[1], r[2:]

@@ -204,7 +204,7 @@ func TestConnectAndSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Sync(ctx, wants, false)
-	if rs := cf.find("z1", "id.acme.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.8" || !strings.Contains(rs[0].Comment, "passify:") {
+	if rs := cf.find("z1", "id.acme.dev", "A"); len(rs) != 1 || rs[0].Content != "198.51.100.8" || !strings.Contains(rs[0].Comment, "boatyard:") {
 		t.Fatalf("take over: %+v", rs)
 	}
 
@@ -219,7 +219,7 @@ func TestConnectAndSync(t *testing.T) {
 
 	// Records from another Boatyard (another tag) are never removed.
 	cf.mu.Lock()
-	cf.records["z2"] = append(cf.records["z2"], Record{ID: "other", Type: "A", Name: "old.dev.acme.dev", Content: "192.0.2.1", Comment: "passify:someoneelse svc_1"})
+	cf.records["z2"] = append(cf.records["z2"], Record{ID: "other", Type: "A", Name: "old.dev.acme.dev", Content: "192.0.2.1", Comment: "boatyard:someoneelse svc_1"})
 	cf.mu.Unlock()
 	m.Sync(ctx, wants[2:], true)
 	if len(cf.find("z2", "old.dev.acme.dev", "A")) != 1 {

@@ -34,11 +34,11 @@ func TestPushEncryptionMatchesReference(t *testing.T) {
 	for i := range 16 {
 		auth[i], salt[i] = byte(i), byte(16+i)
 	}
-	got, err := encryptPush([]byte(`{"title":"Passify test notification"}`), uaPub, auth, as, salt)
+	got, err := encryptPush([]byte(`{"title":"Boatyard test notification"}`), uaPub, auth, as, salt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "EBESExQVFhcYGRobHB0eHwAAEABBBFiJPMZcxcDaRqFMWkKHjYdwA2I83O7GLLmpBp-iwC6kAmWrjKXuxkbT9M3r21XzHO7mbpR8_2nvOiJ0a-izlNRMFPUo-sSHTV-_ztDdIBmrwox68uIqEbIYjDBsiMzmpNiOYYzA_wj6IEVlms-NU1RuOl1DbEI"
+	want := "EBESExQVFhcYGRobHB0eHwAAEABBBFiJPMZcxcDaRqFMWkKHjYdwA2I83O7GLLmpBp-iwC6kAmWrjKXuxkbT9M3r21XzHO7mbpR8_2nvOiJ0a-izlNRMFPUo-sSHTV-_3N7PJwmsycgu4_QtRfwZly1jh8bkscWIYMCfgK8uB5LvY7t0nflSXRo_v9i_"
 	if b64u.EncodeToString(got) != want {
 		t.Fatalf("ciphertext differs from the reference:\n got %s\nwant %s", b64u.EncodeToString(got), want)
 	}

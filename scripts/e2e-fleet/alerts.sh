@@ -80,7 +80,7 @@ fleet exec node2 sh -c 'fallocate -l $(( ($(df -k /var/lib/docker | tail -1 | aw
 for _ in $(seq "$(nproc)"); do docker exec -d "$NODE" timeout 330 sh -c 'while :; do :; done'; done
 
 step "A container that keeps restarting"
-C="$(fleet exec node2 docker ps -q --filter "label=dev.passify.service=$SVC")"
+C="$(fleet exec node2 docker ps -q --filter "label=dev.boatyard.service=$SVC")"
 fleet exec node2 docker exec "$C" sh -c 'printf "#!/bin/sh\nexit 1\n" > /docker-entrypoint.sh; kill 1' || true
 check "restarts are told" within 90 told container_restarting "keeps restarting"
 check "with the server's name" told container_restarting "on node2"

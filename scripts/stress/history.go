@@ -26,10 +26,10 @@ func (l *lab) writeHistory(n int) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, "passify.db")
+	path := filepath.Join(dir, "boatyard.db")
 	box := l.Name + "-main"
 	// Stopping folded the write-ahead log into the file.
-	if _, err := testserver.Run("docker", "cp", "-q", box+":/data/passify.db", path); err != nil {
+	if _, err := testserver.Run("docker", "cp", "-q", box+":/data/boatyard.db", path); err != nil {
 		return err
 	}
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -58,10 +58,10 @@ func (l *lab) writeHistory(n int) error {
 	if err := db.Close(); err != nil {
 		return err
 	}
-	if _, err := testserver.Run("docker", "cp", "-q", path, box+":/data/passify.db"); err != nil {
+	if _, err := testserver.Run("docker", "cp", "-q", path, box+":/data/boatyard.db"); err != nil {
 		return err
 	}
-	_, err = l.Sh("main", "rm -f /data/passify.db-wal /data/passify.db-shm")
+	_, err = l.Sh("main", "rm -f /data/boatyard.db-wal /data/boatyard.db-shm")
 	return err
 }
 

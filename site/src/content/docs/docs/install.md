@@ -97,4 +97,4 @@ go build -o boatyard-server ./cmd/boatyard-server
 BOATYARD_HTTP_PORT=18080 BOATYARD_HTTPS_PORT=18443 ./boatyard-server
 ```
 
-On first start it creates `data/` with the database, the master key that seals secrets and `data/api-token`, and starts a `passify-caddy` container. Domains ending in `.localhost` work without DNS; turn HTTPS off for them.
+On first start it creates `data/` with the database, the master key that seals secrets and `data/api-token`, and starts a `boatyard-caddy` container. Domains ending in `.localhost` work without DNS; turn HTTPS off for them.

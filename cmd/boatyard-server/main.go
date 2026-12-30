@@ -84,6 +84,12 @@ func main() {
 		return
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if over, err := oldname.Move(log); err != nil {
+		log.Error("boatyard-server stopped", "err", err)
+		os.Exit(1)
+	} else if over {
+		return
+	}
 	if err := run(log); err != nil {
 		log.Error("boatyard-server stopped", "err", err)
 		os.Exit(1)
@@ -155,13 +161,16 @@ func run(log *slog.Logger) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return err
 	}
+	if err := oldname.Unmoved(dataDir); err != nil {
+		return err
+	}
 	_, inDocker := os.Stat("/.dockerenv")
 
 	box, err := secret.Open(filepath.Join(dataDir, "master.key"))
 	if err != nil {
 		return err
 	}
-	st, err := store.Open(filepath.Join(dataDir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dataDir, "boatyard.db"), box)
 	if err != nil {
 		return err
 	}

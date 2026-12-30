@@ -47,30 +47,26 @@ The old binary stays as `/opt/boatyard/boatyard-server.prev`, and comes back by 
 
 ## Going back to an older version
 
-:::caution
-Before 2.0.0, Boatyard knows no protected domains: going back to 1.6.4 opens every domain with a password, a sign-in or an address list to everyone.
-:::
+2.8.0 is the oldest version a server can go back to: versions before it can't read its data.
 
 An older version ignores settings it doesn't know. Boatyard refuses to install one until you confirm, and names the domains and services it concerns. In the panel, choose **Install from file…** and confirm; or:
 
 ```sh
-boatyard update 1.6.4 --older     # from a terminal
-… | sudo bash -s -- --version 1.6.4 --older     # with the installer, on the server
+boatyard update 2.8.0 --older     # from a terminal
+… | sudo bash -s -- --version 2.8.0 --older     # with the installer, on the server
 ```
 
 Don't save a service, a backup or a storage setting on the older version: that drops the settings it doesn't know for good.
 
 ## From Passify to Boatyard
 
-Boatyard was called Passify. A server that runs Passify updates to Boatyard like to any other version: nothing moves, and nothing has to be set up again. These old names go on working:
+Boatyard was called Passify. The update to 2.8.0 moves a server to the new name, once and by itself: folders, containers, volumes, settings and the service. Sites and apps are away for about 10 to 30 seconds meanwhile, no data is copied, and if anything fails the server goes back to the version it had. Sign in to the panel again afterwards.
+
+In 2.8.0 these names in your own repositories go on working. Later versions don't know them:
 
 | Old name | New name |
 | --- | --- |
-| `passify.json`, `.passifyignore` | `boatyard.json`, `.boatyardignore`. Rename them in your repository when you like: an environment that follows the file finds it under either name |
+| `passify.json`, `.passifyignore` | `boatyard.json`, `.boatyardignore`: an environment that follows the file finds it under either name |
 | `PASSIFY_TOKEN`, `PASSIFY_SERVER` and every other `PASSIFY_…` variable | `BOATYARD_…`; when both are set, the new one counts |
 | The CLI's saved sign-ins and a folder's `.passify/link.json` | read until the new CLI saves its own |
-| `passify-linux-amd64` and the other downloads of a release | `boatyard-…`; each release carries both |
-
-On a server that was set up as Passify, the installer keeps the old paths, also when it runs again: the program is `/opt/passify/passifyd`, its settings are in `/etc/passify/passify.env`, and the service is `passify`. Read those where these docs say `/opt/boatyard/boatyard-server`, `/etc/boatyard/boatyard.env` and `boatyard`.
-
-Some names stay the same on every server, new ones included, because running services depend on them: containers such as `passify-caddy`, the `passify` network, `passify_…` volumes, `dev.passify.…` labels and the `X-Passify-…` headers.
+| `passify-linux-amd64` and the other downloads of the CLI | `boatyard-…`; the release carries both |

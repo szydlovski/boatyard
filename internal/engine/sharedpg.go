@@ -32,10 +32,10 @@ import (
 
 const (
 	// SharedPGName is the shared server's container.
-	SharedPGName = "passify-postgres"
+	SharedPGName = "boatyard-postgres"
 	// SharedPGNetwork is its own network; environments are joined on top.
-	SharedPGNetwork  = "passify-postgres"
-	sharedPGVolume   = "passify_postgres_data"
+	SharedPGNetwork  = "boatyard-postgres"
+	sharedPGVolume   = "boatyard_postgres_data"
 	sharedPGPassword = "shared_postgres_password"
 	sharedPGAdmin    = "postgres"
 	// SharedImage marks a shared database's deploys in place of an image.

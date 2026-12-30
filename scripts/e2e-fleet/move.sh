@@ -7,7 +7,7 @@
 # Usage: scripts/e2e-fleet/move.sh <boatyard-server> <boatyard CLI>
 #
 #   KEEP=1     leave the servers running afterwards (fleet.sh env, fleet.sh down)
-#   FLEET      name prefix (default passify-move-<pid>)
+#   FLEET      name prefix (default boatyard-move-<pid>)
 #
 # Build both with CGO_ENABLED=0. About three minutes.
 set -euo pipefail
@@ -16,7 +16,7 @@ set -euo pipefail
 BIN="$(realpath "$1")"
 CLI="$(realpath "$2")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export FLEET="${FLEET:-passify-move-$$}"
+export FLEET="${FLEET:-boatyard-move-$$}"
 WORK="$(mktemp -d)"
 export BOATYARD_CONFIG="$WORK/cli.json"
 START=$SECONDS
@@ -57,10 +57,10 @@ server() { [ "$(field "$1" '.spec.server // "main"')" = "$2" ]; }
 only() {
   local id other=main; id="$(field "$1" .id)"
   [ "$2" = main ] && other=node2
-  fleet exec "$2" docker ps -q --filter "label=dev.passify.service=$id" | grep -q . &&
-    [ -z "$(fleet exec "$other" docker ps -aq --filter "label=dev.passify.service=$id")" ]
+  fleet exec "$2" docker ps -q --filter "label=dev.boatyard.service=$id" | grep -q . &&
+    [ -z "$(fleet exec "$other" docker ps -aq --filter "label=dev.boatyard.service=$id")" ]
 }
-in_ctr() { fleet exec "$1" sh -c "docker exec \$(docker ps -q --filter label=dev.passify.service=$(field "$2" .id) | head -1) sh -c '$3'"; }
+in_ctr() { fleet exec "$1" sh -c "docker exec \$(docker ps -q --filter label=dev.boatyard.service=$(field "$2" .id) | head -1) sh -c '$3'"; }
 sql() { in_ctr "$1" db "psql -tA -h 127.0.0.1 -U \$POSTGRES_USER -d \$POSTGRES_DB -c \"$2\""; }
 add() { p api POST /services --body "$1" >/dev/null; p deploy "acme.production.$2" > "$WORK/deploy.log" 2>&1 || { cat "$WORK/deploy.log"; exit 1; }; }
 # After a move, the services around it are deployed again.
@@ -127,7 +127,7 @@ check "its settings say main" server once main
 # The same, with boatyard-server killed while the service goes back.
 within 60 quiet
 p move acme.production.once node2 --with-data --yes --replace --no-wait >/dev/null
-back() { fleet exec main docker ps -q --filter "label=dev.passify.service=$(field once .id)" | grep -q .; }
+back() { fleet exec main docker ps -q --filter "label=dev.boatyard.service=$(field once .id)" | grep -q .; }
 within 30 bash -c "! curl -fsS --max-time 1 -H 'Host: once.fleet.test' http://$MAIN_IP/"
 within 90 back
 fleet kill main

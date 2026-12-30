@@ -18,7 +18,7 @@ func TestStorageMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r2 := &S3Config{Endpoint: "https://acct.r2.cloudflarestorage.com", Region: "auto", Bucket: "bk", Prefix: "passify/", AccessKeyID: "k", SecretAccessKey: "s"}
+	r2 := &S3Config{Endpoint: "https://acct.r2.cloudflarestorage.com", Region: "auto", Bucket: "bk", Prefix: "boatyard/", AccessKeyID: "k", SecretAccessKey: "s"}
 	old(System, r2)
 	old(Apps, r2)
 	e.reopen(t)

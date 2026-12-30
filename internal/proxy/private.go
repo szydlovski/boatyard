@@ -12,9 +12,9 @@ import (
 // request from outside gets to one, whatever host or header it claims.
 
 const (
-	PrivateServiceHeader = "X-Passify-Service"
-	PrivateClientHeader  = "X-Passify-Client"
-	PrivateProtoHeader   = "X-Passify-Proto"
+	PrivateServiceHeader = "X-Boatyard-Service"
+	PrivateClientHeader  = "X-Boatyard-Client"
+	PrivateProtoHeader   = "X-Boatyard-Proto"
 
 	privateSocketName = "private.sock"
 )

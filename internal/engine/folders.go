@@ -40,7 +40,7 @@ func clearStackFolder(ctx context.Context, root string) error {
 	if !fileExists(root) {
 		return nil
 	}
-	for _, name := range []string{"passify.override.json", checkedFile} {
+	for _, name := range []string{"boatyard.override.json", checkedFile} {
 		_ = os.Remove(filepath.Join(root, name))
 	}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -106,11 +106,11 @@ func globEscape(p string) string {
 	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(p)
 }
 
-const clearFolderScript = `cd /passify-data || exit 0
+const clearFolderScript = `cd /boatyard-data || exit 0
 rm -rf "files/$1"
 if [ "$2" = purge ]; then rm -rf "compose/$1"; exit 0; fi
 [ -d "compose/$1" ] || exit 0
-rm -f "compose/$1"/passify.*
+rm -f "compose/$1"/boatyard.*
 find "compose/$1" -name .env -type f | while read -r f; do
 	for c in "${f%/.env}"/*compose*.y*ml; do [ -e "$c" ] && rm -f "$f"; done
 done
@@ -133,7 +133,7 @@ func (x *Engine) removeStackFolders(ctx context.Context, serviceID string, purge
 	if purge {
 		how = "purge"
 	}
-	return runDocker(ctx, nil, io.Discard, "run", "--rm", "--network", "none", "-v", data+":/passify-data", volumeHelperImage,
+	return runDocker(ctx, nil, io.Discard, "run", "--rm", "--network", "none", "-v", data+":/boatyard-data", volumeHelperImage,
 		"sh", "-c", clearFolderScript, "sh", serviceID, how)
 }
 

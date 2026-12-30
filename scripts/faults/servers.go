@@ -88,7 +88,7 @@ func lostServer(l *lab) error {
 				continue
 			}
 			l.serves(when+", then deployed again", far, 20*time.Second, l.says("far.faults.test", text(now)))
-			if out, err := l.Sh("node2", "docker ps -aq --filter label=dev.passify.service="+far); err != nil || len(strings.Fields(out)) != 1 {
+			if out, err := l.Sh("node2", "docker ps -aq --filter label=dev.boatyard.service="+far); err != nil || len(strings.Fields(out)) != 1 {
 				l.problem("%s: %d containers on node2 after a good deploy (%v)", when, len(strings.Fields(out)), err)
 			}
 		}
@@ -128,7 +128,7 @@ func (l *lab) meanwhile(when, near string) {
 
 // killAgent kills boatyard-server on the second server and waits for it to be back.
 func (l *lab) killAgent() error {
-	const pid = "cat /opt/passify/pid"
+	const pid = "cat /opt/boatyard/pid"
 	was, err := l.Sh("node2", pid)
 	if err != nil {
 		return err

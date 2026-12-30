@@ -31,7 +31,7 @@ import (
 // layers that were removed, and a later push would skip them.
 
 // registryCleanName is the container that cleans the registry's volume.
-const registryCleanName = "passify-registry-clean"
+const registryCleanName = "boatyard-registry-clean"
 
 // The arguments are the tags to forget, as paths. Forgetting a tag leaves
 // its image without a name; garbage-collect removes such images and every
@@ -131,7 +131,7 @@ func registryTags(ctx context.Context) (map[string][]string, error) {
 func tagsToForget(have map[string][]string, keep map[string]bool) []string {
 	var out []string
 	for repo, tags := range have {
-		if !strings.HasPrefix(repo, "passify/") {
+		if !strings.HasPrefix(repo, "boatyard/") {
 			continue
 		}
 		for _, t := range tags {
@@ -231,7 +231,7 @@ func (e *Engine) sweepRegistry(ctx context.Context, forget []string) (uint64, er
 			Env:    []string{"OTEL_TRACES_EXPORTER=none"},
 			Labels: map[string]string{LabelManaged: "true", LabelKind: "registry"}},
 		HostConfig: &container.HostConfig{NetworkMode: "none",
-			Mounts: []mountT{namedVolume("passify_registry", "/var/lib/registry")}, LogConfig: logConfig()},
+			Mounts: []mountT{namedVolume("boatyard_registry", "/var/lib/registry")}, LogConfig: logConfig()},
 	})
 	if err != nil {
 		return 0, err

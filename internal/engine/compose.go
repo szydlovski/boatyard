@@ -595,7 +595,7 @@ func (e *Engine) composeOverride(ctx context.Context, rep *ops.Reporter, x *Engi
 		},
 	}
 	b, _ := json.MarshalIndent(doc, "", "  ")
-	path = filepath.Join(e.composeRoot(s), "passify.override.json")
+	path = filepath.Join(e.composeRoot(s), "boatyard.override.json")
 	return path, sortedKeys(parsed.Services), shared, writeNew(path, b)
 }
 
@@ -666,7 +666,7 @@ func (e *Engine) composeRun(ctx context.Context, rep *ops.Reporter, s store.Serv
 		dir = e.cfg.DataDir // has no compose file to find
 	} else {
 		full = append(full, e.composeFileArgs(s, dir, file)...)
-		if o := filepath.Join(e.composeRoot(s), "passify.override.json"); fileExists(o) {
+		if o := filepath.Join(e.composeRoot(s), "boatyard.override.json"); fileExists(o) {
 			full = append(full, "-f", o)
 		}
 	}
@@ -1507,7 +1507,7 @@ func (e *Engine) copyStackFiles(ctx context.Context, rep *ops.Reporter, s store.
 	var binds []string
 	for _, own := range []string{"compose/" + s.ID, "files/" + s.ID} {
 		if slices.ContainsFunc(slices.Collect(maps.Keys(seen)), func(f string) bool { return strings.HasPrefix(filepath.ToSlash(f), own+"/") }) {
-			binds = append(binds, filepath.Join(data, filepath.FromSlash(own))+":/passify-data/"+own)
+			binds = append(binds, filepath.Join(data, filepath.FromSlash(own))+":/boatyard-data/"+own)
 		}
 	}
 	res, err := e.create(ctx, client.ContainerCreateOptions{
@@ -1518,7 +1518,7 @@ func (e *Engine) copyStackFiles(ctx context.Context, rep *ops.Reporter, s store.
 		return err
 	}
 	defer e.docker.ContainerRemove(context.WithoutCancel(ctx), res.ID, client.ContainerRemoveOptions{Force: true})
-	if _, err := e.docker.CopyToContainer(ctx, res.ID, client.CopyToContainerOptions{DestinationPath: "/passify-data", Content: &buf, CopyUIDGID: true}); err != nil {
+	if _, err := e.docker.CopyToContainer(ctx, res.ID, client.CopyToContainerOptions{DestinationPath: "/boatyard-data", Content: &buf, CopyUIDGID: true}); err != nil {
 		return err
 	}
 	rep.Logf("copied %d file(s), %s", len(seen), humanBytes(total))

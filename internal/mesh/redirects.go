@@ -19,7 +19,7 @@ import (
 // of Docker's brings the calls there.
 
 // RedirectChain is the nat chain with those rules.
-const RedirectChain = "PASSIFY-RELAY"
+const RedirectChain = "BOATYARD-RELAY"
 
 // Redirects keeps such rules for the listeners of one forwarder in a chain of
 // its own.

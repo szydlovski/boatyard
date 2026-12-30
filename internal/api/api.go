@@ -366,7 +366,7 @@ func actor(r *http.Request) string {
 	if id, ok := identityOf(r.Context()); ok && id.Actor != "" {
 		return id.Actor
 	}
-	if a := strings.TrimSpace(r.Header.Get("X-Passify-Actor")); a != "" && len(a) < 80 {
+	if a := strings.TrimSpace(r.Header.Get("X-Boatyard-Actor")); a != "" && len(a) < 80 {
 		return a
 	}
 	return "you"
@@ -1474,7 +1474,7 @@ func (s *Server) reusable(ctx context.Context, v store.Service, image string) bo
 		return false
 	case strings.HasPrefix(image, engine.SitePrefix):
 		return s.eng.SiteExists(v.ID, image)
-	case strings.HasPrefix(image, "passify/"):
+	case strings.HasPrefix(image, "boatyard/"):
 		return s.eng.ImageExists(ctx, image)
 	}
 	return false
@@ -1718,7 +1718,7 @@ func buildCommit(image string) string {
 	tag := image
 	if b, ok := strings.CutPrefix(image, engine.SitePrefix); ok {
 		tag = b // r12-<sha12>
-	} else if i := strings.LastIndex(image, ":"); i >= 0 && strings.HasPrefix(image, "passify/") {
+	} else if i := strings.LastIndex(image, ":"); i >= 0 && strings.HasPrefix(image, "boatyard/") {
 		tag = image[i+1:] // <sha12>-r12
 	} else {
 		return ""

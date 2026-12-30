@@ -84,7 +84,7 @@ cleanup() {
       echo "── $m: network ──"
       vm "$m" sh -c 'ip -br addr; ip route; getent ahosts api.github.com; curl -sS -o /dev/null -w "%{remote_ip} %{http_code}\n" --max-time 10 https://api.github.com/zen' 2>&1 || true
       echo "── $m: journal ──"
-      vm "$m" journalctl -u boatyard -u passify -u boatyard-agent --no-pager -n 80 2>/dev/null || true
+      vm "$m" journalctl -u boatyard -u boatyard -u boatyard-agent --no-pager -n 80 2>/dev/null || true
       echo "── $m: containers ──"
       vm "$m" docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' 2>/dev/null || true
     done
@@ -185,9 +185,11 @@ else
   # serves once this build is released; it installs the previous release.
   step "Installing Boatyard $FROM with install.sh (the README one-liner)"
   cp "$ROOT/scripts/install.sh" "$WORK/install.sh"
-  # A release from before the name Boatyard brings its own.
-  gh_api "releases/tags/v$FROM" | grep -q '"boatyard-server-linux-amd64"' ||
-    curl -fsSL "https://github.com/$REPO/releases/download/v$FROM/install.sh" -o "$WORK/install.sh"
+  # Every server on 2.7.0 was set up under the name before that one: so is
+  # this, which has the update move it to the name Boatyard.
+  if [ "$FROM" = 2.7.0 ]; then
+    curl -fsSL "https://github.com/$REPO/releases/download/v2.6.2/install.sh" -o "$WORK/install.sh"
+  fi
   "$INCUS" file push "$WORK/install.sh" "$MAIN/root/install.sh" -q
   vm "$MAIN" env BOATYARD_LISTEN=0.0.0.0:7171 BOATYARD_GITHUB_TOKEN="${GITHUB_TOKEN:-}" BOATYARD_REPO="$REPO" \
     PASSIFY_LISTEN=0.0.0.0:7171 PASSIFY_GITHUB_TOKEN="${GITHUB_TOKEN:-}" PASSIFY_REPO="$REPO" \
@@ -244,7 +246,7 @@ retry 60 answers site.fresh.test fresh-site-ok || fail "site.fresh.test doesn't 
 ok "the static site answers through the proxy"
 
 # ctr MACHINE NAME: the running container of service fresh.production.NAME.
-ctr() { vm "$1" docker ps --filter label=dev.passify.project=fresh --filter "label=dev.passify.name=$2" --format '{{.Names}}' | sed -n 1p; }
+ctr() { vm "$1" docker ps --filter "label=dev.$SVC.project=fresh" --filter "label=dev.$SVC.name=$2" --format '{{.Names}}' | sed -n 1p; }
 # psql runs SQL in the database container on the machine it runs on.
 psql() {
   local on="$1" sql="$2" c
@@ -260,11 +262,21 @@ ok "wrote a row to Postgres"
 if [ "$FROM" != none ]; then
   step "Updating $FROM → $CANDIDATE with boatyard update --file"
   p update --file "$BIN"
+  if [ "$SVC" = passify ]; then
+    SVC=boatyard DAEMON=boatyard-server
+    vm "$MAIN" sh -c '! ls -d /opt/passify /etc/passify /etc/systemd/system/passify* 2>/dev/null | grep .' || fail "the old name's folders are still there"
+    vm "$MAIN" sh -c '! docker ps -a --format "{{.Names}}" | grep passify && ! docker volume ls -q | grep passify' || fail "containers or volumes still have the old name"
+    vm "$MAIN" systemctl is-active --quiet boatyard || fail "boatyard.service isn't running"
+    MOVED=1
+    ok "the server moved to the name Boatyard"
+  fi
   RUNNING="$(p --json api GET /system | json "j['version']")"
   [ "$RUNNING" = "$CANDIDATE" ] || fail "after the update main runs $RUNNING"
   vm "$MAIN" test ! -e "/opt/$SVC/$DAEMON".pending || fail "$DAEMON.pending is still there after a good start"
-  vm "$MAIN" test -x "/opt/$SVC/$DAEMON".prev || fail "the previous binary wasn't kept"
-  ok "running $CANDIDATE, $FROM kept as $DAEMON.prev"
+  if [ -z "${MOVED:-}" ]; then
+    vm "$MAIN" test -x "/opt/$SVC/$DAEMON".prev || fail "the previous binary wasn't kept"
+  fi
+  ok "running $CANDIDATE"
   answers web.fresh.test fresh-web-ok || fail "the app stopped answering after the update"
   answers site.fresh.test fresh-site-ok || fail "the static site stopped answering after the update"
   [ "$(psql "$MAIN" "select v from e2e")" = kept-across-update ] || fail "the database row is gone after the update"

@@ -71,14 +71,14 @@ func bearer(r *http.Request) string {
 func (s *Server) identify(r *http.Request, allowApp bool) (identity, bool) {
 	if t := bearer(r); t != "" {
 		if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
-			a := strings.TrimSpace(r.Header.Get("X-Passify-Actor"))
+			a := strings.TrimSpace(r.Header.Get("X-Boatyard-Actor"))
 			if a == "" || len(a) >= 80 {
 				a = "API token"
 			}
 			return identity{Kind: "token", Who: "token", Actor: a}, true
 		}
 		if s.isViewerToken(r.Context(), t) {
-			a := strings.TrimSpace(r.Header.Get("X-Passify-Actor"))
+			a := strings.TrimSpace(r.Header.Get("X-Boatyard-Actor"))
 			if a == "" || len(a) >= 80 {
 				a = "read-only token"
 			} else {
@@ -157,7 +157,7 @@ func (s *Server) authServerMetadata(w http.ResponseWriter, r *http.Request) erro
 		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      []string{"passify"},
+		"scopes_supported":                      []string{"boatyard"},
 	})
 	return nil
 }
@@ -480,7 +480,7 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) error {
 		"token_type":    "Bearer",
 		"expires_in":    int(accessTTL.Seconds()),
 		"refresh_token": refresh,
-		"scope":         "passify",
+		"scope":         "boatyard",
 	})
 	return nil
 }

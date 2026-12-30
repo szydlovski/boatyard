@@ -51,7 +51,7 @@ export interface DiskUse {
   buildCache: { bytes: number; limit: number };
   volumes: { bytes: number; items: { name: string; bytes: number; usedBy?: string[]; kept?: string; keptUntil?: string }[] };
   containers: { bytes: number; items: { name: string; service?: string; bytes: number; logs: number }[] };
-  passify?: { path: string; bytes: number; items: { name: string; bytes: number }[] };
+  boatyard?: { path: string; bytes: number; items: { name: string; bytes: number }[] };
   other: number; removable: number;
 }
 export interface DiskImage { names: string[]; bytes: number; size: number; state: "used" | "kept" | "removable" | "other"; usedBy?: string[] }

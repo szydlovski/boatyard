@@ -94,7 +94,7 @@ func TestE2EListDatabases(t *testing.T) {
 		d          *spec.DB
 		fill, want string
 	}{
-		{&spec.DB{Engine: spec.EnginePostgres, Version: "17-alpine", Database: "app", User: "boss"}, `CREATE DATABASE tenant_1; CREATE DATABASE "my.app"; CREATE DATABASE config; CREATE DATABASE app__passify_new;`, "app,config,my.app,tenant_1"},
+		{&spec.DB{Engine: spec.EnginePostgres, Version: "17-alpine", Database: "app", User: "boss"}, `CREATE DATABASE tenant_1; CREATE DATABASE "my.app"; CREATE DATABASE config; CREATE DATABASE app__boatyard_new;`, "app,config,my.app,tenant_1"},
 		{&spec.DB{Engine: spec.EnginePostgres, Version: "17-alpine", Database: "postgres", User: "postgres"}, `CREATE TABLE a (id int);`, "postgres"},
 		{&spec.DB{Engine: spec.EngineMySQL, Version: "8.4", Database: "app", User: "app"}, "", "admin,app,my-app"},
 		{&spec.DB{Engine: spec.EngineMongo, Version: "8", Database: "app", User: "boss"}, `db.a.insertOne({}); db.getSiblingDB("tenant_1").a.insertOne({})`, "app,tenant_1"},

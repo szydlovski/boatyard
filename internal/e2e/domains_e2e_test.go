@@ -100,7 +100,7 @@ func TestE2EProtectedDomain(t *testing.T) {
 		if strings.Contains(body, page) {
 			t.Fatal("a stranger got the page")
 		}
-		return code == 302 && strings.Contains(to, "/__passify/access/"), fmt.Sprint(code, to, body)
+		return code == 302 && strings.Contains(to, "/__boatyard/access/"), fmt.Sprint(code, to, body)
 	})
 	// Its generated address: over HTTP it moves to HTTPS, which asks too.
 	generated := ""
@@ -136,7 +136,7 @@ func TestE2EProtectedDomain(t *testing.T) {
 	}
 
 	jar, _ := cookiejar.New(nil)
-	auth := "http://private.test/__passify/access/" + c.Service.ID + "/auth"
+	auth := "http://private.test/__boatyard/access/" + c.Service.ID + "/auth"
 	if code, body, _ := visit(t, jar, "POST", auth, url.Values{"password": {"wrong"}, "return": {"/"}}); code < 400 || strings.Contains(body, page) {
 		t.Errorf("a wrong password: %d", code)
 	}
@@ -156,12 +156,12 @@ func TestE2EProtectedDomain(t *testing.T) {
 	if r := uptime.Ask(ctx, probe); !r.OK || r.Status != 302 {
 		t.Errorf("without its cookie the check sees the sign-in redirect: %+v", r)
 	}
-	probe.Cookie = &http.Cookie{Name: "passify_probe", Value: d.srv.ProbeToken(ctx, c.Service.ID, probe.Host)}
+	probe.Cookie = &http.Cookie{Name: "boatyard_probe", Value: d.srv.ProbeToken(ctx, c.Service.ID, probe.Host)}
 	probe.Status = 200
 	if r := uptime.Ask(ctx, probe); !r.OK {
 		t.Errorf("probe: %+v", r)
 	}
-	name := docker(t, "ps", "-q", "--filter", "label=dev.passify.service="+c.Service.ID)
+	name := docker(t, "ps", "-q", "--filter", "label=dev.boatyard.service="+c.Service.ID)
 	docker(t, "stop", name)
 	if r := uptime.Ask(ctx, probe); r.OK || r.Status < 500 {
 		t.Errorf("probe of a stopped container: %+v", r)

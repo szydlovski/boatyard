@@ -42,7 +42,7 @@ import (
 // down that the way is back: the two sides never take turns.
 
 // LabelUpgrade marks the containers a database upgrade starts for itself.
-const LabelUpgrade = "dev.passify.upgrade"
+const LabelUpgrade = "dev.boatyard.upgrade"
 
 // dbUpgrade is an upgrade that is not finished.
 type dbUpgrade struct {

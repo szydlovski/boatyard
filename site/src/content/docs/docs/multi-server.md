@@ -52,12 +52,12 @@ If the link drops in the middle of a deploy, the deploy fails. When the server a
 
 ## The mesh
 
-The mesh is `10.209.0.0/16` on interface `passify0`, using the kernel's WireGuard when there is one and WireGuard built into boatyard-server otherwise.
+The mesh is `10.209.0.0/16` on interface `boatyard0`, using the kernel's WireGuard when there is one and WireGuard built into boatyard-server otherwise.
 
 - Each server's **Mesh** card sets its UDP port (default 51820) and the `host:port` others send to over IPv4 and IPv6. Empty ones are detected.
 - **Behind NAT**, enter the public address and the forwarded UDP port. One reachable side is enough: a server behind NAT calls out and keeps the tunnel open. Servers with IPv6 talk over IPv6.
 - **Behind the same NAT** (say, two VMs on one PC or servers in one office), servers send to each other's private LAN address instead of the shared public one, which most routers don't loop back inside. Boatyard spots this when an agent's reports come from the main server's own public address.
-- Where iptables is present, Boatyard adds `INPUT` rules for the WireGuard port and for traffic on `passify0`, so a default-deny firewall such as ufw doesn't cut the mesh. A cloud provider's firewall still needs the UDP port opened by hand.
+- Where iptables is present, Boatyard adds `INPUT` rules for the WireGuard port and for traffic on `boatyard0`, so a default-deny firewall such as ufw doesn't cut the mesh. A cloud provider's firewall still needs the UDP port opened by hand.
 - The agent's control API listens only on its mesh address and needs a key only the main server has.
 - `BOATYARD_MESH=off` turns it all off.
 

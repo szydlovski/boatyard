@@ -33,7 +33,7 @@ type DiskUse struct {
 	Containers DiskContainers `json:"containers"`
 	// Boatyard is its own folder: only on the main server, and only when it
 	// is on this disk.
-	Boatyard *DiskFolder `json:"passify,omitempty"`
+	Boatyard *DiskFolder `json:"boatyard,omitempty"`
 	// Other is the rest: the system, other programs, and on other servers
 	// also container logs.
 	Other int64 `json:"other"`

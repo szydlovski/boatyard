@@ -103,7 +103,7 @@ func diskFull(l *lab) error {
 	if _, err := l.Fleet("stop", "main"); err != nil {
 		return err
 	}
-	if _, err := l.Sh("main", `mv /data /data.was && mkdir /data && mount -t tmpfs -o size=60m tmpfs /data && cp -a /data.was/. /data/ && docker rm -f passify-caddy`); err != nil {
+	if _, err := l.Sh("main", `mv /data /data.was && mkdir /data && mount -t tmpfs -o size=60m tmpfs /data && cp -a /data.was/. /data/ && docker rm -f boatyard-caddy`); err != nil {
 		return err
 	}
 	if _, err := l.Fleet("start", "main"); err != nil {
@@ -163,7 +163,7 @@ func diskFull(l *lab) error {
 	}
 	l.serves(when, id, 15*time.Second, l.says("web.faults.test", "here."))
 	l.one(when, id)
-	if out, err := l.Sh("main", "ls /data"); err == nil && !strings.Contains(out, "passify.db") {
+	if out, err := l.Sh("main", "ls /data"); err == nil && !strings.Contains(out, "boatyard.db") {
 		l.problem("%s: the database is gone: %s", when, out)
 	}
 	return nil
@@ -177,7 +177,7 @@ func proxyRemoved(l *lab) error {
 	if err != nil {
 		return err
 	}
-	remove := func() error { l.kills++; _, err := l.Sh("main", "docker rm -f passify-caddy"); return err }
+	remove := func() error { l.kills++; _, err := l.Sh("main", "docker rm -f boatyard-caddy"); return err }
 	if err := remove(); err != nil {
 		return err
 	}

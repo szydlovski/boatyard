@@ -22,7 +22,7 @@ import (
 // exits so systemd starts it. Only agents run by systemd update.
 
 // VersionHeader carries the main server's version on report replies.
-const VersionHeader = "X-Passify-Version"
+const VersionHeader = "X-Boatyard-Version"
 
 // ShouldUpdate: the main server runs a release (x.y.z) other than ours.
 func ShouldUpdate(ours, main string) bool {

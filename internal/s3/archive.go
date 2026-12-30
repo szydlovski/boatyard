@@ -21,8 +21,8 @@ import (
 const (
 	manifestName  = "bucket.json"
 	objectsDir    = "objects/"
-	recordKey     = "PASSIFY.key"
-	recordHeaders = "PASSIFY.headers"
+	recordKey     = "BOATYARD.key"
+	recordHeaders = "BOATYARD.headers"
 )
 
 type manifest struct {
@@ -161,12 +161,21 @@ func each(r io.Reader, fn func(key string, h http.Header, body io.Reader, size i
 		if err != nil {
 			return n, err
 		}
-		key, err := url.QueryUnescape(h.PAXRecords[recordKey])
+		var rawKey, rawHeaders string
+		for k, v := range h.PAXRecords { // whatever the program was called then
+			switch _, what, _ := strings.Cut(k, "."); what {
+			case "key":
+				rawKey = v
+			case "headers":
+				rawHeaders = v
+			}
+		}
+		key, err := url.QueryUnescape(rawKey)
 		if err != nil || key == "" {
 			return n, fmt.Errorf("the backup is damaged: %s has no key", h.Name)
 		}
 		hs := http.Header{}
-		if err := json.Unmarshal([]byte(h.PAXRecords[recordHeaders]), &hs); err != nil {
+		if err := json.Unmarshal([]byte(rawHeaders), &hs); err != nil {
 			return n, fmt.Errorf("the backup is damaged: %s: %w", h.Name, err)
 		}
 		if err := fn(key, hs, tr, h.Size); err != nil {

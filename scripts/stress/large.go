@@ -54,7 +54,7 @@ func seedLarge(l *lab) error {
 func (l *lab) inside(id, cmd string) (string, error) { return l.insideOn("main", id, cmd) }
 
 func (l *lab) insideOn(box, id, cmd string) (string, error) {
-	out, err := l.Sh(box, `docker exec $(docker ps -q --filter label=dev.passify.service=`+id+` | head -1) sh -c '`+strings.ReplaceAll(cmd, "'", `'\''`)+`' 2>&1`)
+	out, err := l.Sh(box, `docker exec $(docker ps -q --filter label=dev.boatyard.service=`+id+` | head -1) sh -c '`+strings.ReplaceAll(cmd, "'", `'\''`)+`' 2>&1`)
 	return strings.TrimSpace(out), err
 }
 

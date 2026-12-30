@@ -34,9 +34,9 @@ import (
 
 const (
 	// SharedStorageName is the shared storage server's container.
-	SharedStorageName    = "passify-storage"
-	sharedStorageNetwork = "passify-storage"
-	sharedStorageVolume  = "passify_storage_data"
+	SharedStorageName    = "boatyard-storage"
+	sharedStorageNetwork = "boatyard-storage"
+	sharedStorageVolume  = "boatyard_storage_data"
 	sharedStorageSecret  = "shared_storage_secret"
 	// SharedStorageMeshID holds its address in the mesh, in place of a
 	// service id.
@@ -77,7 +77,7 @@ func (e *Engine) ensureSharedStorage(ctx context.Context, rep *ops.Reporter) err
 		}
 		addr := e.storageAddr(ctx)
 		if !addr.IsValid() {
-			return errors.New("the shared storage server lost its network; remove the container passify-storage (the files are in a volume) and deploy again")
+			return errors.New("the shared storage server lost its network; remove the container boatyard-storage (the files are in a volume) and deploy again")
 		}
 		rep.Logf("starting the shared storage server")
 		return start(SharedStorageName, addr)
@@ -398,7 +398,7 @@ const bucketConns = 4
 // with a key of its own that done deletes: the service's may be closed.
 func (e *Engine) openBucket(ctx context.Context, ctr string, b *spec.Bucket) (*s3.Client, func(), error) {
 	key, sec := "GK"+secret.Hex(12), secret.Hex(32)
-	if _, err := e.garage(ctx, ctr, "key", "import", "--yes", "-n", "passify-tmp", key, sec); err != nil {
+	if _, err := e.garage(ctx, ctr, "key", "import", "--yes", "-n", "boatyard-tmp", key, sec); err != nil {
 		return nil, nil, err
 	}
 	t := &http.Transport{MaxConnsPerHost: bucketConns, ResponseHeaderTimeout: 2 * time.Minute, MaxIdleConnsPerHost: bucketConns, DisableCompression: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -449,7 +449,7 @@ func (e *Engine) dialContainer(ctx context.Context, ctr string, port int) (net.C
 		cancel()
 		return nil, err
 	}
-	name := "passify-pipe-" + strings.ToLower(secret.Hex(6))
+	name := "boatyard-pipe-" + strings.ToLower(secret.Hex(6))
 	cmd := exec.CommandContext(cctx, "docker", "run", "--rm", "-i", "--log-driver", "none", "--name", name, "--label", LabelManaged+"=true",
 		"--network", "container:"+ctr, volumeHelperImage, "nc", "127.0.0.1", fmt.Sprint(port))
 	cmd.Env = cliEnvOf(cctx)

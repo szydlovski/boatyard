@@ -27,7 +27,7 @@ func garageConfig(b *spec.Bucket) string {
 
 // webAddr is the address public files are served on: they need no key.
 func storageConfig(secretKey, region, webAddr string) string {
-	sum := sha256.Sum256([]byte("passify garage rpc " + secretKey))
+	sum := sha256.Sum256([]byte("boatyard garage rpc " + secretKey))
 	return fmt.Sprintf(`metadata_dir = "%[1]s/meta"
 data_dir = "%[1]s/data"
 db_engine = "sqlite"
@@ -39,7 +39,7 @@ rpc_secret = "%[2]s"
 [s3_api]
 s3_region = "%[3]s"
 api_bind_addr = "0.0.0.0:%[4]d"
-root_domain = ".s3.passify.internal"
+root_domain = ".s3.boatyard.internal"
 
 [s3_web]
 bind_addr = "%[6]s:%[5]d"
@@ -49,7 +49,7 @@ index = "index.html"
 }
 
 // bucketWebRoot follows a bucket's name in the host its files answer to.
-const bucketWebRoot = ".web.passify.internal"
+const bucketWebRoot = ".web.boatyard.internal"
 
 // garage runs the Garage CLI in the server's container.
 func (e *Engine) garage(ctx context.Context, ctr string, args ...string) (string, error) {
@@ -127,7 +127,7 @@ func (e *Engine) storageReady(ctx context.Context, rep *ops.Reporter, ctr string
 func (e *Engine) setupOne(ctx context.Context, rep *ops.Reporter, s store.Service, ctr string, sp *spec.Service) error {
 	b := sp.Bucket
 	if _, err := e.garage(ctx, ctr, "key", "info", b.AccessKey); err != nil {
-		if _, err := e.garage(ctx, ctr, "key", "import", "--yes", "-n", "passify", b.AccessKey, b.SecretKey); err != nil {
+		if _, err := e.garage(ctx, ctr, "key", "import", "--yes", "-n", "boatyard", b.AccessKey, b.SecretKey); err != nil {
 			return err
 		}
 		rep.Logf("access key %s created", b.AccessKey)

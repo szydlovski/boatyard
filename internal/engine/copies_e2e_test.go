@@ -103,7 +103,7 @@ func TestE2EUpgradeNotRecorded(t *testing.T) {
 	b := openBench(t, dir, "notrecorded")
 	s := b.deploy("db", pgService("app", "16-alpine", ""))
 	d := s.Spec.Database
-	raw, err := sql.Open("sqlite", filepath.Join(dir, "passify.db"))
+	raw, err := sql.Open("sqlite", filepath.Join(dir, "boatyard.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

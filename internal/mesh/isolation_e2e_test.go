@@ -72,7 +72,7 @@ func TestE2EMeshRelayIsolation(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// This server's side of the mesh: its node address and one service
-	// address (on a veth here; the real ones are on passify0).
+	// address (on a veth here; the real ones are on boatyard0).
 	const ifc = "pfytest0"
 	node, svc := NodeAddr(249).String(), ServiceAddr(249, 5).String()
 	_ = exec.Command("ip", "link", "del", ifc).Run()

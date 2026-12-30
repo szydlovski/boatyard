@@ -18,9 +18,6 @@
 #   boatyard.service               runs it, restarts it when it exits
 #   boatyard-rollback.service      puts boatyard-server.prev back if a new version
 #                                 keeps failing to start
-# A server that was set up while Boatyard was called Passify keeps its paths and
-# service names (/opt/passify, /etc/passify/passify.env, passify.service, …),
-# and PASSIFY_* settings go on working.
 # Docker Engine is installed from Docker's apt repository when missing.
 #
 # Another server for an existing Boatyard (Servers → Add server prints this):
@@ -29,12 +26,6 @@
 # boatyard-agent.service, which reports to it and joins its WireGuard mesh,
 # so services can run here. Agents update themselves to follow it.
 set -euo pipefail
-
-# Settings under their old name count too.
-for v in VERSION REPO LISTEN HTTP_PORT HTTPS_PORT GITHUB_TOKEN; do
-  new="BOATYARD_$v" old="PASSIFY_$v"
-  if [ -z "${!new:-}" ] && [ -n "${!old:-}" ]; then printf -v "$new" %s "${!old}"; fi
-done
 
 AGENT=""
 OLDER=""
@@ -63,7 +54,11 @@ done
 LISTEN_DEFAULT="${BOATYARD_LISTEN:-127.0.0.1:7171}"
 # SVC is the service, its folder and its settings; BIN the program.
 SVC=boatyard BIN=boatyard-server
-if [ -e /opt/passify/passifyd ] && [ ! -e /opt/boatyard/boatyard-server ]; then SVC=passify BIN=passifyd; fi
+if [ -e /opt/passify/passifyd ]; then
+  echo "This server was set up before the name Boatyard. Update it from its panel, or with" >&2
+  echo "boatyard update: that moves it over. This script upgrades it from then on." >&2
+  exit 1
+fi
 DIR=/opt/$SVC
 ENV_FILE=/etc/$SVC/$SVC.env
 
@@ -96,7 +91,7 @@ MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo
 FREE_GB=$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')
 [ "${FREE_GB:-0}" -lt 10 ] && echo "⚠ ${FREE_GB} GB free on /: images and backups need room. 20 GB or more is comfortable." >&2
 if [ -z "$AGENT" ] && command -v ss >/dev/null 2>&1; then
-  BUSY="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v -e docker-proxy -e boatyard -e passify || true)"
+  BUSY="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v -e docker-proxy -e boatyard || true)"
   if [ -n "$BUSY" ]; then
     echo "⚠ Something else listens on port 80 or 443; Boatyard's proxy needs them:" >&2
     echo "$BUSY" | sed 's/^/    /' >&2
@@ -108,7 +103,7 @@ fi
 HTTP_PORT="${BOATYARD_HTTP_PORT:-80}" HTTPS_PORT="${BOATYARD_HTTPS_PORT:-443}"
 if [ -z "$AGENT" ] && [ ! -f "$ENV_FILE" ] && command -v docker >/dev/null 2>&1; then
   for p in "$HTTP_PORT" "$HTTPS_PORT"; do
-    TAKEN="$(docker ps --filter "publish=$p" --format '{{.Names}}' 2>/dev/null | grep -v '^passify-caddy$' | head -1 || true)"
+    TAKEN="$(docker ps --filter "publish=$p" --format '{{.Names}}' 2>/dev/null | grep -v '^boatyard-caddy$' | head -1 || true)"
     if [ -n "$TAKEN" ]; then
       echo "The container $TAKEN already has port $p, which Boatyard's proxy needs." >&2
       echo "Stop it, or install next to it on other ports by setting BOATYARD_HTTP_PORT and BOATYARD_HTTPS_PORT." >&2
@@ -176,7 +171,6 @@ case "$SRC" in
       echo "▸ Downloading boatyard-server ($ARCH) from $AGENT_SERVER"
       curl -fsSL -H "Authorization: Bearer $AGENT_TOKEN" "$AGENT_SERVER/api/v1/agent/binary?arch=$ARCH" -o "$TMP"
     else
-      # Every release carries the same program under both names.
       ASSET="$BIN-linux-$ARCH"
       echo "▸ Downloading $ASSET ($VERSION) from github.com/$REPO"
       fetch "$ASSET" "$TMP"
@@ -197,8 +191,11 @@ if [ -f "$DIR/$BIN" ]; then
   if [ -z "$AGENT$OLDER" ] && [ "$OLD_N" != "$NEW_N" ] && [[ "$OLD_N$NEW_N" =~ ^[0-9]+\.[0-9]+\.[0-9.]+$ ]] &&
      [ "$(printf '%s\n%s\n' "$OLD_N" "$NEW_N" | sort -V | head -n 1)" = "$NEW_N" ]; then
     echo "Boatyard $OLD_VERSION is installed, and $NEW_VERSION is older. It ignores settings it doesn't" >&2
-    echo "know: before 2.0.0, domains with a password, a sign-in or an address list are open" >&2
-    echo "to everyone. To install it anyway, add --older." >&2
+    echo "know. To install it anyway, add --older." >&2
+    exit 1
+  fi
+  if [ -z "$AGENT" ] && [[ "$NEW_N" =~ ^[0-9]+\.[0-9]+\.[0-9.]+$ ]] && [ "$(printf '%s\n2.8.0\n' "$NEW_N" | sort -V | head -n 1)" != 2.8.0 ]; then
+    echo "Boatyard $NEW_VERSION can't read this server's data: 2.8.0 is the oldest version it can go back to." >&2
     exit 1
   fi
   # Run again while an update is still failing to start: $BIN.prev is the
@@ -277,7 +274,7 @@ BOATYARD_HTTPS_PORT=$HTTPS_PORT
 #BOATYARD_ACME_EMAIL=
 CONF
   chmod 0600 "$ENV_FILE"
-elif grep -qE '^(BOATYARD|PASSIFY)_LISTEN=0\.0\.0\.0' "$ENV_FILE"; then
+elif grep -qE '^BOATYARD_LISTEN=0\.0\.0\.0' "$ENV_FILE"; then
   echo "⚠ $ENV_FILE has BOATYARD_LISTEN=0.0.0.0: the panel is open over plain HTTP." >&2
   echo "  On an internet-facing server set BOATYARD_LISTEN=127.0.0.1:7171 and use" >&2
   echo "  an SSH tunnel or the panel's HTTPS domain." >&2
@@ -341,7 +338,7 @@ systemctl --no-pager --lines=0 status $SVC.service | head -3 || true
 # Docker's bridge (172.17.0.1) first.
 IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}' || true)"
 [ -n "$IP" ] || IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-LISTEN="$(sed -nE 's/^(BOATYARD|PASSIFY)_LISTEN=//p' "$ENV_FILE" | tail -1)"
+LISTEN="$(sed -nE 's/^BOATYARD_LISTEN=//p' "$ENV_FILE" | tail -1)"
 echo
 echo "Boatyard $("$DIR/$BIN" --version) is running."
 case "$LISTEN" in

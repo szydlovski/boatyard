@@ -557,7 +557,7 @@ func (f *Fleet) Probe(ctx context.Context, serverID, u string) (int, error) {
 		Code  int    `json:"code"`
 		Error string `json:"error"`
 	}
-	if err := f.call(ctx, s, "GET", "/passify/probe?url="+url.QueryEscape(u), nil, &res); err != nil {
+	if err := f.call(ctx, s, "GET", "/boatyard/probe?url="+url.QueryEscape(u), nil, &res); err != nil {
 		return 0, err
 	}
 	if res.Error != "" {
@@ -613,7 +613,7 @@ func (f *Fleet) push(ctx context.Context, serverID string) error {
 	if err != nil {
 		return err
 	}
-	if err := f.call(ctx, s, "PUT", "/passify/state", map[string]any{"addrs": want.Addrs, "relays": want.Relays, "egress": want.Egress}, nil); err != nil {
+	if err := f.call(ctx, s, "PUT", "/boatyard/state", map[string]any{"addrs": want.Addrs, "relays": want.Relays, "egress": want.Egress}, nil); err != nil {
 		return err
 	}
 	f.mu.Lock()

@@ -37,7 +37,7 @@ func killMove(l *lab) error {
 		if err != nil {
 			return "", err
 		}
-		out, err := l.Sh(box, `c=$(docker ps -q --filter label=dev.passify.service=`+id+` | head -1); [ -n "$c" ] || { echo "nothing runs on `+box+`"; exit 1; }; docker exec "$c" sh -c '`+cmd+`' 2>&1`)
+		out, err := l.Sh(box, `c=$(docker ps -q --filter label=dev.boatyard.service=`+id+` | head -1); [ -n "$c" ] || { echo "nothing runs on `+box+`"; exit 1; }; docker exec "$c" sh -c '`+cmd+`' 2>&1`)
 		return strings.TrimSpace(out), err
 	}
 	sql := func(q string) string { return `psql -tA -h 127.0.0.1 -U app -d app -c "` + q + `"` }
@@ -56,7 +56,7 @@ func killMove(l *lab) error {
 		volumes := func() (int, error) {
 			all := 0
 			for _, box := range []string{"main", "node2"} {
-				out, err := l.Sh(box, "docker volume ls -q --filter name="+strings.ToLower(id)+"; docker volume ls -q --filter label=dev.passify.service="+id)
+				out, err := l.Sh(box, "docker volume ls -q --filter name="+strings.ToLower(id)+"; docker volume ls -q --filter label=dev.boatyard.service="+id)
 				if err != nil {
 					return 0, err
 				}
@@ -110,7 +110,7 @@ func killMove(l *lab) error {
 			if err := within(90*time.Second, func() error {
 				ran := ""
 				for _, box := range []string{"main", "node2"} {
-					out, err := l.Sh(box, "docker ps -a --format '{{.Names}}' --filter label=dev.passify.service="+id)
+					out, err := l.Sh(box, "docker ps -a --format '{{.Names}}' --filter label=dev.boatyard.service="+id)
 					if err != nil {
 						return err
 					}

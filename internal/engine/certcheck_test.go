@@ -25,7 +25,7 @@ func TestServedCertificate(t *testing.T) {
 	}
 	crt := &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: k}
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{GetCertificate: func(h *tls.ClientHelloInfo) (*tls.Certificate, error) {
-		if h.ServerName == "a.test" || h.ServerName == "passify-check.w.test" {
+		if h.ServerName == "a.test" || h.ServerName == "boatyard-check.w.test" {
 			return crt, nil
 		}
 		return nil, errors.New("none")

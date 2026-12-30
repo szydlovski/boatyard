@@ -145,7 +145,7 @@ func TestE2EStackGoesBack(t *testing.T) {
 			t.Errorf("%s: %d containers, want 2", what, len(ids))
 		}
 		for _, c := range []string{db, web} {
-			if got := docker(t, "inspect", "-f", "{{.State.Status}} "+`{{index .Config.Labels "dev.passify.revision"}}`, c); got != "running 1" {
+			if got := docker(t, "inspect", "-f", "{{.State.Status}} "+`{{index .Config.Labels "dev.boatyard.revision"}}`, c); got != "running 1" {
 				t.Errorf("%s: %s is %s", what, c, got)
 			}
 		}

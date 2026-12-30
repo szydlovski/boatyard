@@ -74,8 +74,8 @@ volumes:
 		"volumes_from another container": {`services:
   a:
     image: alpine
-    volumes_from: [container:passify-caddy]
-`, "volumes_from container:passify-caddy"},
+    volumes_from: [container:boatyard-caddy]
+`, "volumes_from container:boatyard-caddy"},
 		"secret read from a host file": {`services:
   a:
     image: alpine
@@ -112,7 +112,7 @@ networks:
     networks: [n]
 networks:
   n:
-    name: passify-postgres
+    name: boatyard-postgres
 `, "network n"},
 		"a network on the server's own card": {`services:
   a:

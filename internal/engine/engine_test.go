@@ -29,7 +29,7 @@ func testEngine(t *testing.T, cfg Config) (*Engine, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+	st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,18 +95,18 @@ func TestImagesToRemove(t *testing.T) {
 		return builtImage{Tag: tag, Repo: repo, Created: created}
 	}
 	images := []builtImage{
-		im("passify/a:r1", 1), im("passify/a:r2", 2), im("passify/a:r3", 3), im("passify/a:r4", 4), im("passify/a:r5", 5),
-		im("passify/gone:r1", 1), im("passify/gone:r2", 2),
-		im("passify/b:r1", 1),
+		im("boatyard/a:r1", 1), im("boatyard/a:r2", 2), im("boatyard/a:r3", 3), im("boatyard/a:r4", 4), im("boatyard/a:r5", 5),
+		im("boatyard/gone:r1", 1), im("boatyard/gone:r2", 2),
+		im("boatyard/b:r1", 1),
 	}
-	inUse := map[string]bool{"passify/a:r1": true, "passify/gone:r2": true}
-	owned := map[string]bool{"passify/a": true, "passify/b": true}
+	inUse := map[string]bool{"boatyard/a:r1": true, "boatyard/gone:r2": true}
+	owned := map[string]bool{"boatyard/a": true, "boatyard/b": true}
 	var got []string
 	for _, r := range imagesToRemove(images, inUse, owned, 2) {
 		got = append(got, r.Tag)
 	}
 	// a: keeps r5, r4 (newest) and r1 (running); gone: keeps only what runs.
-	want := "passify/a:r2,passify/a:r3,passify/gone:r1"
+	want := "boatyard/a:r2,boatyard/a:r3,boatyard/gone:r1"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("removing %v, want %s", got, want)
 	}
@@ -117,24 +117,24 @@ func TestImagesToRemove(t *testing.T) {
 func TestImagesToRemoveShipped(t *testing.T) {
 	var images []builtImage
 	for r := 1; r <= 5; r++ {
-		tag := fmt.Sprintf("passify/a:r%d", r)
-		images = append(images, builtImage{Tag: tag, Repo: "passify/a", Created: int64(r)},
-			builtImage{Tag: mesh.Registry + "/" + tag, Repo: "passify/a", Created: int64(r)})
+		tag := fmt.Sprintf("boatyard/a:r%d", r)
+		images = append(images, builtImage{Tag: tag, Repo: "boatyard/a", Created: int64(r)},
+			builtImage{Tag: mesh.Registry + "/" + tag, Repo: "boatyard/a", Created: int64(r)})
 	}
 	var got []string
-	for _, r := range imagesToRemove(images, map[string]bool{mesh.Registry + "/passify/a:r5": true}, map[string]bool{"passify/a": true}, 2) {
+	for _, r := range imagesToRemove(images, map[string]bool{mesh.Registry + "/boatyard/a:r5": true}, map[string]bool{"boatyard/a": true}, 2) {
 		got = append(got, strings.TrimPrefix(r.Tag, mesh.Registry+"/"))
 	}
 	sort.Strings(got)
-	if want := "passify/a:r1,passify/a:r1,passify/a:r2,passify/a:r2"; strings.Join(got, ",") != want {
+	if want := "boatyard/a:r1,boatyard/a:r1,boatyard/a:r2,boatyard/a:r2"; strings.Join(got, ",") != want {
 		t.Errorf("removing %v, want %s", got, want)
 	}
 }
 
 func TestTagsToForget(t *testing.T) {
-	got := tagsToForget(map[string][]string{"passify/a": {"r1", "r2"}, "passify/gone": {"r1"}, "other/x": {"v1"}},
-		map[string]bool{"passify/a:r2": true})
-	if want := "passify/a/_manifests/tags/r1,passify/gone/_manifests/tags/r1"; strings.Join(got, ",") != want {
+	got := tagsToForget(map[string][]string{"boatyard/a": {"r1", "r2"}, "boatyard/gone": {"r1"}, "other/x": {"v1"}},
+		map[string]bool{"boatyard/a:r2": true})
+	if want := "boatyard/a/_manifests/tags/r1,boatyard/gone/_manifests/tags/r1"; strings.Join(got, ",") != want {
 		t.Errorf("forgetting %v, want %s", got, want)
 	}
 }
@@ -246,7 +246,7 @@ func TestWriteAndPruneFiles(t *testing.T) {
 
 func TestSmallHelpers(t *testing.T) {
 	s := store.Service{Project: "Pipe Ville", Environment: "dev", Name: "crm_api"}
-	if got := imageRepo(s); got != "passify/pipe-ville-dev-crm-api" {
+	if got := imageRepo(s); got != "boatyard/pipe-ville-dev-crm-api" {
 		t.Errorf("imageRepo %q", got)
 	}
 	for _, ok := range []string{"app", "crm_db", "A1", "x-y"} {

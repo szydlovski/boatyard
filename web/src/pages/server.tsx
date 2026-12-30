@@ -100,9 +100,9 @@ function BoatyardCard() {
         <div><dt>Version</dt><dd className="mono">{i.version}</dd></div>
         <div><dt>Running since</dt><dd>{ago(i.startedAt)}</dd></div>
         <div><dt>Platform</dt><dd className="mono">{i.os}/{i.arch}{i.systemd ? " · systemd" : ""}</dd></div>
-        <div><dt>Proxy</dt><dd>Caddy <span className="muted">(passify-caddy)</span></dd></div>
+        <div><dt>Proxy</dt><dd>Caddy <span className="muted">(boatyard-caddy)</span></dd></div>
         <div><dt>Cloudflare Tunnel</dt><dd>{tunnel.data?.enabled
-          ? <>{tunnel.data.status ?? "unknown"} · <span className="muted">passify-cloudflared</span></>
+          ? <>{tunnel.data.status ?? "unknown"} · <span className="muted">boatyard-cloudflared</span></>
           : <Link to="/settings/network">off</Link>}</dd></div>
       </dl>
     </div>

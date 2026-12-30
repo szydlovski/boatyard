@@ -79,6 +79,15 @@ func TestInstallOlderOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// Not even when asked: it would come up without any of the server's data.
+func TestTooOldIsRefused(t *testing.T) {
+	for ver, refused := range map[string]bool{"2.7.0": true, "1.6.4": true, "2.8.0": false, "3.0.0": false, "dev": false, "2.8.0-try.ab12": false} {
+		if err := tooOld(ver); isCode(err, "too_old") != refused {
+			t.Errorf("%s: %v", ver, err)
+		}
+	}
+}
+
 // The request itself carries the yes.
 func TestUpdateAsksBeforeOlder(t *testing.T) {
 	defer func(old func() (bool, string)) { selfUpdatable = old }(selfUpdatable)

@@ -3,8 +3,8 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
-const hiddenKey = "passify.onboarding.hidden";
-export const keySavedKey = "passify.keySaved";
+const hiddenKey = "boatyard.onboarding.hidden";
+export const keySavedKey = "boatyard.keySaved";
 
 // Marks the backup key as copied off the server, for the first-run checklist.
 export function markKeySaved() {

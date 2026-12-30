@@ -30,7 +30,7 @@ func agentCLI(args []string) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
 	server := fs.String("server", os.Getenv("BOATYARD_SERVER"), "URL of the main Boatyard")
 	token := fs.String("token", os.Getenv("BOATYARD_AGENT_TOKEN"), "agent token (pfs_…)")
-	dataDir := fs.String("data", envOr("BOATYARD_AGENT_DATA", oldname.Path("/opt/boatyard/agent", "/opt/passify/agent")), "where the agent keeps its WireGuard key and mesh state")
+	dataDir := fs.String("data", envOr("BOATYARD_AGENT_DATA", oldname.Path("/opt/boatyard/agent", "/opt/boatyard/agent")), "where the agent keeps its WireGuard key and mesh state")
 	noMesh := fs.Bool("no-mesh", false, "only report metrics; don't join the mesh")
 	fs.Usage = func() { os.Stderr.WriteString(agentUsage + "\n") }
 	if err := fs.Parse(args); err != nil {

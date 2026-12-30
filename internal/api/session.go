@@ -23,7 +23,7 @@ import (
 // as a Bearer. The token stays the way in when the provider itself is down.
 
 const (
-	sessionCookie = "passify_session"
+	sessionCookie = "boatyard_session"
 	sessionTTL    = 30 * 24 * time.Hour
 	// oidcSessionTTL: a provider session carries the role its groups gave
 	// at sign-in, so it is asked again daily. Signing in again is one
@@ -61,7 +61,7 @@ type sessionStore interface {
 // signed values (the OIDC flow cookie).
 func (s *Server) sessionKey() []byte {
 	m := hmac.New(sha256.New, []byte(s.token))
-	m.Write([]byte("passify session v1"))
+	m.Write([]byte("boatyard session v1"))
 	return m.Sum(nil)
 }
 
@@ -69,7 +69,7 @@ func (s *Server) sessionKey() []byte {
 // token stop working when it is rotated.
 func (s *Server) tokenFP() string {
 	m := hmac.New(sha256.New, []byte(s.token))
-	m.Write([]byte("passify session fingerprint"))
+	m.Write([]byte("boatyard session fingerprint"))
 	return hex.EncodeToString(m.Sum(nil))[:16]
 }
 

@@ -16,7 +16,7 @@ import (
 
 // TestLinkLifecycle brings the real interface up, configures it twice and
 // removes it. It changes the machine's network, so it runs only when asked
-// (BOATYARD_E2E_NET=1), as root, with no passify0 already there: in a
+// (BOATYARD_E2E_NET=1), as root, with no boatyard0 already there: in a
 // throwaway network namespace, e.g.
 //
 //	go test -c -o /tmp/mesh.test ./internal/mesh/ &&

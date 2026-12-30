@@ -152,7 +152,7 @@ var pingClient = &http.Client{Transport: &http.Transport{DisableKeepAlives: true
 func ping(ctx context.Context, s store.RemoteServer) error {
 	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, controlURL(s.MeshIndex)+"/passify/ping", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, controlURL(s.MeshIndex)+"/boatyard/ping", nil)
 	if err != nil {
 		return err
 	}

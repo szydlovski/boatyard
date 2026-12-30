@@ -477,7 +477,7 @@ func TestForcedRestore(t *testing.T) {
 	}
 	b, _ := os.ReadFile(filepath.Join(e.m.runDir(System, run.ID), "data.tar.gz.pfyb"))
 	dest := t.TempDir()
-	for name, text := range map[string]string{"passify.db": "working", "passify.db-wal": "log", "zz-site": "old", "mine": "mine"} {
+	for name, text := range map[string]string{"boatyard.db": "working", "boatyard.db-wal": "log", "zz-site": "old", "mine": "mine"} {
 		os.WriteFile(filepath.Join(dest, name), []byte(text), 0o600)
 	}
 	read := func(name string) string { b, _ := os.ReadFile(filepath.Join(dest, name)); return string(b) }
@@ -490,13 +490,13 @@ func TestForcedRestore(t *testing.T) {
 	}
 	bad := bytes.Clone(b)
 	bad[len(bad)-40] ^= 1
-	if err := restore(bad); err == nil || read("passify.db") != "working" || read("passify.db-wal") != "log" || read("zz-site") != "old" {
-		t.Errorf("a damaged archive: %v, db is now %d bytes", err, len(read("passify.db")))
+	if err := restore(bad); err == nil || read("boatyard.db") != "working" || read("boatyard.db-wal") != "log" || read("zz-site") != "old" {
+		t.Errorf("a damaged archive: %v, db is now %d bytes", err, len(read("boatyard.db")))
 	}
 	if err := restore(b); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.CheckFile(context.Background(), filepath.Join(dest, "passify.db")); err != nil || read("passify.db-wal") == "log" || read("zz-site") != string(big) || read("mine") != "mine" {
+	if err := store.CheckFile(context.Background(), filepath.Join(dest, "boatyard.db")); err != nil || read("boatyard.db-wal") == "log" || read("zz-site") != string(big) || read("mine") != "mine" {
 		t.Errorf("a good archive: %v", err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(dest, "backups", ".snap-*")); len(left) > 0 {

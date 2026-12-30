@@ -58,7 +58,7 @@ export function useUnsaved(dirty: boolean) {
 // has: load the new panel, once.
 export function reloadOnMissingPart() {
   window.addEventListener("vite:preloadError", () => {
-    const key = "passify.reloaded";
+    const key = "boatyard.reloaded";
     try {
       // Only what someone asked to see is worth a reload.
       if (fetching || unsaved.size || Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 30_000) return;

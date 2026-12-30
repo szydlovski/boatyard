@@ -11,6 +11,17 @@ import (
 	"boatyard/internal/store"
 )
 
+// oldest is the first version that finds a server's data where it is now. An
+// older one would start empty next to it.
+const oldest = "2.8.0"
+
+func tooOld(ver string) error {
+	if !changelog.Newer(oldest, ver) {
+		return nil
+	}
+	return errf(409, "too_old", "restore a backup on a server with that version instead", "%s can't read this server's data: %s is the oldest version it can go back to", ver, oldest)
+}
+
 // refuseOlder stops the installation of a version older than the running one
 // until the person says yes. An older version ignores settings it doesn't
 // know, and for some of them that means a site that was closed is open.

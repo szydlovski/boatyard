@@ -14,7 +14,7 @@ func TestHandlerPanicFailsOnlyItsRequest(t *testing.T) {
 		}
 		panic("boom")
 	})}
-	req, _ := http.NewRequest("GET", "http://passify.internal/early", nil)
+	req, _ := http.NewRequest("GET", "http://boatyard.internal/early", nil)
 	res, err := tr.RoundTrip(req)
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestHandlerPanicFailsOnlyItsRequest(t *testing.T) {
 	if res.StatusCode != http.StatusInternalServerError {
 		t.Errorf("a panic before the answer gives %d, want 500", res.StatusCode)
 	}
-	req, _ = http.NewRequest("GET", "http://passify.internal/midway", nil)
+	req, _ = http.NewRequest("GET", "http://boatyard.internal/midway", nil)
 	if res, err = tr.RoundTrip(req); err != nil {
 		t.Fatal(err)
 	}

@@ -60,7 +60,7 @@ func servedCertificate(ctx context.Context, addr, host string) (ServedCertificat
 	defer conn.Close()
 	name := host
 	if rest, ok := strings.CutPrefix(host, "*."); ok {
-		name = "passify-check." + rest
+		name = "boatyard-check." + rest
 	}
 	// Only the dates matter here: a certificate browsers don't trust is
 	// what the uptime check reports.

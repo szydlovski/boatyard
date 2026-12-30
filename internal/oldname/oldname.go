@@ -1,15 +1,13 @@
-// Package oldname keeps what was set up while Boatyard was still called
-// Passify working: variables, folders and files under the old name are read
-// wherever the new one is missing. New things only get the new name.
-//
-// Names nobody types keep the old spelling for good, because running servers
-// depend on them: the dev.passify.* container labels, volumes, networks and
-// container names, the database file, DNS and backup markers, cookies and the
-// X-Passify-* headers.
+// Package oldname takes over what was set up while Boatyard was still called
+// Passify: Move gives a server the new name once, and variables and files that
+// people wrote are read under the old name where the new one is missing. It
+// goes once every server has moved.
 package oldname
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -37,4 +35,13 @@ func Path(path, old string) string {
 		return old
 	}
 	return path
+}
+
+// Unmoved says why a server can't start on data that Move left where it was,
+// such as a folder of its own choosing. It would come up empty otherwise.
+func Unmoved(data string) error {
+	if exists(filepath.Join(data, "passify.db")) && !exists(filepath.Join(data, "boatyard.db")) {
+		return fmt.Errorf("%s holds a server from before the name Boatyard that this version can't move: only one installed in %s is", data, oldDir)
+	}
+	return nil
 }

@@ -20,7 +20,7 @@ func open(t *testing.T) (*Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := Open(filepath.Join(dir, "passify.db"), box)
+	st, err := Open(filepath.Join(dir, "boatyard.db"), box)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestServiceRevisionsAndSealedSpecs(t *testing.T) {
 	}
 
 	// Specs are sealed at rest: the raw database never holds the value.
-	raw, _ := sql.Open("sqlite", "file:"+filepath.Join(dir, "passify.db")+"?mode=ro")
+	raw, _ := sql.Open("sqlite", "file:"+filepath.Join(dir, "boatyard.db")+"?mode=ro")
 	defer raw.Close()
 	var sealed string
 	if err := raw.QueryRow(`SELECT sealed FROM service_specs WHERE service_id=?`, s.ID).Scan(&sealed); err != nil {

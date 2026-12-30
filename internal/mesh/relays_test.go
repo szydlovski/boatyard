@@ -118,7 +118,7 @@ func TestProbe(t *testing.T) {
 	api := httptest.NewServer(c)
 	defer api.Close()
 	get := func(u string) map[string]any {
-		req, _ := http.NewRequest("GET", api.URL+"/passify/probe?url="+u, nil)
+		req, _ := http.NewRequest("GET", api.URL+"/boatyard/probe?url="+u, nil)
 		req.Header.Set("Authorization", "Bearer pfc_k")
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -142,7 +142,7 @@ func TestControlStateApplyFails(t *testing.T) {
 	ts := httptest.NewServer(c)
 	defer ts.Close()
 	for body, want := range map[string]int{`{"addrs":[]}`: 500, `not json`: 400} {
-		req, _ := http.NewRequest("PUT", ts.URL+"/passify/state", strings.NewReader(body))
+		req, _ := http.NewRequest("PUT", ts.URL+"/boatyard/state", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer pfc_k")
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {

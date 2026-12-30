@@ -32,8 +32,8 @@ type SaveOld func(ctx context.Context, dump func(io.Writer) error) (open func() 
 
 // The databases a restore works with, next to the real one.
 const (
-	replaceNew = "__passify_new"
-	replaceOld = "__passify_old"
+	replaceNew = "__boatyard_new"
+	replaceOld = "__boatyard_old"
 )
 
 func besideName(db, suffix string) string {

@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	TunnelName        = "passify-cloudflared"
+	TunnelName        = "boatyard-cloudflared"
 	CloudflaredImage  = "cloudflare/cloudflared:latest"
-	labelTunnelDigest = "dev.passify.tunnel"
+	labelTunnelDigest = "dev.boatyard.tunnel"
 )
 
 // TunnelOrigin is where cloudflared sends traffic: Caddy's HTTP port.

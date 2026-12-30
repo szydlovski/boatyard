@@ -128,7 +128,7 @@ func (e *Engine) buildImage(ctx context.Context, rep *ops.Reporter, dir, tag str
 		env = append(env, k+"="+b.Args[k])
 	}
 	for i, k := range sortedKeys(b.Secrets) {
-		v := fmt.Sprintf("PASSIFY_BUILD_SECRET_%d", i)
+		v := fmt.Sprintf("BOATYARD_BUILD_SECRET_%d", i)
 		args = append(args, "--secret", "id="+k+",env="+v)
 		env = append(env, v+"="+b.Secrets[k])
 	}

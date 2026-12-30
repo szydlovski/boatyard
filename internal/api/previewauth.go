@@ -15,20 +15,20 @@ import (
 )
 
 // Previews sit behind protection and wake on demand, both through
-// boatyard-server: the proxy asks /__passify/check on the preview's own host
+// boatyard-server: the proxy asks /__boatyard/check on the preview's own host
 // before every request (forward auth, see gate.go), and sends a sleeping
 // preview's traffic to boatyard-server, which starts it and shows a short "waking
 // up" page.
 
 const (
-	previewCookie = "passify_preview"
+	previewCookie = "boatyard_preview"
 	keyCookieKey  = "previews.cookieKey"
 	previewPath   = gatePath
 )
 
-// PreviewRouteID marks the routes that send /__passify on previews and
+// PreviewRouteID marks the routes that send /__boatyard on previews and
 // protected domains to boatyard-server.
-const PreviewRouteID = "passify-preview"
+const PreviewRouteID = "boatyard-preview"
 
 // previewHost is what the routes say about one preview host.
 type previewHost struct {

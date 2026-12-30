@@ -81,13 +81,13 @@ func TestControlNeedsTheKeyAndServesConcurrently(t *testing.T) {
 			t.Errorf("key %q: %d, want 401", key, code)
 		}
 	}
-	if code := do("GET", "/passify/ping", "pfc_k", ""); code != 204 {
+	if code := do("GET", "/boatyard/ping", "pfc_k", ""); code != 204 {
 		t.Errorf("ping: %d", code)
 	}
-	if code := do("PUT", "/passify/state", "pfc_k", `{"addrs":["10.209.1.5"]}`); code != 204 || len(applied) != 1 {
+	if code := do("PUT", "/boatyard/state", "pfc_k", `{"addrs":["10.209.1.5"]}`); code != 204 || len(applied) != 1 {
 		t.Errorf("state: %d %v", code, applied)
 	}
-	if code := do("POST", "/passify/state", "pfc_k", `{}`); code != 400 {
+	if code := do("POST", "/boatyard/state", "pfc_k", `{}`); code != 400 {
 		t.Errorf("state with POST: %d, want 400", code)
 	}
 	// The Docker proxy is built once, even when the first calls race.
@@ -127,7 +127,7 @@ func TestRegistryFrontAndForward(t *testing.T) {
 	fwd := httptest.NewServer(RegistryForward(strings.TrimPrefix(front.URL, "http://"), func() string { return "pfc_k" }))
 	defer fwd.Close()
 
-	res, err := http.Get(fwd.URL + "/v2/passify/app/manifests/latest")
+	res, err := http.Get(fwd.URL + "/v2/boatyard/app/manifests/latest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestRegistryFrontAndForward(t *testing.T) {
 		t.Error("the control key reached the registry")
 	}
 	// Pushes are refused at the front, and so is a missing key.
-	req, _ := http.NewRequest(http.MethodPut, fwd.URL+"/v2/passify/app/manifests/latest", nil)
+	req, _ := http.NewRequest(http.MethodPut, fwd.URL+"/v2/boatyard/app/manifests/latest", nil)
 	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 405 {
 		t.Fatalf("push: %v %v", res.StatusCode, err)
 	}

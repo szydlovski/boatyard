@@ -35,7 +35,7 @@ func (l *lab) pid() (int, error) {
 	}
 	for _, line := range strings.Split(string(out), "\n") {
 		f := strings.Fields(line)
-		if len(f) == 2 && f[1] == "/opt/passify/passifyd" {
+		if len(f) == 2 && f[1] == "/opt/boatyard/boatyard-server" {
 			pid, err := strconv.Atoi(f[0])
 			if err != nil {
 				return 0, err
@@ -55,7 +55,7 @@ func (l *lab) ours(pid int) error {
 	}
 	cmd, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	group, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
-	if !strings.HasPrefix(string(cmd), "/opt/passify/passifyd") || !strings.Contains(string(group), strings.TrimSpace(string(box))) {
+	if !strings.HasPrefix(string(cmd), "/opt/boatyard/boatyard-server") || !strings.Contains(string(group), strings.TrimSpace(string(box))) {
 		return fmt.Errorf("process %d isn't boatyard-server on this machine: run this where Docker runs", pid)
 	}
 	return nil
@@ -262,7 +262,7 @@ func (l *lab) stuff() (stuff, error) {
 	// The database, its journal, and what the proxy and backups keep on
 	// purpose are left out.
 	out, err := l.Sh("main", `docker ps -a --format '{{.Names}}'; echo ==; docker volume ls -q; echo ==; docker network ls --format '{{.Name}}'; echo ==;
-cd /data && find . -mindepth 1 -maxdepth 4 \( -name 'passify.db*' -o -path './caddy-admin*' -o -path './backups/*' \) -prune -o ! -path ./compose ! -path ./stacks -print; find ./backups -name '.snap-*' 2>/dev/null; ls -d /tmp/* 2>/dev/null; true`)
+cd /data && find . -mindepth 1 -maxdepth 4 \( -name 'boatyard.db*' -o -path './caddy-admin*' -o -path './backups/*' \) -prune -o ! -path ./compose ! -path ./stacks -print; find ./backups -name '.snap-*' 2>/dev/null; ls -d /tmp/* 2>/dev/null; true`)
 	if err != nil {
 		return stuff{}, err
 	}

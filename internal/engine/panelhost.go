@@ -18,7 +18,7 @@ import (
 const (
 	keyPanelHost = "system.panelHost"
 	// PanelServiceID marks the panel's route and DNS record.
-	PanelServiceID = "passify"
+	PanelServiceID = "boatyard"
 	// hostGateway is how the proxy container reaches boatyard-server on the host.
 	hostGateway = "host.docker.internal"
 )
@@ -45,7 +45,7 @@ func (e *Engine) PanelReachable() error {
 	}
 	if isLoopback(e.cfg.Listen) {
 		return errors.New("boatyard-server listens on " + e.cfg.Listen + " only and has no proxy listener on the Docker bridge; " +
-			"check that Docker's default bridge network exists, or set BOATYARD_PROXY_LISTEN=<bridge-ip>:7171, then restart its service (boatyard, or passify on older installs)")
+			"check that Docker's default bridge network exists, or set BOATYARD_PROXY_LISTEN=<bridge-ip>:7171, then restart its service (boatyard, or boatyard on older installs)")
 	}
 	return nil
 }

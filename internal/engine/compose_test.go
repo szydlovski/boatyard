@@ -66,7 +66,7 @@ func TestComposeHostAccess(t *testing.T) {
 		`{"cap_add":["SYS_ADMIN"]}`:                                       "cap_add SYS_ADMIN",
 		`{"devices":["/dev/kvm"]}`:                                        "devices",
 		`{"network_mode":"host"}`:                                         "network_mode host",
-		`{"network_mode":"container:passify-caddy"}`:                      "network_mode container:passify-caddy",
+		`{"network_mode":"container:boatyard-caddy"}`:                     "network_mode container:boatyard-caddy",
 		`{"pid":"host"}`:                                                  "pid host",
 		`{"ipc":"host"}`:                                                  "ipc host",
 		`{"userns_mode":"host"}`:                                          "userns_mode host",

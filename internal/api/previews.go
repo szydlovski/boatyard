@@ -629,7 +629,7 @@ func (s *Server) previewLogURL(ctx context.Context, p store.Project, env string)
 
 // ---- the pull request comment ----
 
-const commentMarker = "<!-- passify-preview -->"
+const commentMarker = "<!-- boatyard-preview -->"
 
 func (s *Server) updatePreviewComment(ctx context.Context, p store.Project, env store.Environment, cfg PreviewSettings) {
 	pv := env.Preview

@@ -202,7 +202,7 @@ ALTER DATABASE app CONNECTION LIMIT 77; REVOKE ALL ON DATABASE app FROM PUBLIC; 
 			for range 4 {
 				<-done
 			}
-			if err == nil || !strings.Contains(err.Error(), "stays on the database server as app__passify_old") {
+			if err == nil || !strings.Contains(err.Error(), "stays on the database server as app__boatyard_old") {
 				t.Fatalf("%v\n%s", err, log.String())
 			}
 			// A restore that keeps nothing doesn't drop it, the next one

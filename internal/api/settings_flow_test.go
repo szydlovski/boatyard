@@ -79,7 +79,7 @@ func TestBackupsFlow(t *testing.T) {
 	_, endpoint := newMemS3(t)
 
 	// Locations are checked before they are saved.
-	loc := map[string]any{"name": "Main", "endpoint": endpoint, "region": "us-east-1", "bucket": "b", "prefix": "passify",
+	loc := map[string]any{"name": "Main", "endpoint": endpoint, "region": "us-east-1", "bucket": "b", "prefix": "boatyard",
 		"accessKeyId": "key", "secretAccessKey": "secret"}
 	bad := map[string]any{"name": "Bad", "endpoint": endpoint, "region": "us-east-1", "bucket": "b", "accessKeyId": "nope", "secretAccessKey": "x"}
 	f.want(400, "POST", "/api/v1/storage/test", bad, nil)
@@ -87,7 +87,7 @@ func TestBackupsFlow(t *testing.T) {
 	f.want(200, "POST", "/api/v1/storage/test", loc, nil)
 	var saved storageView
 	f.want(200, "POST", "/api/v1/storage", loc, &saved)
-	if saved.ID == "" || !saved.HasSecret || saved.Prefix != "passify/" {
+	if saved.ID == "" || !saved.HasSecret || saved.Prefix != "boatyard/" {
 		t.Fatalf("saved location %+v", saved)
 	}
 	// A blank secret keeps the stored one, when testing and saving.

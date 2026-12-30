@@ -81,7 +81,7 @@ acme:
 # Two real servers in containers on this machine: a cut link, killed daemons,
 # the update from the last release (OLD, downloaded with gh), and moves with
 # data. About 12 minutes.
-OLD ?= 1.6.4
+OLD ?= 2.8.0
 .PHONY: e2e-fleet
 e2e-fleet: panel
 	mkdir -p dist

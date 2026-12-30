@@ -137,7 +137,7 @@ func (c *Caddy) SetFrontProxies(cidrs []string) {
 
 // AdminSocketMount is where Caddy's container sees the admin socket's
 // directory.
-const AdminSocketMount = "/run/passify-admin"
+const AdminSocketMount = "/run/boatyard-admin"
 
 const adminSocketName = "admin.sock"
 
@@ -172,7 +172,7 @@ func (c *Caddy) adminConfig() map[string]any {
 	if c.UsesSocket() {
 		return map[string]any{"listen": "unix/" + AdminSocketMount + "/" + adminSocketName + "|0666"}
 	}
-	return map[string]any{"listen": "0.0.0.0:2019", "origins": []string{"localhost:2019", "127.0.0.1:2019", "passify-caddy:2019"}}
+	return map[string]any{"listen": "0.0.0.0:2019", "origins": []string{"localhost:2019", "127.0.0.1:2019", "boatyard-caddy:2019"}}
 }
 
 // Render builds the Caddy config document for routes.
@@ -322,7 +322,7 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 	logged := map[string]string{}
 	for _, r := range rs {
 		if r.AccessLog {
-			logged[r.Host] = "passify_access"
+			logged[r.Host] = "boatyard_access"
 		}
 	}
 	if len(logged) > 0 {
@@ -351,7 +351,7 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 	if len(certs) > 0 {
 		var pems []any
 		for _, ct := range certs {
-			pems = append(pems, map[string]any{"certificate": ct.Cert, "key": ct.Key, "tags": []string{"passify"}})
+			pems = append(pems, map[string]any{"certificate": ct.Cert, "key": ct.Key, "tags": []string{"boatyard"}})
 		}
 		certificates["load_pem"] = pems
 	}
@@ -363,8 +363,8 @@ func (c *Caddy) Render(routes []Route) map[string]any {
 	}
 	if len(logged) > 0 {
 		doc["logging"] = map[string]any{"logs": map[string]any{
-			"default":        map[string]any{"exclude": []string{"http.log.access.passify_access"}},
-			"passify_access": map[string]any{"writer": map[string]any{"output": "stdout"}, "encoder": map[string]any{"format": "json"}, "include": []string{"http.log.access.passify_access"}},
+			"default":         map[string]any{"exclude": []string{"http.log.access.boatyard_access"}},
+			"boatyard_access": map[string]any{"writer": map[string]any{"output": "stdout"}, "encoder": map[string]any{"format": "json"}, "include": []string{"http.log.access.boatyard_access"}},
 		}}
 	}
 	return doc

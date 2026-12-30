@@ -179,7 +179,7 @@ func TestMeshFollowsTheMainServer(t *testing.T) {
 	// API; a report reply made before that doesn't undo them.
 	ctl := "http://" + *ctlAddr
 	put := func(key, body string) int {
-		req, _ := http.NewRequest("PUT", ctl+"/passify/state", strings.NewReader(body))
+		req, _ := http.NewRequest("PUT", ctl+"/boatyard/state", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+key)
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -266,7 +266,7 @@ func TestPushedAddressesOutliveARestart(t *testing.T) {
 	a.flush(t.Context())
 	push := func() {
 		t.Helper()
-		req, _ := http.NewRequest("PUT", "http://"+*ctlAddr+"/passify/state",
+		req, _ := http.NewRequest("PUT", "http://"+*ctlAddr+"/boatyard/state",
 			strings.NewReader(`{"addrs":["10.209.3.4","10.209.3.5"],"relays":[{"addr":"127.0.0.6","ports":[2],"container":"api"}]}`))
 		req.Header.Set("Authorization", "Bearer pfc_k")
 		res, err := http.DefaultClient.Do(req)
@@ -317,9 +317,9 @@ func TestMeshErrorsAreReported(t *testing.T) {
 
 	// WireGuard, but configuring it fails.
 	upLink = func(wgtypes.Key, *slog.Logger) (meshLink, error) { return link, nil }
-	link.fail = errors.New("configure passify0: busy")
+	link.fail = errors.New("configure boatyard0: busy")
 	a.meshApply(cfg, true)
-	if in := a.meshInfo(); in.Error != "configure passify0: busy" || in.Mode != "fake" {
+	if in := a.meshInfo(); in.Error != "configure boatyard0: busy" || in.Mode != "fake" {
 		t.Errorf("info %+v", in)
 	}
 
@@ -369,7 +369,7 @@ func TestControlRefusesPushesBeforeTheMeshIsUp(t *testing.T) {
 	a.serveControl("10.209.5.1")
 	defer a.meshClose()
 	a.serveControl("10.209.5.1") // same address: kept
-	req, _ := http.NewRequest("PUT", "http://"+*ctlAddr+"/passify/state", strings.NewReader(`{"addrs":[]}`))
+	req, _ := http.NewRequest("PUT", "http://"+*ctlAddr+"/boatyard/state", strings.NewReader(`{"addrs":[]}`))
 	req.Header.Set("Authorization", "Bearer pfc_k")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

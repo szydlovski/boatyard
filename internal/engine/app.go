@@ -176,7 +176,7 @@ func (x *Engine) deploy(ctx context.Context, rep *ops.Reporter, s store.Service,
 		if sp.Kind == spec.KindBucket {
 			image = sp.Bucket.Image()
 		}
-		if x.Remote() && (strings.HasPrefix(image, "passify/") || strings.HasPrefix(image, mesh.Registry+"/")) {
+		if x.Remote() && (strings.HasPrefix(image, "boatyard/") || strings.HasPrefix(image, mesh.Registry+"/")) {
 			// An image built here earlier: through the registry.
 			if image, err = x.ship(ctx, rep, image); err != nil {
 				return err

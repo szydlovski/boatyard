@@ -13,7 +13,7 @@ import (
 func TestHistoryOnFullDisk(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(e.dir, "passify.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(e.dir, "boatyard.db")+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

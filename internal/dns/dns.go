@@ -207,7 +207,7 @@ func (m *Manager) Tag(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
-	return "passify:" + id, nil
+	return "boatyard:" + id, nil
 }
 
 func (m *Manager) Address(ctx context.Context) (Address, error) {
@@ -494,6 +494,9 @@ func (m *Manager) Sync(ctx context.Context, wants []Want, force bool) ([]Change,
 
 	cs, err := m.connections(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := m.adopt(ctx, cs); err != nil {
 		return nil, err
 	}
 	addr, err := m.Address(ctx)

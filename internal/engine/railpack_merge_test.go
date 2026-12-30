@@ -20,7 +20,7 @@ func TestRailpackBuildWithTheOlderImageStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := withRep(t, st, func(ctx context.Context, rep *ops.Reporter) error {
-		return e.railpackBuild(ctx, rep, app, work, "passify/x:1", "svc_1", nil, nil, nil)
+		return e.railpackBuild(ctx, rep, app, work, "boatyard/x:1", "svc_1", nil, nil, nil)
 	})
 	if err != nil {
 		t.Fatal(err)

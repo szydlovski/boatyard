@@ -30,7 +30,7 @@ import (
 
 // checkedFile is the compose file as it was checked, all in one, for a stack
 // that can write to its checkout.
-const checkedFile = "passify.checked.json"
+const checkedFile = "boatyard.checked.json"
 
 // within reports whether p is dir or something in it.
 func within(dir, p string) bool {
@@ -61,7 +61,7 @@ func (at stackPlace) ownFiles(w string) string {
 			return ".git"
 		}
 	}
-	if filepath.Dir(w) == realPath(at.dir) && strings.HasPrefix(filepath.Base(w), "passify.") {
+	if filepath.Dir(w) == realPath(at.dir) && strings.HasPrefix(filepath.Base(w), "boatyard.") {
 		return "a file Boatyard wrote"
 	}
 	return ""
@@ -335,7 +335,7 @@ func ownGit(ctx context.Context, root string) error {
 	repo := filepath.Join(root, "repo")
 	git := filepath.Join(repo, ".git")
 	// Moved aside first; one that is still there was cut off: carry on.
-	old := filepath.Join(root, "passify.old-git")
+	old := filepath.Join(root, "boatyard.old-git")
 	fi, err := os.Lstat(old)
 	if errors.Is(err, os.ErrNotExist) {
 		if fi, err = os.Lstat(git); errors.Is(err, os.ErrNotExist) {
@@ -405,7 +405,7 @@ func ownGit(ctx context.Context, root string) error {
 // the commit is written next to the checkout, and moved in with a Root, which
 // doesn't. Files of the stack's own stay.
 func checkoutBeside(ctx context.Context, w io.Writer, env []string, root, commit string) error {
-	repo, side, index := filepath.Join(root, "repo"), filepath.Join(root, "passify.checkout"), filepath.Join(root, "passify.checkout-index")
+	repo, side, index := filepath.Join(root, "repo"), filepath.Join(root, "boatyard.checkout"), filepath.Join(root, "boatyard.checkout-index")
 	clear := func() error { return errors.Join(os.RemoveAll(side), os.RemoveAll(index)) }
 	if err := clear(); err != nil {
 		return err

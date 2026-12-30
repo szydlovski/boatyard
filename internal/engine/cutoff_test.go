@@ -29,7 +29,7 @@ func TestCutOffOutlivesNewerOperations(t *testing.T) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	open := func() *Engine {
-		st, err := store.Open(filepath.Join(dir, "passify.db"), box)
+		st, err := store.Open(filepath.Join(dir, "boatyard.db"), box)
 		if err != nil {
 			t.Fatal(err)
 		}

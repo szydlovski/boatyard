@@ -76,7 +76,7 @@ func TestTrustedProxies(t *testing.T) {
 func TestAdminIsASocketByDefault(t *testing.T) {
 	c := New(Config{AdminSocket: "/data/caddy-admin/admin.sock"})
 	admin := c.Render(nil)["admin"].(map[string]any)
-	if admin["listen"] != "unix//run/passify-admin/admin.sock|0666" {
+	if admin["listen"] != "unix//run/boatyard-admin/admin.sock|0666" {
 		t.Fatalf("admin listens on %v", admin["listen"])
 	}
 	if !c.UsesSocket() {

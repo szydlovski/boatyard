@@ -23,8 +23,8 @@ const { chromium } = (() => {
   try { return createRequire(import.meta.url)("playwright"); } catch { /* not in the project */ }
   return createRequire(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim() + "/")("playwright");
 })();
-if (execFileSync("docker", ["ps", "-aq", "-f", "name=^passify-caddy$"], { encoding: "utf8" }).trim()) {
-  console.error("a Boatyard already runs here (container passify-caddy); use another machine");
+if (execFileSync("docker", ["ps", "-aq", "-f", "name=^boatyard-caddy$"], { encoding: "utf8" }).trim()) {
+  console.error("a Boatyard already runs here (container boatyard-caddy); use another machine");
   process.exit(2);
 }
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "boatyard-update-"));
@@ -146,7 +146,7 @@ try {
   child?.kill();
   github.close();
   await new Promise((r) => setTimeout(r, 1000));
-  try { execFileSync("docker", ["rm", "-f", "passify-caddy"], { stdio: "ignore" }); } catch { /* it never started */ }
+  try { execFileSync("docker", ["rm", "-f", "boatyard-caddy"], { stdio: "ignore" }); } catch { /* it never started */ }
   fs.rmSync(dir, { recursive: true, force: true });
 }
 console.log(failed ? `${failed} failed` : "all passed");

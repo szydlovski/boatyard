@@ -271,6 +271,9 @@ func (s *Server) installBinary(ctx context.Context, exe string, body io.Reader, 
 	if err != nil || ver == "" {
 		return rec, errf(400, "invalid", "build it for linux/"+runtime.GOARCH, "the new binary doesn't run here: %v", err)
 	}
+	if err := tooOld(ver); err != nil {
+		return rec, err
+	}
 	if !older {
 		if err := s.refuseOlder(ctx, ver); err != nil {
 			return rec, err

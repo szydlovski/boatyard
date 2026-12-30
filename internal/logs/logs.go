@@ -94,15 +94,15 @@ api:
 sources:
   docker:
     type: docker_logs
-    include_labels: ["dev.passify.managed=true"]
+    include_labels: ["dev.boatyard.managed=true"]
 transforms:
-  passify:
+  boatyard:
     type: remap
     inputs: [docker]
     source: |
-      .service = .label."dev.passify.service"
-      .project = .label."dev.passify.project"
-      .environment = .label."dev.passify.environment"
+      .service = .label."dev.boatyard.service"
+      .project = .label."dev.boatyard.project"
+      .environment = .label."dev.boatyard.environment"
       .part = .label."com.docker.compose.service"
       del(.label)
       del(.source_type)
@@ -115,11 +115,11 @@ sinks:
 	}
 	switch c.Store {
 	case Loki:
-		b.WriteString("  store:\n    type: loki\n    inputs: [passify]\n    endpoint: " + q(storeURL) + "\n" + auth +
+		b.WriteString("  store:\n    type: loki\n    inputs: [boatyard]\n    endpoint: " + q(storeURL) + "\n" + auth +
 			"    encoding:\n      codec: json\n    out_of_order_action: accept\n    labels:\n" +
 			"      service: \"{{ service }}\"\n      project: \"{{ project }}\"\n      environment: \"{{ environment }}\"\n")
 	default:
-		b.WriteString("  store:\n    type: elasticsearch\n    inputs: [passify]\n    endpoints: [" + q(storeURL+"/insert/elasticsearch/") + "]\n" + auth +
+		b.WriteString("  store:\n    type: elasticsearch\n    inputs: [boatyard]\n    endpoints: [" + q(storeURL+"/insert/elasticsearch/") + "]\n" + auth +
 			"    mode: bulk\n    api_version: v8\n    compression: gzip\n    healthcheck:\n      enabled: false\n" +
 			"    request:\n      headers:\n        VL-Msg-Field: message\n        VL-Time-Field: timestamp\n        VL-Stream-Fields: service,container_name\n")
 	}
