@@ -278,7 +278,7 @@ func (s *Server) removeLogShipper(r *http.Request, server string) {
 // revision of it, and deploys it.
 func (s *Server) upsertAndDeploy(r *http.Request, envID, project, env, name string, sp *spec.Service) (store.Operation, error) {
 	ctx := r.Context()
-	if err := validSpec(sp, name); err != nil {
+	if err := s.validSpec(ctx, sp, name); err != nil {
 		return store.Operation{}, err
 	}
 	v, err := s.st.ServiceByPath(ctx, project, env, name)

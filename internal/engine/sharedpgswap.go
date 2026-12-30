@@ -211,7 +211,9 @@ func (e *Engine) mendSharedPG(ctx context.Context, rep *ops.Reporter) error {
 		return err == nil, err
 	}
 	remove := func(name string) error {
-		if _, err := e.docker.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true}); err != nil && !cerrdefs.IsNotFound(err) {
+		// Only the nameless volume Postgres 18's image asks for goes along,
+		// which is empty: the data is in a volume with a name.
+		if _, err := e.docker.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil && !cerrdefs.IsNotFound(err) {
 			return fmt.Errorf("remove the container %s: %w", name, err)
 		}
 		return nil

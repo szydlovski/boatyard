@@ -297,7 +297,7 @@ func (s *Server) syncPreview(ctx context.Context, projectID string, pr *github.P
 		hosts, _ := hostMap(bases, name, p.Name, s.eng.PlatformDomain(ctx))
 		for _, b := range bases {
 			sp := previewSpec(b, hosts, env.Preview, prepare, cfg.Secrets != "copy", cfg.Overrides)
-			if err := validSpec(sp, b.Name); err != nil {
+			if err := s.validSpec(ctx, sp, b.Name); err != nil {
 				return fmt.Errorf("%s: %w", b.Name, err)
 			}
 			v, ok := byName[b.Name]

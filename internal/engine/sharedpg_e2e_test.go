@@ -15,6 +15,9 @@ import (
 	"boatyard/internal/store"
 )
 
+// sharedPGImage is the image of a new shared server.
+func sharedPGImage() string { return "postgres:" + spec.SharedPostgresVersion }
+
 // TestE2ESharedPostgres: two shared databases in two environments get
 // their own database and login on one server, reach it by the shared host
 // name with ${{db.url}}, can't reach each other's data, and come back from
@@ -90,6 +93,10 @@ func TestE2ESharedPostgres(t *testing.T) {
 	if out, err := psql(prod.ID, url, "CREATE TABLE notes(t text); INSERT INTO notes VALUES ('hello'); SELECT t FROM notes"); err != nil || out != "hello" {
 		t.Fatalf("app in production: %s %v", out, err)
 	}
+	// Text sorts as people expect, not by character code.
+	if out, err := psql(prod.ID, url, "SELECT string_agg(s, ' ' ORDER BY s) FROM unnest(ARRAY['zebra','Łoś','Osa','ananas','Lampa','Żaba','Maki','Ósmy']) s"); err != nil || out != "ananas Lampa Łoś Maki Osa Ósmy Żaba zebra" {
+		t.Fatalf("sorted: %s %v", out, err)
+	}
 	// Its login reaches nothing else: not staging's database, not postgres.
 	for _, other := range []string{bSpec.Database.Database, "postgres"} {
 		u := strings.Replace(url, "/"+aSpec.Database.Database, "/"+other, 1)
@@ -163,7 +170,16 @@ func TestE2ESharedPostgres(t *testing.T) {
 	if exec.Command("docker", "network", "inspect", envNetwork(staging.ID)).Run() == nil {
 		t.Fatal("the shared server kept staging's network alive")
 	}
-	if got := e.SharedPostgres(ctx); !got.Running || got.Databases != 2 {
+
+	// A lost container comes back on the same data and version.
+	if out, err := exec.CommandContext(ctx, "docker", "rm", "-f", "-v", SharedPGName).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	op(a, func(ctx context.Context, rep *ops.Reporter) error { return e.Deploy(ctx, rep, a, aSpec, 1) })
+	if out, err := psql(prod.ID, url, "SELECT count(*) || ' on ' || split_part(version(), ' ', 2) FROM notes"); err != nil || !strings.HasPrefix(out, "1 on 18.") {
+		t.Fatalf("with a new container: %s %v", out, err)
+	}
+	if got := e.SharedPostgres(ctx); !got.Running || got.Databases != 2 || got.Version != spec.SharedPostgresVersion {
 		t.Fatalf("shared status %+v", got)
 	}
 }

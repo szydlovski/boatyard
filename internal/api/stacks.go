@@ -174,7 +174,7 @@ func (s *Server) planStack(ctx context.Context, p store.Project, env store.Envir
 		if err == nil {
 			keepSecrets(cur, sp)
 			if err = s.dataSwitch(ctx, c.cur, sp); err == nil {
-				err = validSpec(sp, name)
+				err = s.validSpec(ctx, sp, name)
 			}
 		}
 		if err != nil {
@@ -919,7 +919,7 @@ func (s *Server) previewExtraServices(ctx context.Context, env store.Environment
 			if err := s.dataSwitch(ctx, cur, sp); err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
-			if err := validSpec(sp, name); err != nil {
+			if err := s.validSpec(ctx, sp, name); err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
 			return sp, nil

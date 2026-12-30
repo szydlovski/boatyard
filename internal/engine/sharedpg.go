@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
@@ -34,12 +35,23 @@ const (
 	// SharedPGName is the shared server's container.
 	SharedPGName = "boatyard-postgres"
 	// SharedPGNetwork is its own network; environments are joined on top.
-	SharedPGNetwork  = "boatyard-postgres"
-	sharedPGVolume   = "boatyard_postgres_data"
+	SharedPGNetwork = "boatyard-postgres"
+	sharedPGVolume  = "boatyard_postgres_data"
+	// sharedPGInit is for the first start on an empty volume and changes
+	// nothing later. The small image's own locales sort by character code,
+	// which puts Ł and Ż after z; ICU's root locale sorts every language
+	// sensibly.
+	sharedPGInit     = "--locale-provider=icu --icu-locale=und"
 	sharedPGPassword = "shared_postgres_password"
 	sharedPGAdmin    = "postgres"
-	// SharedImage marks a shared database's deploys in place of an image.
-	SharedImage = "shared:postgres:" + spec.SharedPostgresVersion
+	// sharedImage and the version mark a shared database's deploys in
+	// place of an image.
+	sharedImage = "shared:postgres:"
+	// sharedPGVersionKey is the setting with the version the server was made
+	// with. Servers without it are older than the setting, and those were
+	// all sharedPGLegacy.
+	sharedPGVersionKey = "sharedPostgres.version"
+	sharedPGLegacy     = "17-alpine"
 	// SharedPGMeshID holds the shared server's address in the mesh, in
 	// place of a service id: services on other servers reach it there.
 	SharedPGMeshID = "shared-postgres"
@@ -49,8 +61,65 @@ const (
 	sharedPGGrace = 30
 )
 
-// sharedPGImage is the server's image.
-func sharedPGImage() string { return "postgres:" + spec.SharedPostgresVersion }
+// SharedPGVersion is the version of the shared server: of the one that is
+// there, or else the one a new server gets. A new major version can't read
+// the data of an older one, so an existing server stays on its own.
+func (e *Engine) SharedPGVersion(ctx context.Context) (string, error) {
+	v, _, err := e.sharedPGVersion(ctx)
+	return v, err
+}
+
+// sharedPGVersion also says whether there is a server, or data of one.
+func (e *Engine) sharedPGVersion(ctx context.Context) (version string, exists bool, err error) {
+	e = e.main
+	saved, err := e.st.Setting(ctx, sharedPGVersionKey)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", false, err
+	}
+	version = string(saved)
+	c, err := e.docker.ContainerInspect(ctx, SharedPGName, client.ContainerInspectOptions{})
+	if err == nil {
+		// The container knows best: the setting may come from a backup.
+		if major := pgMajor(c.Container.Config); major != "" && major != pgSeries(version) {
+			version = major + "-alpine"
+		}
+		return cmpOr(version, sharedPGLegacy), true, nil
+	}
+	if !cerrdefs.IsNotFound(err) {
+		if version != "" {
+			return version, true, nil
+		}
+		return "", false, err
+	}
+	_, err = e.docker.VolumeInspect(ctx, sharedPGVolume, client.VolumeInspectOptions{})
+	switch {
+	case err == nil:
+		return cmpOr(version, sharedPGLegacy), true, nil
+	case cerrdefs.IsNotFound(err):
+		return spec.SharedPostgresVersion, false, nil
+	case version != "":
+		return version, true, nil
+	}
+	return "", false, err
+}
+
+// pgMajor is the major version a container of the official image runs, ""
+// when it doesn't say.
+func pgMajor(c *container.Config) string {
+	if c == nil {
+		return ""
+	}
+	for _, kv := range c.Env {
+		if v, ok := strings.CutPrefix(kv, "PG_MAJOR="); ok {
+			return pgSeries(v)
+		}
+	}
+	return ""
+}
+
+func pgSeries(version string) string {
+	return (&spec.DB{Engine: spec.EnginePostgres, Version: version}).Series()
+}
 
 var sharedPGMu sync.Mutex
 
@@ -111,7 +180,17 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	if err != nil {
 		return err
 	}
-	image := sharedPGImage()
+	version, exists, err := e.sharedPGVersion(ctx)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		// Before there is any data, so that data never lacks its version.
+		if err := e.st.SetSetting(ctx, sharedPGVersionKey, []byte(version)); err != nil {
+			return err
+		}
+	}
+	image := "postgres:" + version
 	w := rep.Writer()
 	err = e.pull(ctx, image, w)
 	w.Flush()
@@ -125,14 +204,14 @@ func (e *Engine) ensureSharedPG(ctx context.Context, rep *ops.Reporter) error {
 	cfg := &container.Config{
 		Image: image,
 		// Over the network every login needs its password (SCRAM).
-		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres"},
+		Env:         []string{"POSTGRES_USER=" + sharedPGAdmin, "POSTGRES_PASSWORD=" + pw, "POSTGRES_DB=postgres", "POSTGRES_INITDB_ARGS=" + sharedPGInit},
 		Cmd:         []string{"postgres", "-c", "max_connections=" + strconv.Itoa(sharedPGMaxConnections)},
 		Labels:      map[string]string{LabelManaged: "true", LabelKind: "shared-postgres"},
 		StopTimeout: &grace,
 		Healthcheck: e.sharedPGHealth(),
 	}
 	hc := &container.HostConfig{
-		Mounts:        []mountT{namedVolume(sharedPGVolume, spec.PostgresDataDir(spec.SharedPostgresVersion))},
+		Mounts:        []mountT{namedVolume(sharedPGVolume, spec.PostgresDataDir(version))},
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
 		LogConfig:     logConfig(),
 	}
@@ -249,10 +328,14 @@ func (e *Engine) deployShared(ctx context.Context, rep *ops.Reporter, s store.Se
 			}
 		}
 	}
-	if err := e.st.MarkDeployed(ctx, s.ID, rev, SharedImage); err != nil {
+	version, err := e.SharedPGVersion(ctx)
+	if err != nil {
 		return err
 	}
-	_ = e.st.SetOpImage(ctx, rep.OpID(), SharedImage)
+	if err := e.st.MarkDeployed(ctx, s.ID, rev, sharedImage+version); err != nil {
+		return err
+	}
+	_ = e.st.SetOpImage(ctx, rep.OpID(), sharedImage+version)
 	return nil
 }
 
@@ -504,6 +587,9 @@ type SharedStatus struct {
 // was never started.
 func (e *Engine) SharedPostgres(ctx context.Context) SharedStatus {
 	st := SharedStatus{Version: spec.SharedPostgresVersion}
+	if v, err := e.SharedPGVersion(ctx); err == nil {
+		st.Version = v
+	}
 	if !e.sharedRunning(ctx) {
 		return st
 	}

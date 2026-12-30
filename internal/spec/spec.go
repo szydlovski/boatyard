@@ -332,11 +332,12 @@ type DB struct {
 	Volume string `json:"volume,omitempty"`
 }
 
-// The shared Postgres server: its version, the connection cap a shared
+// The shared Postgres server: the version a new one gets (an existing one
+// keeps its own: engine.SharedPGVersion), the connection cap a shared
 // database gets by default, and the host name services reach it at
 // inside their environment.
 const (
-	SharedPostgresVersion = "17-alpine"
+	SharedPostgresVersion = "18-alpine"
 	SharedConnections     = 20
 	// MaxSharedConnections keeps one login to a quarter of the shared
 	// server's 400 connections, so one busy app can't shut the others out.
@@ -577,7 +578,8 @@ func (s *Service) Normalize(name string) {
 	s.normalizeTailscale()
 	if s.Kind == KindDatabase && s.Database != nil && s.Database.Shared {
 		// Boatyard names the database and login (store.CreateService) and
-		// keeps them; the server's version is the shared one.
+		// keeps them. The version is that of a new shared server; the API
+		// puts in the real one of a server that is there already.
 		db := s.Database
 		if db.Engine == EnginePostgres {
 			db.Version = SharedPostgresVersion
