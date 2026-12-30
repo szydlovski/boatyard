@@ -42,3 +42,6 @@
 
 - A failed step while setting up a bucket could write the bucket's secret key
   into the operation's error. Errors no longer show what they were given.
+- Stopping or deleting a shared bucket while the storage server was down could
+  fail with "its key can't be closed". Boatyard now waits until the storage
+  server answers.

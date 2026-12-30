@@ -75,13 +75,16 @@ func (e *Engine) setupBucket(ctx context.Context, rep *ops.Reporter, s store.Ser
 
 // storageReady waits for a storage server and gives a fresh one its layout.
 func (e *Engine) storageReady(ctx context.Context, rep *ops.Reporter, ctr string) error {
-	var id string
+	var id, status string
 	deadline := time.Now().Add(60 * time.Second)
 	for {
+		// The id comes from a file; only the status shows that it answers.
 		out, err := e.garage(ctx, ctr, "node", "id", "-q")
 		if err == nil {
 			id, _, _ = strings.Cut(strings.TrimSpace(lastLine(out)), "@")
-			break
+			if status, err = e.garage(ctx, ctr, "status"); err == nil {
+				break
+			}
 		}
 		if time.Now().After(deadline) {
 			return fmt.Errorf("the storage server did not start: %w", err)
@@ -91,10 +94,6 @@ func (e *Engine) storageReady(ctx context.Context, rep *ops.Reporter, ctr string
 			return ctx.Err()
 		case <-time.After(300 * time.Millisecond):
 		}
-	}
-	status, err := e.garage(ctx, ctr, "status")
-	if err != nil {
-		return err
 	}
 	if strings.Contains(status, "NO ROLE ASSIGNED") {
 		short := id
