@@ -27,6 +27,9 @@ func replaceServer(t *testing.T, e *Engine, id string, d *spec.DB) (sh func(scri
 	default:
 		args = append(args, "-e", "POSTGRES_USER="+d.User, "-e", "POSTGRES_PASSWORD="+d.Password, "-e", "POSTGRES_DB="+d.Database)
 	}
+	if d.Engine == spec.EngineMongo {
+		args = append(args, "--restart", "on-failure:3") // see TestDrillMongo and DrillDatabase
+	}
 	if out, err := exec.Command("docker", append(args, d.Image())...).CombinedOutput(); err != nil {
 		t.Fatalf("run: %v %s", err, out)
 	}
@@ -37,7 +40,7 @@ func replaceServer(t *testing.T, e *Engine, id string, d *spec.DB) (sh func(scri
 	client := map[string]string{
 		spec.EnginePostgres: `psql -h 127.0.0.1 -U ` + d.User + ` -d ` + d.Database + ` -q -At -v ON_ERROR_STOP=1 -f -`,
 		spec.EngineMySQL:    `"$(command -v mariadb || command -v mysql)" -h 127.0.0.1 -u` + d.User + ` -N -B ` + d.Database,
-		spec.EngineMongo:    `cat > /tmp/s.js && mongosh --quiet --norc --host 127.0.0.1 -u ` + d.User + ` -p ` + d.Password + ` --authenticationDatabase admin ` + d.Database + ` /tmp/s.js`,
+		spec.EngineMongo:    `[ ! -e /tmp/docker-entrypoint-temp-mongod.pid ] && cat > /tmp/s.js && mongosh --quiet --norc --host 127.0.0.1 -u ` + d.User + ` -p ` + d.Password + ` --authenticationDatabase admin ` + d.Database + ` /tmp/s.js`,
 	}
 	client[spec.EngineMariaDB] = client[spec.EngineMySQL]
 	run := func(script string) (string, error) {
