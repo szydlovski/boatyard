@@ -4,6 +4,18 @@ One section per version, newest first. Passify shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.6.2 (2026-12-30)
+
+Five rare ways to lose data or get stuck, closed: around backups, compose stacks and Tailscale. There is nothing to do by hand after the update.
+
+### Fixed
+
+- **A backup and a restore of the same service wait for each other.** Before, a backup made during a restore could hold half of the data and still count as good. Other services' backups go on meanwhile.
+- **Two storage locations with the same bucket and folder** deleted each other's copies. Passify refuses the second one. If you already have two, a copy stays until the rules of both are done with it.
+- **Two compose stacks whose project, environment and name join into the same text,** such as `shop` / `eu-production` and `shop-eu` / `production`, shared their containers and data. Passify refuses the second one. If you already have such a pair, deleting one keeps the volumes.
+- **Start, Restart and Deploy of a compose stack** first remove unfinished containers that a failed deploy of an older version left. Before, two databases could run on the same data.
+- **Tailscale with an OAuth client:** when Tailscale didn't answer while a device signed in, deploys and a restart of Passify could hang. Passify now gives up after a minute and tries again.
+
 ## 2.6.1 (2026-12-30)
 
 Safer stacks, backups and restores. This version fixes problems that could mix up two stacks or lose data in rare cases, so please update. Afterwards, deploy again any compose stack that shares a service name, such as `db`, with another service in its environment.
