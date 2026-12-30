@@ -208,6 +208,47 @@ func TestSignInByLink(t *testing.T) {
 	running(t, m)
 }
 
+func TestUnsavedSignIn(t *testing.T) {
+	was := savedWait
+	savedWait = 0
+	t.Cleanup(func() { savedWait = was })
+	network(t)
+	m, _, dir := manager(t)
+	m.Start()
+	if err := m.Save(t.Context(), on()); err != nil {
+		t.Fatal(err)
+	}
+	running(t, m)
+	until(t, "saved sign-in", func() bool { return !m.Status().Main.Unsaved })
+	m.Close()
+	// What a device has that never signed in: only its own key.
+	file := filepath.Join(dir, "tailscale", "server", "tailscaled.state")
+	b, err := os.ReadFile(file)
+	if err != nil || !signedIn(file) {
+		t.Fatal("a signed-in device looks unsaved", err)
+	}
+	var all map[string][]byte
+	if err := json.Unmarshal(b, &all); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = json.Marshal(map[string][]byte{"_machinekey": all["_machinekey"]})
+	if err := os.WriteFile(file, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if signedIn(file) {
+		t.Fatal("a machine key alone counts as a sign-in")
+	}
+	n := &node{dir: filepath.Dir(file), log: m.log, change: func() {}}
+	n.checkSaved(false)
+	if n.status().Unsaved {
+		t.Error("warned before the sign-in had time to be saved")
+	}
+	n.checkSaved(true)
+	if !n.status().Unsaved {
+		t.Error("no warning")
+	}
+}
+
 func TestKey(t *testing.T) {
 	c := network(t)
 	c.RequireAuthKey = "tskey-auth-good"
