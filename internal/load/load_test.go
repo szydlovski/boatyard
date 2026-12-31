@@ -242,6 +242,7 @@ func TestTheBoxFitsWhatOthersLeave(t *testing.T) {
 	}
 	const mb = 1 << 20
 	b := &Box{Memory: 2000 * mb, dir: dir}
+	put("memory.max", "max") // the kernel makes it
 	put("memory.current", strconv.Itoa(700*mb))
 	put("memory.stat", "anon 1\nactive_file "+strconv.Itoa(150*mb)+"\ninactive_file "+strconv.Itoa(50*mb)+"\n")
 	for _, c := range []struct {
