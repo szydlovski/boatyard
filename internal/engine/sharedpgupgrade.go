@@ -194,8 +194,9 @@ func (e *Engine) UpgradeSharedPG(ctx context.Context, rep *ops.Reporter) (err er
 		rep.Logf("not copied, set it up again afterwards: %s", strings.Join(left, "; "))
 	}
 
+	st := e.SharedPostgres(ctx) // before the lock, which it waits for itself
 	// Backups and restores that are under way would be cut off.
-	if !sharedPGUse.TryLock() {
+	if !lockSharedPG(ctx) {
 		return ErrSharedPGBusy
 	}
 	locked := true
@@ -206,7 +207,6 @@ func (e *Engine) UpgradeSharedPG(ctx context.Context, rep *ops.Reporter) (err er
 		}
 	}
 	defer unlock()
-	st := e.SharedPostgres(ctx)
 	rep.Step("Stop")
 	rep.Logf("all shared databases are away from now until the new version starts, %s by the size of the data; apps that use them report errors until then", aboutMinutes(SharedPGAway(st.Databases, st.SizeBytes)))
 	began := time.Now()
@@ -293,7 +293,7 @@ func (e *Engine) SharedPGBack(ctx context.Context, rep *ops.Reporter, keptID str
 			return err
 		}
 	}
-	if !sharedPGUse.TryLock() {
+	if !lockSharedPG(ctx) {
 		return ErrSharedPGBusy
 	}
 	locked := true

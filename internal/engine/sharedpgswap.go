@@ -41,6 +41,29 @@ const (
 // and for writing while its container is replaced.
 var sharedPGUse sync.RWMutex
 
+// sharedPGPatience is how long lockSharedPG waits.
+var sharedPGPatience = 10 * time.Second
+
+// lockSharedPG takes sharedPGUse for writing, or says that it can't. It waits
+// a moment, because reading the server's size for the panel holds the lock
+// too, but not as long as a backup takes. It never queues for the lock: that
+// would hold up everyone who reads.
+func lockSharedPG(ctx context.Context) bool {
+	for end := time.Now().Add(sharedPGPatience); ; {
+		if sharedPGUse.TryLock() {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
 // beforeSwap changes the new container's settings, for tests.
 var beforeSwap func(*container.Config)
 
@@ -127,7 +150,7 @@ func (e *Engine) replaceSharedPG(ctx context.Context, rep *ops.Reporter, old con
 			return err
 		}
 	}
-	if !sharedPGUse.TryLock() {
+	if !lockSharedPG(ctx) {
 		return ErrSharedPGBusy
 	}
 	defer sharedPGUse.Unlock()
