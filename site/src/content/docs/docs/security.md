@@ -28,13 +28,15 @@ A deploy token (`pfd_…`) lets CI deploy the services you pick and follow those
 In GitHub Actions, after the job that pushes the image:
 
 ```yaml
-- run: boatyard deploy acme.production.api --image ghcr.io/acme/api:sha-${{ github.sha }}
-  env:
-    BOATYARD_SERVER: https://boatyard.example.com
-    BOATYARD_TOKEN: ${{ secrets.BOATYARD_TOKEN }}
+- uses: szydlovski/boatyard-actions@v1
+  with:
+    server: https://boatyard.example.com
+    token: ${{ secrets.BOATYARD_TOKEN }}
+    service: acme.production.api
+    image: ghcr.io/acme/api:sha-${{ github.sha }}
 ```
 
-The step follows the deploy and fails when it fails. An image that can't be pulled always fails it, even when the server has an older copy.
+The step follows the deploy and fails when it fails. An image that can't be pulled always fails it, even when the server has an older copy. [The action's page](https://github.com/szydlovski/boatyard-actions) lists its other settings.
 
 ## Sessions
 
