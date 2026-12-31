@@ -4,6 +4,29 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.12.0 (2026-12-31)
+
+A restore now checks first whether the server can take it, and stops before it fills the disk. There is nothing to do by hand after the update.
+
+### New
+
+- **A check before every restore.** Boatyard compares what the backup takes with the disk and memory that are free. If there is too little, it stops before anything is downloaded or changed, and says how much it needs. This covers databases, SQLite files, volumes, buckets, new databases and the data of previews.
+- **The disk is watched while a database loads.** The restore ends before the disk is full, and what was there stays as it is.
+- **Restore drills check the same** before each file. What doesn't fit is skipped, with the reason, and an alert says that some backups were not tried.
+
+### Changed
+
+- **A restore into a new database that fails** removes that database again.
+- **A restore waits for memory** for up to 2 minutes, and a drill for up to 10.
+- **A restore leaves at least 256 MB of the disk free,** a drill 1 GB.
+- **Backups note how much they take once restored.** For older ones that isn't known: a restore then goes by their packed size, which is a lower bound, and a drill by five times that.
+
+### Good to know
+
+- A drill that left some backups out still counts as passed when the others did.
+- With the copy of the old data turned off, a restore that has no room beside the database still goes over it. If the disk runs short then, the database is left incomplete.
+- On connected servers only the disk is checked, not the memory.
+
 ## 2.11.0 (2026-12-31)
 
 Heavy work can no longer take the server down. Restore drills give way to everything else, builds take turns, and SSH, Docker, the proxy and Boatyard always keep some memory and CPU. There is nothing to do by hand after the update.
