@@ -4,6 +4,32 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.10.0 (2026-12-31)
+
+Boatyard now goes by its current name only, and the build cache stays within its limit. Read "Before you update" if you still use names from before 2.8.0.
+
+### Before you update
+
+- **Only the current names count:** `boatyard.json`, `.boatyardignore`, settings and CI variables that start with `BOATYARD_`, the `boatyard` command and its `boatyard-…` downloads. Rename in your repositories and workflows what still used an earlier name in 2.9.0.
+- **A server on 2.7.0 or older updates to 2.9.0 first,** then to this version.
+- **A backup of Boatyard's own data from before 2.8.0** restores with 2.9.0; update after that. Backups of databases and volumes restore as always.
+
+### New
+
+- **A warning when a Tailscale sign-in isn't saved** on the server's disk. Such a device works until the next restart or update, and then has to be signed in again. The overview and Settings → Tailscale say so before that happens. The log also says when a device waits for someone to sign it in.
+
+### Changed
+
+- **Before an upgrade of the shared Postgres server,** Boatyard says about how long all shared databases will be away, and that the apps that use them report errors until then. Assistants get the same estimate and are told to pass it on. It goes by one real upgrade, so a faster or slower disk will differ.
+- **The first daily cleanup after the update** brings the build cache under its limit. The next build of an app may take longer once.
+
+### Fixed
+
+- **The build cache could take several times its limit** (a tenth of the disk, 2 to 20 GB), because Boatyard didn't count or remove Docker's own unpacked copy of layers that images have too. Now it does, on every server.
+- **Removing an old image** also removes the build cache that only this image had. Before, it stayed for days.
+- **What a cleanup would free,** on a server's page and in `boatyard disk`, no longer includes old cache that newer builds still use, nor images that no registry has.
+- **Upgrading the shared Postgres server, or going back to its old data,** could fail with "in use by another operation" because the panel was just reading the server's size. Nothing was changed, and a second try worked. Boatyard now waits for that.
+
 ## 2.9.0 (2026-12-30)
 
 Postgres 18 for shared databases, and builds that print a lot no longer fail at the very end. There is nothing to do by hand after the update.
