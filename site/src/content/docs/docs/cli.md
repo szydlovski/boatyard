@@ -19,6 +19,8 @@ This opens the same OAuth consent page assistants use, with a one-off listener o
 
 In CI, set `BOATYARD_SERVER` and `BOATYARD_TOKEN` (a [deploy token](/docs/security/#deploy-tokens), or the API token) instead of signing in. Add `--json` to any command for machine-readable output.
 
+In GitHub Actions, `szydlovski/boatyard-actions@v1` [deploys a service](/docs/security/#deploy-tokens), and `szydlovski/boatyard-actions/setup@v1` installs `boatyard` for the steps after it.
+
 ## Everyday commands
 
 ```sh
