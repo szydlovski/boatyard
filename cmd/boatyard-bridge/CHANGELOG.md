@@ -3,6 +3,18 @@
 One section per version, newest first. A release (tag `bridge-v…`) can't be
 published without its section.
 
+## 0.2.0 (2026-12-31)
+
+Bridge now carries the name Boatyard everywhere, and one busy instance can no longer fill its storage.
+
+- **One name.** The program, its service, its settings and its data folder are all called `boatyard-bridge`.
+- **A limit for each instance.** Bridge keeps only so much history and so many past alerts from one instance, the newest first, so that a single one can't push out the others.
+
+**To do by hand**
+
+- Everyone signs in again once.
+- A Bridge 0.1.0 can't update itself to this version with its button. Install this one with `scripts/install-bridge.sh`; to keep the instances and the history, move the old settings and data folder over first.
+
 ## 0.1.0 (2026-12-27)
 
 The first version. Boatyard Bridge shows several Boatyard instances in one place and tells you when one of them goes quiet. It runs apart from them, so it is there when a server isn't. It needs Boatyard 2.2 or newer on the instances.
