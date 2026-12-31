@@ -243,8 +243,8 @@ var roomEvery = 3 * time.Second
 
 func untilFull(ctx context.Context, floor int64, free func(context.Context) (int64, bool), why func(free int64) error) (context.Context, func()) {
 	run, cancel := context.WithCancelCause(ctx)
+	t := time.NewTicker(roomEvery)
 	go func() {
-		t := time.NewTicker(roomEvery)
 		defer t.Stop()
 		for {
 			select {
