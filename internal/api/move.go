@@ -61,6 +61,11 @@ func (s *Server) moveService(w http.ResponseWriter, r *http.Request) error {
 		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "move", Actor: who, Revision: v.Revision,
 		Steps: engine.MoveSteps(v.Spec), IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
+		ctx, leave, err := s.eng.Heavy(ctx, rep, "move of "+target(v))
+		if err != nil {
+			return err
+		}
+		defer leave()
 		return s.eng.MoveWithData(ctx, rep, v, req.Server, req.Replace, who)
 	})
 	if err != nil {

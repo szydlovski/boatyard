@@ -95,7 +95,7 @@ Everyday:
                              (--range 1h|24h|7d|30d)
   uptime <service>           its checked domains: up or down, uptime, incidents
                              (--range 24h|7d|30d)
-  drill [run]                the last restore drill, or run one and follow it
+  drill [run|stop]           the last restore drill, run one and follow it, or stop it
                              (exits 1 when it failed)
   ops [service]              recent operations
   domains <service>          its domains and addresses

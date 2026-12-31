@@ -135,6 +135,7 @@ func (e *Engine) buildImage(ctx context.Context, rep *ops.Reporter, dir, tag str
 	for _, k := range sortedKeys(lbls) {
 		args = append(args, "--label", k+"="+lbls[k])
 	}
+	args = append(args, e.boxArgs()...)
 	args = append(args, filepath.Join(dir, filepath.FromSlash(b.Context)))
 	w := rep.Writer()
 	defer w.Flush()

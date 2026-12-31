@@ -16,6 +16,18 @@ Every Sunday at 05:00 (adjustable), and whenever you run one (`boatyard drill ru
 
 Everything is removed afterwards.
 
+## Never at your apps' expense
+
+A drill is the least urgent thing on the server. Its containers get a sliver of
+the CPU and at most a quarter of the memory (never more than 4 GB). It stands
+still while anything is built, restored, moved, upgraded or backed up, and also
+while your apps are short of memory; then it goes on where it was.
+
+A file that needs more memory than that is **skipped**, and says so. **Stop** on
+the Backups page, or `boatyard drill stop`, ends a drill at once. A stopped
+drill counts neither as passed nor as failed, and so does one that a restart
+of the server cut off.
+
 ## Copies in other places
 
 The drill also looks into every storage location: are all copies there, with

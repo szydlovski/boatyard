@@ -30,6 +30,7 @@ import (
 	"github.com/moby/moby/client"
 
 	"boatyard/internal/dns"
+	"boatyard/internal/load"
 	"boatyard/internal/mesh"
 	"boatyard/internal/ops"
 	"boatyard/internal/proxy"
@@ -116,6 +117,9 @@ func (e *Engine) ReleaseRoutes(ctx context.Context) error {
 type shared struct {
 	main *Engine
 
+	line *load.Line // heavy jobs take turns here
+	box  atomic.Pointer[load.Box]
+
 	mu   sync.Mutex
 	live map[string]string // service id → container name serving traffic
 	// placed says which server a service's live container is on (server
@@ -183,6 +187,7 @@ func New(cfg Config, st *store.Store, caddy *proxy.Caddy, log *slog.Logger) (*En
 	e := &Engine{cfg: cfg, docker: dc, st: st, caddy: caddy, log: log,
 		shared: &shared{started: time.Now(), live: map[string]string{}, placed: map[string]string{}, views: map[string]*Engine{}, stacks: map[string]map[string]string{}, lists: map[string]*remoteList{}}}
 	e.main = e
+	e.line = load.NewLine(heavyAtOnce())
 	return e, nil
 }
 
@@ -284,6 +289,12 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 				return fmt.Errorf("start caddy: %w", err)
 			}
 		}
+		if h := c.Container.HostConfig; h.CPUShares != load.ProxyShares || h.MemoryReservation != load.ProxyMemory() {
+			share := proxyShare()
+			if _, err := e.docker.ContainerUpdate(ctx, CaddyName, client.ContainerUpdateOptions{Resources: &share}); err != nil {
+				e.log.Warn("the proxy gets no CPU and memory of its own", "err", err)
+			}
+		}
 		return e.waitCaddy(ctx)
 	}
 	if err := e.pull(ctx, e.cfg.CaddyImage, io.Discard); err != nil && !e.imageExists(ctx, e.cfg.CaddyImage) {
@@ -328,6 +339,7 @@ func (e *Engine) ensureCaddy(ctx context.Context) error {
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
 			Mounts:        mounts,
 			LogConfig:     logConfig(),
+			Resources:     proxyShare(),
 		},
 		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{EdgeNetwork: {}}},
 	})

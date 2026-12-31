@@ -54,7 +54,7 @@ export type DrillCheck = {
 // DrillCopies is what a drill found in one storage location.
 export type DrillCopies = { storage: string; name: string; state: "passed" | "failed" | "unreachable" | "skipped"; files: number; missing?: string[]; sample?: string; error?: string };
 
-export type Drill = { id: string; trigger: string; state: "running" | "passed" | "failed" | "empty"; startedAt: string; finishedAt?: string; checks: DrillCheck[]; copies?: DrillCopies[]; error?: string };
+export type Drill = { id: string; trigger: string; state: "running" | "passed" | "failed" | "empty" | "stopped"; startedAt: string; finishedAt?: string; checks: DrillCheck[]; copies?: DrillCopies[]; error?: string };
 export type Drills = { config: DrillConfig; drills: Drill[]; running?: string; gate: { ok: boolean; why?: string } };
 
 export const backupsApi = {
@@ -79,4 +79,5 @@ export const backupsApi = {
   drills: () => call<Drills>("GET", "/backups/drills"),
   setDrills: (c: DrillConfig) => call<Drills>("PUT", "/backups/drills", c),
   runDrill: () => call<Drill>("POST", "/backups/drills/run"),
+  stopDrill: () => call<Drills>("POST", "/backups/drills/stop"),
 };

@@ -251,6 +251,12 @@ func (e *Engine) siteImage(ctx context.Context, rep *ops.Reporter, s store.Servi
 	for _, k := range sortedKeys(lbls) {
 		args = append(args, "--label", k+"="+lbls[k])
 	}
+	ctx, leave, err := e.Heavy(ctx, rep, "build of "+tag)
+	if err != nil {
+		return "", err
+	}
+	defer leave()
+	args = append(args, e.boxArgs()...)
 	w := rep.Writer()
 	err = e.runDocker(ctx, w, dir, []string{"DOCKER_BUILDKIT=1"}, append(args, dir)...)
 	w.Flush()
@@ -261,8 +267,7 @@ func (e *Engine) siteImage(ctx context.Context, rep *ops.Reporter, s store.Servi
 }
 
 // buildSite produces a site's files in out.
-func (e *Engine) buildSite(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, dir, build, out string) (SiteMeta, error) {
-	var meta SiteMeta
+func (e *Engine) buildSite(ctx context.Context, rep *ops.Reporter, s store.Service, sp *spec.Service, dir, build, out string) (meta SiteMeta, err error) {
 	st := sp.Static
 	if st == nil {
 		st = &spec.Static{}
@@ -273,6 +278,12 @@ func (e *Engine) buildSite(ctx context.Context, rep *ops.Reporter, s store.Servi
 	}
 	appDir := filepath.Join(dir, filepath.FromSlash(b.Context))
 	tag := imageRepo(s) + ":site-" + build
+	ctx, leave, err := e.Heavy(ctx, rep, "build of "+tag)
+	if err != nil {
+		return meta, err
+	}
+	defer leave()
+	defer e.nameBuildMemory(&err)()
 	removeImage := func() {
 		_, _ = e.docker.ImageRemove(context.WithoutCancel(ctx), tag, client.ImageRemoveOptions{Force: true, PruneChildren: true})
 	}

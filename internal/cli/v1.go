@@ -161,8 +161,14 @@ func (a *app) cmdDrill(ctx context.Context, c *mcp.Client, args []string) error 
 			case <-time.After(a.poll * 2):
 			}
 		}
+	case len(pos) == 1 && pos[0] == "stop":
+		if err := c.JSON(ctx, "POST", "/backups/drills/stop", nil, nil, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(a.out, "The restore drill is stopped. Nothing it restored is kept.")
+		return nil
 	case len(pos) > 0:
-		return errors.New("usage: boatyard drill [run]")
+		return errors.New("usage: boatyard drill [run|stop]")
 	default:
 		if err := load(); err != nil {
 			return err

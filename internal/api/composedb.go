@@ -105,6 +105,11 @@ func (s *Server) moveComposeDatabase(w http.ResponseWriter, r *http.Request) err
 		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "move database " + service, Actor: who, Revision: v.Revision,
 		Steps: engine.ConvertSteps(p), IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
+		ctx, leave, err := s.eng.Heavy(ctx, rep, "move of a database out of "+target(v))
+		if err != nil {
+			return err
+		}
+		defer leave()
 		return s.eng.ConvertDatabase(ctx, rep, v, db, p, who)
 	})
 	if err != nil {

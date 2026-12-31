@@ -8,7 +8,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 function DrillState({ d }: { d: Pick<Drill, "state"> }) {
-  const map = { passed: ["ok", "Passed"], failed: ["bad", "Failed"], running: ["info", "Running"], empty: ["idle", "Nothing to restore"] } as const;
+  const map = { passed: ["ok", "Passed"], failed: ["bad", "Failed"], running: ["info", "Running"], empty: ["idle", "Nothing to restore"], stopped: ["idle", "Stopped"] } as const;
   const [tone, label] = map[d.state] ?? ["idle", d.state];
   return <span className={`pill ${tone}`}><span className="dot" />{label}</span>;
 }
@@ -23,9 +23,9 @@ export function RestoreDrills() {
   const [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["drills"], queryFn: api.drills, refetchInterval: (x) => (x.state.data?.running ? 3000 : 60_000) });
   const d = q.data;
-  const run = async () => {
+  const act = (what: () => Promise<unknown>) => async () => {
     try {
-      await api.runDrill();
+      await what();
       qc.invalidateQueries({ queryKey: ["drills"] });
     } catch (e) {
       toast({ title: describeError(e).title, body: describeError(e).body, bad: true });
@@ -41,12 +41,13 @@ export function RestoreDrills() {
             <div className="card-title">Restore drills</div>
             <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
               {d.config.enabled ? `Every ${DAYS[d.config.weekday]} at ${hh(d.config.hour)}` : "Off"}: the newest of every backup is
-              restored into throwaway containers with no network and checked. Copies in every storage location are checked too.
+              restored into throwaway containers with no network and checked. It waits while the server is busy. Copies in every storage location are checked too.
             </div>
           </div>
           <div className="actions" style={{ flexWrap: "nowrap" }}>
             <button type="button" className="btn sm ro-hide" onClick={() => setEditing(true)}>Schedule</button>
-            <button type="button" className="btn sm primary" disabled={!!d.running} onClick={run}>{d.running ? <><span className="spinner" /> Restoring…</> : "Run drill now"}</button>
+            {d.running && <button type="button" className="btn sm ro-hide" onClick={act(api.stopDrill)}>Stop</button>}
+            <button type="button" className="btn sm primary" disabled={!!d.running} onClick={act(api.runDrill)}>{d.running ? <><span className="spinner" /> Restoring…</> : "Run drill now"}</button>
           </div>
         </div>
         {!d.gate.ok && (

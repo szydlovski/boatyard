@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"boatyard/internal/engine"
+	"boatyard/internal/load"
 	"boatyard/internal/s3"
 	"boatyard/internal/secret"
 	"boatyard/internal/spec"
@@ -74,6 +75,7 @@ type Check struct {
 	Error   string  `json:"error,omitempty"`
 	// BackedUpAt is when the restored copy was made.
 	BackedUpAt time.Time `json:"backedUpAt"`
+	noMemory   bool      // the server had too little for it
 }
 
 // CopyCheck is what a drill found in one storage location.
@@ -179,9 +181,9 @@ func (m *Manager) beginDrill(trigger string) (Drill, error) {
 	return Drill{ID: id, Trigger: trigger, State: "running", StartedAt: time.Now().UTC(), Checks: []Check{}}, nil
 }
 
-func (m *Manager) endDrill() {
+func (m *Manager) drillEnded() {
 	m.mu.Lock()
-	m.drilling = ""
+	m.drilling, m.endDrill = "", nil
 	m.mu.Unlock()
 }
 
@@ -194,7 +196,7 @@ func (m *Manager) StartDrill(trigger string) (Drill, error) {
 	m.saveDrill(context.Background(), d)
 	go func() {
 		d := m.drill(context.Background(), d)
-		m.endDrill()
+		m.drillEnded()
 		if m.OnDrill != nil {
 			m.OnDrill(d)
 		}
@@ -208,7 +210,7 @@ func (m *Manager) RunDrill(ctx context.Context, trigger string) (Drill, error) {
 	if err != nil {
 		return d, err
 	}
-	defer m.endDrill()
+	defer m.drillEnded()
 	d = m.drill(ctx, d)
 	if d.State != "passed" {
 		return d, errors.New(d.Error)
@@ -226,7 +228,7 @@ func (m *Manager) DrillGate(ctx context.Context) (ok bool, why string) {
 	}
 	for _, d := range drills {
 		switch d.State {
-		case "running":
+		case "running", "stopped":
 			continue
 		case "passed":
 			if age := time.Since(d.FinishedAt); age > DrillValidFor {
@@ -240,6 +242,45 @@ func (m *Manager) DrillGate(ctx context.Context) (ok bool, why string) {
 		}
 	}
 	return false, "no restore drill has run yet"
+}
+
+// endCutOffDrills closes the drills that a restart ended: nothing else would,
+// and they would show as running for ever.
+func (m *Manager) endCutOffDrills(ctx context.Context) {
+	drills, _ := m.Drills(ctx)
+	for _, d := range drills {
+		if d.State == "running" {
+			d.State, d.Error, d.FinishedAt = "stopped", "Boatyard or the server was restarted while it ran", time.Now().UTC()
+			m.saveDrill(ctx, d)
+		}
+	}
+}
+
+// ErrNoDrill means that no drill is running.
+var ErrNoDrill = errors.New("no restore drill is running")
+
+// StopDrill ends the drill in progress. What it has restored so far stays in
+// the history; it counts neither as passed nor as failed.
+func (m *Manager) StopDrill() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.endDrill == nil {
+		return ErrNoDrill
+	}
+	m.endDrill()
+	return nil
+}
+
+// EndDrill stops the drill in progress because Boatyard goes down, and waits
+// up to patience for its container and its docker command to be gone: what
+// is left of them would go on without anyone looking after it.
+func (m *Manager) EndDrill(patience time.Duration) {
+	if m.StopDrill() != nil {
+		return
+	}
+	for end := time.Now().Add(patience); m.Drilling() != "" && time.Now().Before(end); {
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // drillTarget is one file to restore.
@@ -285,8 +326,20 @@ func (m *Manager) targets(ctx context.Context) (out []drillTarget, gone string, 
 }
 
 func (m *Manager) drill(ctx context.Context, d Drill) Drill {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Hour)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	m.mu.Lock()
+	m.endDrill = stop
+	m.mu.Unlock()
+	// A day: it stands still whenever anything else heavy runs.
+	ctx, cancel := context.WithTimeout(ctx, 24*time.Hour)
 	defer cancel()
+	quiet := m.Line.Quiet()
+	defer quiet.Done()
+	ctx = load.WithQuiet(ctx, quiet)
+	if quiet.Wait(ctx) != nil {
+		return m.finishDrill(ctx, d, ctx.Err())
+	}
 	// First, since what was gone may be back, and is then restored below.
 	d.Copies = m.checkCopies(ctx)
 	targets, gone, err := m.targets(ctx)
@@ -305,7 +358,17 @@ func (m *Manager) drill(ctx context.Context, d Drill) Drill {
 	m.log.Info("restore drill started", "drill", d.ID, "files", len(targets))
 	var failed []string
 	for _, t := range targets {
+		if quiet.Wait(ctx) != nil {
+			return m.finishDrill(ctx, d, ctx.Err())
+		}
 		c := m.drillOne(ctx, t)
+		if c.noMemory && quiet.Paused() && quiet.Wait(ctx) == nil {
+			// It gave way to a build. Once more, now that it's alone.
+			c = m.drillOne(ctx, t)
+		}
+		if ctx.Err() != nil { // cut off, which says nothing about the file
+			return m.finishDrill(ctx, d, ctx.Err())
+		}
 		d.Checks = append(d.Checks, c)
 		m.saveDrill(ctx, d)
 		if c.State == "failed" {
@@ -325,7 +388,10 @@ func (m *Manager) drill(ctx context.Context, d Drill) Drill {
 
 func (m *Manager) finishDrill(ctx context.Context, d Drill, err error) Drill {
 	d.FinishedAt = time.Now().UTC()
-	if err != nil {
+	if errors.Is(err, context.Canceled) {
+		d.State, d.Error = "stopped", "stopped before it was done"
+		m.log.Info("restore drill stopped", "drill", d.ID, "files", len(d.Checks))
+	} else if err != nil {
 		d.State, d.Error = "failed", m.explain(err.Error())
 		m.log.Error("restore drill failed", "drill", d.ID, "err", err)
 	} else {
@@ -356,14 +422,14 @@ func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 			c.Error = err.Error()
 			return c
 		}
-		rc, c.Source, c.From = r, src.Kind, src.Name
+		rc, c.Source, c.From = patient(ctx, r), src.Kind, src.Name
 	} else {
 		// A database's drill server can take a minute to start, and a
 		// download left that long unread may be cut off: open it once the
 		// server reads.
 		lz := &lazyFile{open: func() (io.ReadCloser, Source, error) { return m.openFor(ctx, t) }}
 		defer func() { c.Source, c.From = lz.src.Kind, lz.src.Name }()
-		rc = lz
+		rc = patient(ctx, lz)
 	}
 	defer rc.Close()
 	de, ok := m.eng.(DrillEngine)
@@ -407,12 +473,31 @@ func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 		var log strings.Builder
 		res, err := de.DrillDatabase(ctx, db, rc, &limitedWriter{w: &log, n: 8 << 10})
 		if err != nil {
+			if errors.Is(err, engine.ErrDrillMemory) {
+				c.State, c.noMemory = "skipped", true
+			}
 			c.Error = err.Error()
 			return c
 		}
 		c.Result = res.Summary(db.Engine)
 	}
 	return c
+}
+
+// patientReader reads only while its drill may go on, so that what reads
+// from it stands still too.
+type patientReader struct {
+	io.ReadCloser
+	ctx context.Context
+}
+
+func patient(ctx context.Context, rc io.ReadCloser) io.ReadCloser { return patientReader{rc, ctx} }
+
+func (r patientReader) Read(p []byte) (int, error) {
+	if err := load.QuietOf(r.ctx).Wait(r.ctx); err != nil {
+		return 0, err
+	}
+	return r.ReadCloser.Read(p)
 }
 
 // drillDB finds the engine and version a dump came from: the service's

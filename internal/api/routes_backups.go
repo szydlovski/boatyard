@@ -22,4 +22,5 @@ func (s *Server) backupsRoutes(h handle) {
 	h("GET /api/v1/backups/drills", s.getDrills)
 	h("PUT /api/v1/backups/drills", s.putDrills)
 	h("POST /api/v1/backups/drills/run", s.runDrill)
+	h("POST /api/v1/backups/drills/stop", s.stopDrill)
 }

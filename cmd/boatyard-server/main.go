@@ -294,11 +294,13 @@ func run(log *slog.Logger) error {
 	warnPassword(dataDir, log)
 	hub := ops.NewHub()
 	runner := ops.NewRunner(st, hub, log)
+	eng.Protect(ctx)
 	alerts := alert.New(st, log)
 	backups, err := backup.New(st, eng, dataDir, log)
 	if err != nil {
 		return err
 	}
+	backups.Line = eng.Line()
 	panelLink := func(path string) string {
 		if h := eng.PanelHost(context.Background()); h != "" {
 			return "https://" + h + path
@@ -556,6 +558,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	log.Info("waiting for running operations")
+	backups.EndDrill(20 * time.Second)
 	runner.Wait()
 	return nil
 }

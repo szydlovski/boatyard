@@ -736,6 +736,11 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 		Steps: []string{"Fetch backup", "Restore database"}, IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
 		rep.Step("Fetch backup")
+		ctx, leave, err := s.eng.Heavy(ctx, rep, "restore of "+target(v))
+		if err != nil {
+			return err
+		}
+		defer leave()
 		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err
@@ -873,6 +878,11 @@ func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Ser
 		Steps: []string{"Fetch backup", "Restore " + what}, IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
 		rep.Step("Fetch backup")
+		ctx, leave, err := s.eng.Heavy(ctx, rep, "restore of "+target(v))
+		if err != nil {
+			return err
+		}
+		defer leave()
 		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err

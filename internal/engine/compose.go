@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net"
@@ -253,7 +254,7 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 		if err := run(ctx, w, dir, env, "docker", compose("pull", "--ignore-buildable")...); err != nil {
 			rep.Logf("pull: %v", err)
 		}
-		if err := run(ctx, w, dir, env, "docker", compose("build", "--no-cache", "--pull")...); err != nil {
+		if err := x.composeBuild(ctx, rep, w, s, dir, env, compose("build", "--no-cache", "--pull")); err != nil {
 			w.Flush()
 			return err
 		}
@@ -261,10 +262,19 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 	if ctx.Value(prepareOnlyKey{}) != nil {
 		err := run(ctx, w, dir, env, "docker", compose("pull", "--ignore-buildable", "--policy", "missing")...)
 		if err == nil {
-			err = run(ctx, w, dir, env, "docker", compose("build")...)
+			err = x.composeBuild(ctx, rep, w, s, dir, env, compose("build"))
 		}
 		w.Flush()
 		return err
+	}
+	if !NoCache(ctx) && e.composeBuilds(ctx, dir, files, env) {
+		// On its own first, in turn with other heavy work: "up" below finds
+		// everything built, and never waits with containers half replaced.
+		err := x.composeBuild(ctx, rep, w, s, dir, env, compose("build"))
+		w.Flush()
+		if err != nil {
+			return err
+		}
 	}
 	tried := s.DeployedRevision == 0 && e.Placement(s.ID) != target && e.triedOn(ctx, s.ID, e.Placement(s.ID))
 	if e.Placement(s.ID) != target && ctx.Value(otherDataKey{}) == nil { // else the move puts it right
@@ -375,6 +385,43 @@ func (e *Engine) deployCompose(ctx context.Context, rep *ops.Reporter, s store.S
 		e.log.Warn("write down a deployed stack", "service", s.ID, "err", err)
 	}
 	return nil
+}
+
+// composeBuilds reports whether a compose file has anything to build.
+func (e *Engine) composeBuilds(ctx context.Context, dir string, files, env []string) bool {
+	out, err := composeRead(ctx, dir, env, append(slices.Clone(files[1:]), "config", "--format", "json", "--no-env-resolution")...)
+	if err != nil {
+		return false // the deploy says why
+	}
+	var c struct {
+		Services map[string]struct {
+			Build json.RawMessage `json:"build"`
+		} `json:"services"`
+	}
+	if json.Unmarshal(out, &c) != nil {
+		return false
+	}
+	for _, s := range c.Services {
+		if len(s.Build) > 0 && string(s.Build) != "null" {
+			return true
+		}
+	}
+	return false
+}
+
+// composeBuild runs docker compose build when it is its turn. Compose can't
+// name a control group for its builds, so the one Docker puts them in gets
+// the limits meanwhile.
+func (x *Engine) composeBuild(ctx context.Context, rep *ops.Reporter, w io.Writer, s store.Service, dir string, env, args []string) (err error) {
+	ctx, leave, err := x.Heavy(ctx, rep, "build of "+composeProject(s))
+	if err != nil {
+		return err
+	}
+	defer leave()
+	if !x.Remote() {
+		defer x.boxed().Adopt(ctx)()
+	}
+	return run(ctx, w, dir, env, "docker", args...)
 }
 
 // composeImages lists the images a compose file names (best effort); files

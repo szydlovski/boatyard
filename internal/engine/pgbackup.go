@@ -9,7 +9,10 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"boatyard/internal/load"
 )
 
 // Postgres dumps and restores run pg_dump / pg_restore inside the service's
@@ -61,7 +64,15 @@ func dockerExec(ctx context.Context, ctr string, env map[string]string, stdin io
 	cmd.Stdout = stdout
 	var stderr bytes.Buffer
 	cmd.Stderr = &limitedBuffer{b: &stderr, max: 16 << 10}
-	if err := cmd.Run(); err != nil {
+	if load.QuietOf(ctx) != nil {
+		// A restore drill must end when it is stopped, whatever hangs. Not so
+		// for a backup: its last bytes may take long to be written.
+		cmd.WaitDelay = 10 * time.Second
+	}
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		if cause := context.Cause(ctx); errors.Is(cause, errDrillGone) {
+			return cause
+		}
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = err.Error()

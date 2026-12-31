@@ -85,3 +85,21 @@ func (s *Server) runDrill(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, 202, d)
 	return nil
 }
+
+// stopDrill: POST /api/v1/backups/drills/stop ends the drill in progress.
+func (s *Server) stopDrill(w http.ResponseWriter, r *http.Request) error {
+	if err := s.backupsOff(); err != nil {
+		return err
+	}
+	if err := s.backups.StopDrill(); err != nil {
+		return errf(409, "not_running", "", "%v", err)
+	}
+	s.log.Info("restore drill stopped", "by", actor(r))
+	s.notify("backups")
+	v, err := s.drillsState(r)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 202, v)
+	return nil
+}

@@ -95,7 +95,14 @@ func (s *Server) restoreSharedPG(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) runSharedPG(w http.ResponseWriter, r *http.Request, kind string, steps []string, job ops.Job) error {
 	op, err := s.runner.Start(r.Context(), ops.Request{Lock: sharedPGLock, Target: "Shared Postgres", Kind: kind, Actor: actor(r),
-		Steps: steps, IdemKey: r.Header.Get("Idempotency-Key")}, job)
+		Steps: steps, IdemKey: r.Header.Get("Idempotency-Key")}, func(ctx context.Context, rep *ops.Reporter) error {
+		ctx, leave, err := s.eng.Heavy(ctx, rep, kind+" of the shared Postgres server")
+		if err != nil {
+			return err
+		}
+		defer leave()
+		return job(ctx, rep)
+	})
 	if err != nil {
 		return err
 	}

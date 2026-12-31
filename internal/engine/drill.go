@@ -12,6 +12,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
+	"boatyard/internal/load"
 	"boatyard/internal/secret"
 	"boatyard/internal/spec"
 )
@@ -77,7 +78,7 @@ func drillServer(d *spec.DB) (*spec.DB, error) {
 // DrillDatabase starts a throwaway server like d (same engine and
 // version), loads the dump in r into a fresh database and counts what
 // arrived. log gets the tools' output.
-func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log io.Writer) (DrillResult, error) {
+func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log io.Writer) (_ DrillResult, err error) {
 	if d == nil {
 		return DrillResult{}, fmt.Errorf("no database settings")
 	}
@@ -106,6 +107,7 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	env := map[string]string{}
 	cfg := &container.Config{Image: image, Labels: map[string]string{LabelManaged: "true", LabelDrill: "true"}}
 	dbContainer(scratch, env, cfg)
+	cfg.Cmd = append(cfg.Cmd, drillFlags(scratch.Engine)...)
 	e.oldHealth(cfg)
 	for k, v := range env {
 		cfg.Env = append(cfg.Env, k+"="+v)
@@ -127,6 +129,9 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 			AutoRemove:    false,
 			LogConfig:     logConfig(),
 			RestartPolicy: restart,
+			Resources:     e.drillShare(),
+			// When a build and a drill don't fit together, the drill goes.
+			OomScoreAdj: 1000,
 		},
 	})
 	if err != nil {
@@ -138,8 +143,17 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	if _, err := e.docker.ContainerStart(ctx, res.ID, client.ContainerStartOptions{}); err != nil {
 		return DrillResult{}, fmt.Errorf("start drill container: %w", err)
 	}
+	defer e.standStill(ctx, res.ID)()
+	// A docker exec has been seen to hang after its container was gone.
+	ctx, done := e.whileRuns(ctx, res.ID)
+	defer done()
+	defer func() {
+		if err != nil && ctx.Err() == nil && e.outOfMemory(ctx, res.ID) {
+			err = fmt.Errorf("%w (%s)", ErrDrillMemory, humanBytes(load.DrillMemory()))
+		}
+	}()
 	fmt.Fprintf(log, "started %s (%s)\n", name, image)
-	if err := e.waitDrillHealthy(ctx, res.ID, 4*time.Minute); err != nil {
+	if err := e.waitDrillHealthy(ctx, res.ID, 15*time.Minute); err != nil {
 		return DrillResult{}, err
 	}
 	var out bytes.Buffer
@@ -237,6 +251,9 @@ func (e *Engine) waitDrillHealthy(ctx context.Context, id string, timeout time.D
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(time.Second):
+			if load.QuietOf(ctx).Paused() {
+				deadline = deadline.Add(time.Second)
+			}
 		}
 	}
 }
@@ -248,8 +265,9 @@ func (e *Engine) DrillVolume(ctx context.Context, r io.Reader) (DrillResult, err
 		return DrillResult{}, err
 	}
 	var out bytes.Buffer
-	err := runDocker(ctx, r, &out, "run", "--rm", "-i", "--network", "none", "--label", LabelDrill+"=true", volumeHelperImage,
-		"sh", "-c", `mkdir /r && tar -C /r -xzf - && echo "$(find /r -type f | wc -l) $(du -sk /r | cut -f1)"`)
+	args := append([]string{"run", "--rm", "-i", "--network", "none", "--label", LabelDrill + "=true", "--cpu-shares", strconv.Itoa(drillShares), "--oom-score-adj", "1000"}, e.boxArgs()...)
+	err := runDocker(ctx, r, &out, append(args, volumeHelperImage,
+		"sh", "-c", `mkdir /r && tar -C /r -xzf - && echo "$(find /r -type f | wc -l) $(du -sk /r | cut -f1)"`)...)
 	if err != nil {
 		return DrillResult{}, fmt.Errorf("unpack: %w", err)
 	}

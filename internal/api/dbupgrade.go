@@ -43,6 +43,11 @@ func (s *Server) upgradeDatabase(w http.ResponseWriter, r *http.Request) error {
 		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "upgrade database", Actor: who, Revision: v.Revision,
 		Steps: engine.UpgradeSteps(next), IdemKey: r.Header.Get("Idempotency-Key"),
 	}, func(ctx context.Context, rep *ops.Reporter) error {
+		ctx, leave, err := s.eng.Heavy(ctx, rep, "upgrade of "+target(v))
+		if err != nil {
+			return err
+		}
+		defer leave()
 		return s.eng.UpgradeDatabase(ctx, rep, v, next, who)
 	})
 	if err != nil {

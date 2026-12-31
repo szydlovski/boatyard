@@ -86,6 +86,8 @@ These go in `/etc/boatyard/boatyard.env`. Restart with `sudo systemctl restart b
 | `BOATYARD_ACME_EMAIL` | | Let's Encrypt account email |
 | `BOATYARD_GITHUB_TOKEN` | | Fallback for private repos and ghcr.io; prefer the GitHub App |
 | `BOATYARD_WEBHOOK_SECRET` | | Manual webhooks; the GitHub App brings its own secret |
+| `BOATYARD_HEAVY_JOBS` | 1, or 2 from 8 CPUs and 15 GB | How many builds, restores, moves, upgrades and backups [run at the same time](/docs/first-deploy/#busy-servers); the others wait |
+| `BOATYARD_BUILD_MEMORY_MB` | 60% of the server's memory, at least 768 | What all builds together may use |
 | `BOATYARD_MESH` | on | `off` turns off the WireGuard mesh for [more servers](/docs/multi-server/) |
 
 ## Run it locally

@@ -26,6 +26,7 @@ import (
 
 	"github.com/moby/moby/client"
 
+	"boatyard/internal/load"
 	"boatyard/internal/mesh"
 	"boatyard/internal/metrics"
 	"boatyard/internal/usage"
@@ -111,6 +112,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		c.Containers = a.containers
 	}
 	a.Log.Info("reporting to", "server", a.Server)
+	go load.Protect(ctx, a.Log)
 	a.meshBoot()
 	defer a.meshClose()
 	t := time.NewTicker(metrics.Interval)

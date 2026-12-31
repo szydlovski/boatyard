@@ -65,8 +65,8 @@ test("the shared Postgres server is upgraded, and taken back", async ({ signedIn
     "--health-cmd", "pg_isready -h 127.0.0.1 -U postgres", "--health-interval", "1s", "--health-retries", "60",
     "postgres:17-alpine", "postgres", "-c", "max_connections=400");
   await expect.poll(() => onServer("docker", "inspect", "-f", "{{.State.Health.Status}}", "boatyard-postgres"), { timeout: 30_000 }).toBe("healthy");
-  await api.project("sharing");
-  const made = await api.service("sharing", "db", { kind: "database", database: { engine: "postgres", shared: true } });
+  await api.project("shared-pg");
+  const made = await api.service("shared-pg", "db", { kind: "database", database: { engine: "postgres", shared: true } });
   const { spec } = await api.call<{ spec: { database: { database: string } } }>("GET", `/services/${made.id}`);
   const ask = (q: string) => onServer("docker", "exec", "boatyard-postgres", "psql", "-qtAX", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", spec.database.database, "-c", q);
   ask("create table notes (body text); insert into notes values ('from 17')");

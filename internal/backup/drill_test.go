@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"boatyard/internal/engine"
+	"boatyard/internal/load"
 	"boatyard/internal/spec"
 )
 
@@ -133,5 +134,142 @@ func TestDrillDue(t *testing.T) {
 	}
 	if _, err := e.m.SetDrillConfig(ctx, DrillConfig{Weekday: 7}); err == nil {
 		t.Fatal("accepted weekday 7")
+	}
+}
+
+// blockingDrills restores until its context ends.
+type blockingDrills struct {
+	*fakeEngine
+	began chan struct{}
+}
+
+func (b *blockingDrills) DrillDatabase(ctx context.Context, _ *spec.DB, r io.Reader, _ io.Writer) (engine.DrillResult, error) {
+	close(b.began)
+	<-ctx.Done()
+	_, err := r.Read(make([]byte, 1))
+	return engine.DrillResult{}, err
+}
+
+func TestStopDrill(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if err := e.m.StopDrill(); !errors.Is(err, ErrNoDrill) {
+		t.Fatal(err)
+	}
+	if _, err := e.m.SetPolicy(ctx, Policy{ServiceID: e.db, Enabled: true, Databases: []string{"extra"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.m.RunNow(ctx, Apps, "test", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.m.RunDrill(ctx, "test"); err != nil {
+		t.Fatal(err)
+	}
+	b := &blockingDrills{fakeEngine: e.eng, began: make(chan struct{})}
+	e.m.eng = b
+	ended := make(chan Drill, 1)
+	e.m.OnDrill = func(d Drill) { ended <- d }
+	if _, err := e.m.StartDrill("test"); err != nil {
+		t.Fatal(err)
+	}
+	<-b.began
+	e.m.EndDrill(10 * time.Second) // as on shutdown; StopDrill is its first half
+	if e.m.Drilling() != "" {
+		t.Error("it didn't wait for the end")
+	}
+	select {
+	case d := <-ended:
+		if d.State != "stopped" || len(d.Checks) != 0 {
+			t.Errorf("%+v", d)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it goes on")
+	}
+	if ok, why := e.m.DrillGate(ctx); !ok {
+		t.Error("a stopped drill holds updates up:", why)
+	}
+	if e.m.Drilling() != "" {
+		t.Error("still running")
+	}
+}
+
+func TestADrillWaitsForABuild(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.m.Line = load.NewLine(1)
+	if _, err := e.m.RunNow(ctx, System, "test", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, leave, err := e.m.Line.Enter(ctx, "build", 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan Drill, 1)
+	e.m.OnDrill = func(d Drill) { ended <- d }
+	if _, err := e.m.StartDrill("test"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case d := <-ended:
+		t.Fatalf("it ran beside a build: %+v", d)
+	case <-time.After(300 * time.Millisecond):
+	}
+	leave()
+	if d := <-ended; d.State != "passed" {
+		t.Errorf("%+v", d)
+	}
+}
+
+func TestADrillCutOffByARestart(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.m.saveDrill(ctx, Drill{ID: "20261227-040000.000", Trigger: "schedule", State: "running", StartedAt: time.Now()})
+	m, err := New(e.m.st, e.m.eng, e.m.dataDir, e.m.log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds, _ := m.Drills(ctx); len(ds) != 1 || ds[0].State != "stopped" || ds[0].FinishedAt.IsZero() {
+		t.Errorf("%+v", ds)
+	}
+}
+
+// crowdedDrills has no memory for the first database, because a build is on.
+type crowdedDrills struct {
+	*fakeEngine
+	build func() // begins one, which ends a little later
+	tries int
+}
+
+func (c *crowdedDrills) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log io.Writer) (engine.DrillResult, error) {
+	if c.tries++; c.tries == 1 {
+		c.build()
+		return engine.DrillResult{}, engine.ErrDrillMemory
+	}
+	return c.fakeEngine.DrillDatabase(ctx, d, r, log)
+}
+
+func TestADrillThatGaveWayTriesAgain(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.m.Line = load.NewLine(1)
+	if _, err := e.m.SetPolicy(ctx, Policy{ServiceID: e.db, Enabled: true, Databases: []string{"extra"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.m.RunNow(ctx, Apps, "test", nil); err != nil {
+		t.Fatal(err)
+	}
+	c := &crowdedDrills{fakeEngine: e.eng}
+	c.build = func() {
+		_, leave, err := e.m.Line.Enter(ctx, "build", 0, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		time.AfterFunc(100*time.Millisecond, leave)
+	}
+	e.m.eng = c
+	d, err := e.m.RunDrill(ctx, "test")
+	if err != nil || d.State != "passed" || len(d.Checks) != 1 || d.Checks[0].State != "passed" || c.tries != 2 {
+		t.Errorf("%+v %v after %d tries", d, err, c.tries)
 	}
 }

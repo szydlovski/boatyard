@@ -36,6 +36,7 @@ boatyard domains remove acme.production.web www.acme.com
 boatyard traffic acme.production.web
 boatyard jobs acme.production.api    # cron jobs; jobs run <service> <job>
 boatyard drill run                   # a restore drill now
+boatyard drill stop                  # end the one in progress
 boatyard registries add ghcr.io --username you < token.txt   # a private registry's login
 boatyard tokens create "GitHub Actions" acme.production.api   # a token that can only deploy this
 boatyard machines                    # servers

@@ -209,6 +209,7 @@ func (e *Engine) railpackBuild(ctx context.Context, rep *ops.Reporter, appDir, w
 	for _, k := range sortedKeys(lbls) {
 		args = append(args, "--label", k+"="+lbls[k])
 	}
+	args = append(args, e.boxArgs()...)
 	args = append(args, appDir)
 	w := rep.Writer()
 	defer w.Flush()
@@ -435,7 +436,13 @@ func secretsHash(env map[string]string) string {
 }
 
 // buildApp builds an app's image from a checkout with the right builder.
-func (e *Engine) buildApp(ctx context.Context, rep *ops.Reporter, dir, tag string, sp *spec.Service, lbls map[string]string, cacheKey string) error {
+func (e *Engine) buildApp(ctx context.Context, rep *ops.Reporter, dir, tag string, sp *spec.Service, lbls map[string]string, cacheKey string) (err error) {
+	ctx, leave, err := e.Heavy(ctx, rep, "build of "+tag)
+	if err != nil {
+		return err
+	}
+	defer leave()
+	defer e.nameBuildMemory(&err)()
 	b := sp.Build
 	if resolveBuilder(dir, b) == spec.BuilderDockerfile {
 		if b.Builder == spec.BuilderAuto {

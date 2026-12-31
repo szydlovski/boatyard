@@ -25,6 +25,7 @@ import (
 	"unicode"
 
 	"boatyard/internal/engine"
+	"boatyard/internal/load"
 	"boatyard/internal/s3"
 	"boatyard/internal/spec"
 	"boatyard/internal/store"
@@ -257,6 +258,9 @@ type Manager struct {
 	OnStale func([]StaleJob)
 	// OnDrill is called after every restore drill (alerts).
 	OnDrill func(Drill)
+	// Line is where backups and restore drills take turns with other heavy
+	// work; nil: they never wait.
+	Line *load.Line
 	// Explain says more about why a file or a run failed.
 	Explain func(string) string
 
@@ -265,6 +269,7 @@ type Manager struct {
 	unread   map[Kind]bool // the history of an older version couldn't be read
 	copying  int
 	drilling string
+	endDrill context.CancelFunc // of the drill in progress
 	retrying map[string]bool
 	// late are scheduled backups that met a running one at their hour.
 	late     map[string]time.Time
@@ -307,6 +312,7 @@ func New(st *store.Store, eng Engine, dataDir string, log *slog.Logger) (*Manage
 		// Backups must go on even when the old history can't be read.
 		log.Error("read backup history", "err", err)
 	}
+	m.endCutOffDrills(context.Background())
 	return m, nil
 }
 
@@ -1069,13 +1075,16 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 			if (len(only) == 0 && !p.Enabled) || (len(only) > 0 && !slices.Contains(only, p.ServiceID)) {
 				continue
 			}
+			leave := m.turn(ctx, r)
 			free, ok := m.tryHold(p.ServiceID)
 			if !ok {
+				leave()
 				later = append(later, p)
 				continue
 			}
 			save(p)
 			free()
+			leave()
 		}
 		for _, p := range later {
 			m.log.Info("backup waits for a restore", "run", r.ID, "service", p.ServiceID)
@@ -1084,6 +1093,8 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 				r.Items = append(r.Items, Item{Kind: "service", ServiceID: p.ServiceID, Error: "a restore into it was still running; not backed up"})
 				continue
 			}
+			// Without a turn of its own: a restore may be waiting for this
+			// service with one.
 			save(p)
 			free()
 		}
@@ -1093,6 +1104,21 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 		}
 	}
 	return r
+}
+
+// backupPatience is how long a backup waits for a build or a restore to end:
+// it is light next to those, and must be made.
+const backupPatience = 30 * time.Minute
+
+// turn waits until a backup may run beside nothing else that is heavy.
+func (m *Manager) turn(ctx context.Context, r Run) (leave func()) {
+	_, leave, err := m.Line.Enter(ctx, "backup "+r.ID, backupPatience, func(running string) {
+		m.log.Info("backup waits for its turn", "run", r.ID, "running", running)
+	})
+	if err != nil {
+		return func() {} // cancelled: what follows notices
+	}
+	return leave
 }
 
 // makeItem writes one encrypted file and reads it back through verify. The

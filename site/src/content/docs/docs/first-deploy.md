@@ -39,6 +39,19 @@ Press **Deploy**. The deployment shows its steps live:
 
 Once the domain's DNS points at the server, Caddy gets a Let's Encrypt certificate on its own and the app answers on HTTPS.
 
+### Busy servers
+
+Heavy work takes turns, so that it can't bring the server down: builds,
+restores, moves, database upgrades and backups run one at a time (two at a time
+from 8 CPUs and 15 GB). A deploy that waits says so in its log. Builds may use
+all the CPU that nothing else wants, and the memory your apps leave free, up to
+60% of all; SSH, Docker, the proxy and Boatyard itself always keep some of both.
+A build that needs more memory fails with a message that says so.
+[Settings](/docs/install/#configuration) change both limits.
+
+An app without a memory limit of its own can still use up a small server. Set
+one under **Settings → Resources**.
+
 ## 6. Add a database
 
 **New service → Database**, pick Postgres and a version. Then on the app's **Variables** tab add:

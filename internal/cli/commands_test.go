@@ -583,6 +583,12 @@ func TestDrillCommand(t *testing.T) {
 	}
 	contains(t, "drill", out, "Restore drill dr_2 (10 min ago): failed", "12 tables", "archive is cut short", "Automatic updates wait: the last drill failed")
 
+	// drill stop ends it.
+	f.on("POST /backups/drills/stop", `{"drills":[],"gate":{"ok":true}}`)
+	if out := mustCLI(t, "drill", "stop"); !strings.Contains(out, "is stopped") {
+		t.Errorf("drill stop %q", out)
+	}
+
 	// drill run follows the new drill until it is no longer running.
 	f.on("POST /backups/drills/run", `{"id":"dr_1"}`)
 	polls := 0
