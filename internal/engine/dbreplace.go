@@ -94,7 +94,19 @@ func (e *Engine) ReplaceDatabase(ctx context.Context, serviceID string, d *spec.
 		return fmt.Errorf("invalid user name %q", d.User)
 	}
 	p := pgReplace{ctr: ctr, db: db, log: log, env: map[string]string{"PGUSER": d.User}}
-	return e.orInPlace(p.run(ctx, open, save), ctx, serviceID, d, db, open, save, log)
+	err = p.run(ctx, open, save)
+	if save == nil && errors.Is(err, ErrNoRoom) {
+		_, dir, serr := p.space(ctx, db)
+		if serr != nil {
+			return err
+		}
+		lctx, done := watchRoom(ctx, ctr, dir)
+		defer done()
+		if err = e.orInPlace(err, lctx, serviceID, d, db, open, save, log); errors.Is(err, ErrNoRoom) {
+			return fmt.Errorf("%w; %s is incomplete now, restore a smaller backup into it or free some space", err, db)
+		}
+	}
+	return err
 }
 
 // orInPlace restores over the database when there is no room beside it and
@@ -185,37 +197,41 @@ func (p pgReplace) tables(ctx context.Context, db string) (int, error) {
 }
 
 func (p pgReplace) drop(ctx context.Context, db string) error {
-	return dockerExec(ctx, p.ctr, p.vars(db), nil, io.Discard, `exec dropdb -w --if-exists --maintenance-db=template1 "$PGDATABASE"`)
+	// A load that was ended may still be at its last statement.
+	return dockerExec(ctx, p.ctr, p.vars(db), nil, io.Discard, `psql -X -w -q -At -d template1 -v x="$PGDATABASE" >/dev/null 2>&1 <<'END'
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'x' AND pid <> pg_backend_pid();
+END
+exec dropdb -w --if-exists --maintenance-db=template1 "$PGDATABASE"`)
 }
 
-// room fails when a second copy of the database surely doesn't fit.
-func (p pgReplace) room(ctx context.Context) error {
-	out, err := p.sql(ctx, "template1", `SELECT pg_database_size(:'d'); SHOW data_directory;`)
+// room fails when the backup, or a second copy of what is there now, surely
+// doesn't fit.
+func (p pgReplace) room(ctx context.Context) (dir string, err error) {
+	n, dir, err := p.space(ctx, p.db)
 	if err != nil {
-		return err
+		return "", err
 	}
-	size, dir, _ := strings.Cut(out, "\n")
-	n, err := strconv.ParseInt(size, 10, 64)
-	if err != nil {
-		return fmt.Errorf("size of %s: unexpected answer %q", p.db, size)
-	}
-	return roomFor(ctx, p.ctr, strings.TrimSpace(dir), n)
+	n = max(n, restoringSize(ctx))
+	return dir, roomFor(ctx, p.ctr, dir, n+min(n, 1<<30)) // and its write-ahead log
 }
 
 // roomFor fails when n bytes and some don't fit where dir is.
 func roomFor(ctx context.Context, ctr, dir string, n int64) error {
+	free, ok := freeIn(ctx, ctr, dir)
+	if need := n + n/10 + restoreFloor; ok && free < need {
+		return fmt.Errorf("%w: it needs about %s next to the current data, and %s are free", ErrNoRoom, humanBytes(need), humanBytes(free))
+	}
+	return nil // or no such tools in the image: the load itself will tell
+}
+
+// freeIn is the space left where dir is in a container.
+func freeIn(ctx context.Context, ctr, dir string) (int64, bool) {
 	var out strings.Builder
 	if err := dockerExec(ctx, ctr, map[string]string{"PFY_DIR": dir}, nil, &out, `set -- "$PFY_DIR"; `+roomScript); err != nil {
-		return nil // no such tools in the image: the load itself will tell
+		return 0, false
 	}
 	free, err := strconv.ParseInt(strings.TrimSpace(out.String()), 10, 64)
-	if err != nil {
-		return nil
-	}
-	if need := n + n/10 + 100<<20; free<<10 < need {
-		return fmt.Errorf("%w: it needs about %s next to the current data, and %s are free", ErrNoRoom, humanBytes(need), humanBytes(free<<10))
-	}
-	return nil
+	return free << 10, err == nil
 }
 
 // ErrNoRoom means that a second copy of a database doesn't fit on its server.
@@ -243,7 +259,8 @@ func (p pgReplace) run(ctx context.Context, open func() (io.ReadCloser, error), 
 	if err := p.drop(ctx, newDB); err != nil { // of a restore that was cut off
 		return err
 	}
-	if err := p.room(ctx); err != nil {
+	dir, err := p.room(ctx)
+	if err != nil {
 		return fmt.Errorf("%w; nothing was changed", err)
 	}
 	swapped := false
@@ -264,8 +281,13 @@ func (p pgReplace) run(ctx context.Context, open func() (io.ReadCloser, error), 
 	if err != nil {
 		return err
 	}
-	err = dockerExec(ctx, p.ctr, p.vars(newDB), rc, p.log, `exec pg_restore -w -d "$PGDATABASE" --exit-on-error `+p.load)
+	lctx, done := watchRoom(ctx, p.ctr, dir)
+	err = dockerExec(lctx, p.ctr, p.vars(newDB), rc, p.log, `exec pg_restore -w -d "$PGDATABASE" --exit-on-error `+p.load)
+	done()
 	rc.Close()
+	if errors.Is(err, ErrNoRoom) {
+		return fmt.Errorf("%w; %s was left as it is", err, p.db)
+	}
 	if err != nil {
 		return fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, p.db)
 	}
@@ -327,8 +349,10 @@ func (p pgReplace) keepOld(ctx context.Context, save SaveOld) error {
 
 // inPlace is a server whose databases can't be renamed.
 type inPlace interface {
-	// room fails with ErrNoRoom when a second copy of db doesn't fit.
-	room(ctx context.Context, db string) error
+	// room fails with ErrNoRoom when a second copy of db, or the backup,
+	// doesn't fit. dir is where the server keeps its data.
+	room(ctx context.Context, db string) (dir string, err error)
+	container() string
 	// create makes a database like like, empty.
 	create(ctx context.Context, db, like string) error
 	// recreate empties db.
@@ -380,7 +404,10 @@ func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.R
 	}
 	fmt.Fprintf(log, "replacing %s\n", db)
 	if err = s.recreate(ctx, db); err == nil {
-		err = loadFrom(ctx, s, db, open)
+		dir, _ := s.room(ctx, db)
+		lctx, done := watchRoom(ctx, s.container(), dir)
+		err = loadFrom(lctx, s, db, open)
+		done()
 	}
 	if err == nil {
 		return nil
@@ -405,7 +432,8 @@ func replaceInPlace(ctx context.Context, s inPlace, db string, open func() (io.R
 // where the login may not create databases.
 func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (io.ReadCloser, error), log io.Writer) (tried bool, err error) {
 	beside := besideName(db, replaceNew)
-	if err := s.room(ctx, db); err != nil {
+	dir, err := s.room(ctx, db)
+	if err != nil {
 		return false, fmt.Errorf("%w; nothing was changed", err)
 	}
 	if err := s.drop(ctx, beside); err != nil && !accessDenied(err) {
@@ -426,7 +454,13 @@ func tryBeside(ctx context.Context, s inPlace, db string, was int, open func() (
 		}
 	}()
 	fmt.Fprintf(log, "trying the backup next to %s\n", db)
-	if err := loadFrom(ctx, s, beside, open); err != nil {
+	lctx, done := watchRoom(ctx, s.container(), dir)
+	err = loadFrom(lctx, s, beside, open)
+	done()
+	if errors.Is(err, ErrNoRoom) {
+		return false, fmt.Errorf("%w; %s was left as it is", err, db)
+	}
+	if err != nil {
 		return false, fmt.Errorf("the backup doesn't load: %w; %s was left as it is", err, db)
 	}
 	n, err := s.tables(ctx, beside)
@@ -489,23 +523,21 @@ func (s *mysqlSide) sql(ctx context.Context, q string) (string, error) {
 	return strings.TrimSpace(out.String()), err
 }
 
-func (s *mysqlSide) room(ctx context.Context, db string) error {
+func (s *mysqlSide) container() string { return s.ctr }
+
+func (s *mysqlSide) room(ctx context.Context, db string) (string, error) {
 	if err := s.askLog(ctx); err != nil {
-		return err
+		return "", err
 	}
-	out, err := s.sql(ctx, `SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0), @@datadir FROM information_schema.TABLES WHERE TABLE_SCHEMA = `+sqlString(db)+`;`)
+	n, dir, err := s.space(ctx, db)
 	if err != nil {
-		return err
+		return "", err
 	}
-	size, dir, _ := strings.Cut(out, "\t")
-	n, err := strconv.ParseInt(size, 10, 64)
-	if err != nil {
-		return fmt.Errorf("size of %s: unexpected answer %q", db, out)
-	}
+	n = max(n, restoringSize(ctx))
 	if s.logs {
 		n *= 3 // the trial, and what it and the restore write into the log
 	}
-	return roomFor(ctx, s.ctr, dir, n)
+	return dir, roomFor(ctx, s.ctr, dir, n)
 }
 
 // definerRe finds who made a view, trigger, routine or event in a dump.
@@ -614,16 +646,14 @@ func (s *mongoSide) eval(ctx context.Context, db, js string) (string, error) {
 	return strings.TrimSpace(lastLine(out.String())), err
 }
 
-func (s *mongoSide) room(ctx context.Context, db string) error {
-	out, err := s.eval(ctx, db, `print(Math.ceil(db.getSiblingDB(process.env.PFY_D).stats().totalSize || 0))`)
+func (s *mongoSide) container() string { return s.ctr }
+
+func (s *mongoSide) room(ctx context.Context, db string) (string, error) {
+	n, dir, err := s.space(ctx, db)
 	if err != nil {
-		return err
+		return "", err
 	}
-	n, err := strconv.ParseInt(out, 10, 64)
-	if err != nil {
-		return fmt.Errorf("size of %s: unexpected answer %q", db, out)
-	}
-	return roomFor(ctx, s.ctr, "/data/db", n)
+	return dir, roomFor(ctx, s.ctr, dir, max(n, restoringSize(ctx)))
 }
 
 func (s *mongoSide) create(context.Context, string, string) error { return nil } // the load makes it

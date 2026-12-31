@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -147,7 +148,12 @@ func (e *Engine) DrillDatabase(ctx context.Context, d *spec.DB, r io.Reader, log
 	// A docker exec has been seen to hang after its container was gone.
 	ctx, done := e.whileRuns(ctx, res.ID)
 	defer done()
+	ctx, unwatch := e.drillWatch(ctx)
+	defer unwatch()
 	defer func() {
+		if cause := ownCause(ctx); err != nil && errors.Is(cause, ErrDrillDisk) {
+			err = cause
+		}
 		if err != nil && ctx.Err() == nil && e.outOfMemory(ctx, res.ID) {
 			err = fmt.Errorf("%w (%s)", ErrDrillMemory, humanBytes(load.DrillMemory()))
 		}
@@ -264,10 +270,15 @@ func (e *Engine) DrillVolume(ctx context.Context, r io.Reader) (DrillResult, err
 	if err := e.volumeHelper(ctx); err != nil {
 		return DrillResult{}, err
 	}
+	ctx, unwatch := e.drillWatch(ctx)
+	defer unwatch()
 	var out bytes.Buffer
 	args := append([]string{"run", "--rm", "-i", "--network", "none", "--label", LabelDrill + "=true", "--cpu-shares", strconv.Itoa(drillShares), "--oom-score-adj", "1000"}, e.boxArgs()...)
 	err := runDocker(ctx, r, &out, append(args, volumeHelperImage,
 		"sh", "-c", `mkdir /r && tar -C /r -xzf - && echo "$(find /r -type f | wc -l) $(du -sk /r | cut -f1)"`)...)
+	if cause := ownCause(ctx); err != nil && cause != nil {
+		return DrillResult{}, cause
+	}
 	if err != nil {
 		return DrillResult{}, fmt.Errorf("unpack: %w", err)
 	}

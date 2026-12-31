@@ -273,3 +273,59 @@ func TestADrillThatGaveWayTriesAgain(t *testing.T) {
 		t.Errorf("%+v %v after %d tries", d, err, c.tries)
 	}
 }
+
+// smallServer has too little disk for a database.
+type smallServer struct {
+	*fakeEngine
+	asked int64
+}
+
+func (s *smallServer) DatabaseSize(context.Context, string, *spec.DB, string) (int64, error) {
+	return 7 << 30, nil
+}
+
+func (s *smallServer) DrillRoom(_ context.Context, n int64, _ bool) error {
+	s.asked = n
+	return engine.ErrDrillDisk
+}
+
+func (s *smallServer) DrillDatabase(context.Context, *spec.DB, io.Reader, io.Writer) (engine.DrillResult, error) {
+	return engine.DrillResult{}, errors.New("it was started")
+}
+
+func TestADrillLeavesOutWhatDoesNotFit(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	s := &smallServer{fakeEngine: e.eng}
+	e.m.eng = s
+	if _, err := e.m.SetPolicy(ctx, Policy{ServiceID: e.db, Enabled: true, Databases: []string{"extra"}}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.m.RunNow(ctx, Apps, "test", nil)
+	if err != nil || r.Items[0].Unpacked != 7<<30 {
+		t.Fatalf("%+v %v", r.Items, err)
+	}
+	if n := e.m.RestoredSize(ctx, r.ID, r.Items[0].Name); n != 7<<30 {
+		t.Errorf("RestoredSize %d", n)
+	}
+	d, err := e.m.RunDrill(ctx, "test")
+	if err != nil || d.State != "passed" || d.Untried != 1 || d.Checks[0].State != "skipped" || s.asked != 7<<30 {
+		t.Errorf("no disk: %+v %v", d, err)
+	}
+
+	// Disk, but no memory, however long it waits.
+	defer func(d time.Duration) { drillMemoryPatience = d }(drillMemoryPatience)
+	drillMemoryPatience = 10 * time.Millisecond
+	e.m.eng = &struct{ *fakeEngine }{e.eng}
+	asked := 0
+	e.m.memory = func() (uint64, uint64) { asked++; return 800 << 20, 300 << 20 }
+	d, err = e.m.RunDrill(ctx, "test")
+	if err != nil || d.Untried != 1 || !strings.Contains(d.Checks[0].Error, "300") || asked < 2 {
+		t.Errorf("no memory: %+v %v, asked %d times", d, err, asked)
+	}
+	// It comes in time.
+	e.m.memory = func() (uint64, uint64) { return 800 << 20, 900 << 20 }
+	if d, err = e.m.RunDrill(ctx, "test"); err != nil || d.Untried != 0 || d.Checks[0].State != "passed" {
+		t.Errorf("memory: %+v %v", d, err)
+	}
+}

@@ -23,7 +23,11 @@ the CPU and at most a quarter of the memory (never more than 4 GB). It stands
 still while anything is built, restored, moved, upgraded or backed up, and also
 while your apps are short of memory; then it goes on where it was.
 
-A file that needs more memory than that is **skipped**, and says so. **Stop** on
+Before each file, the drill looks whether the server can take it. A file that
+needs more memory or disk than there is to spare is **skipped**, and says how much
+it needs. At least 1 GB of the disk stays free, and a drill that comes close to
+using that up is ended. A skipped file proves nothing about its backup, so an
+alert tells you which drills left some out. **Stop** on
 the Backups page, or `boatyard drill stop`, ends a drill at once. A stopped
 drill counts neither as passed nor as failed, and so does one that a restart
 of the server cut off.

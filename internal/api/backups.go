@@ -654,6 +654,15 @@ func (f backupFile) saveReplaced(rep *ops.Reporter, save func() (backup.Opener, 
 	return open, nil
 }
 
+// refused says that a restore wasn't begun. overHelps: giving up what is there
+// now makes room.
+func refused(err error, overHelps bool) error {
+	if overHelps && errors.Is(err, engine.ErrNoRoom) {
+		return fmt.Errorf("%w. Nothing was changed. Free some space, or restore without keeping a copy (noSafetyCopy)", err)
+	}
+	return fmt.Errorf("%w. Nothing was changed", err)
+}
+
 // fetchBackup returns how to read the backup each time it is needed. A copy
 // that lies elsewhere is downloaded once.
 func (s *Server) fetchBackup(ctx context.Context, f backupFile, rep *ops.Reporter) (open backup.Opener, done func(), err error) {
@@ -741,6 +750,10 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 			return err
 		}
 		defer leave()
+		ctx = engine.RestoringSize(ctx, s.backups.RestoredSize(ctx, src.run, src.file))
+		if err := s.eng.CheckRestore(ctx, rep, where, dbs, db, src.noSafety && !newDB); err != nil {
+			return refused(err, !newDB && !src.noSafety)
+		}
 		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err
@@ -765,7 +778,7 @@ func (s *Server) restoreDatabase(w http.ResponseWriter, r *http.Request, v store
 				return err
 			}
 			defer rc.Close()
-			return s.eng.RestoreDatabase(ctx, where, dbs, db, true, rc, lw)
+			return s.eng.RestoreNew(ctx, where, dbs, db, rc, lw)
 		}
 		var save engine.SaveOld
 		if src.noSafety {
@@ -883,6 +896,12 @@ func (s *Server) restoreFile(w http.ResponseWriter, r *http.Request, v store.Ser
 			return err
 		}
 		defer leave()
+		if what != "volume" { // that one is measured exactly before it is emptied
+			ctx = engine.RestoringSize(ctx, s.backups.RestoredSize(ctx, src.run, src.file))
+		}
+		if err := s.eng.CheckRoom(ctx, rep, v.ID); err != nil {
+			return refused(err, false)
+		}
 		open, done, err := s.fetchBackup(ctx, src, rep)
 		if err != nil {
 			return err

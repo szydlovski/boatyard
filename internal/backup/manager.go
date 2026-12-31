@@ -183,6 +183,9 @@ type Item struct {
 	Database  string `json:"database,omitempty"`
 	Volume    string `json:"volume,omitempty"`
 	Size      int64  `json:"size"`
+	// Unpacked is about what it takes on a disk once it is restored; 0 when
+	// that isn't known, as for backups of before 2.12.
+	Unpacked int64 `json:"unpacked,omitempty"`
 	// SHA256 is of the encrypted file, as it lies here and in every copy.
 	SHA256   string `json:"sha256,omitempty"`
 	Verified bool   `json:"verified"`
@@ -283,8 +286,9 @@ type Manager struct {
 
 	// Swapped in tests.
 	openTarget func(Location) (target, error)
-	pause      time.Duration // between tries of a broken download
-	checkWait  time.Duration // how long a drill waits for a busy location
+	pause      time.Duration              // between tries of a broken download
+	memory     func() (need, free uint64) // for a drill's database
+	checkWait  time.Duration              // how long a drill waits for a busy location
 
 	storeMu   sync.Mutex // storage location changes
 	fetchRoom uint64     // what must stay free when a copy is downloaded first
@@ -306,7 +310,7 @@ func New(st *store.Store, eng Engine, dataDir string, log *slog.Logger) (*Manage
 	}
 	m := &Manager{st: st, eng: eng, dataDir: dataDir, log: log, key: key, running: map[Kind]string{}, unread: map[Kind]bool{},
 		booted: time.Now(), retrying: map[string]bool{}, late: map[string]time.Time{}, locks: map[string]chan struct{}{},
-		pause: 5 * time.Second, fetchRoom: 1 << 30, checkWait: 10 * time.Minute}
+		pause: 5 * time.Second, fetchRoom: 1 << 30, checkWait: 10 * time.Minute, memory: load.DrillRoom}
 	m.clearTmp()
 	if err := m.loadHistory(context.Background()); err != nil {
 		// Backups must go on even when the old history can't be read.
@@ -1020,6 +1024,7 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					r.Items = append(r.Items, it)
 					continue
 				}
+				it.Unpacked = m.databaseSize(ctx, where, d, db)
 				up(&it, func(w io.Writer) error { return m.eng.DumpDatabase(ctx, where, d, db, w) },
 					func(rd io.Reader) error { return m.eng.VerifyDatabaseDump(ctx, where, d, rd) })
 			}
@@ -1035,7 +1040,8 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					r.Items = append(r.Items, it)
 				} else {
 					up(&it, func(w io.Writer) error { return m.eng.DumpBucket(ctx, s.ID, s.Spec.Bucket, w) }, func(rd io.Reader) error {
-						_, err := s3.Check(rd)
+						n, err := s3.Check(rd)
+						it.Unpacked = n.Bytes
 						return err
 					})
 				}
@@ -1052,7 +1058,7 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					r.Items = append(r.Items, it)
 					continue
 				}
-				up(&it, func(w io.Writer) error { return m.eng.DumpVolume(ctx, s.ID, dv, w) }, verifyTarGz)
+				up(&it, func(w io.Writer) error { return m.eng.DumpVolume(ctx, s.ID, dv, w) }, it.verifyTarGz)
 			}
 			for _, name := range p.SQLite {
 				it := Item{Kind: "sqlite", ServiceID: s.ID, Service: target, Database: name, Name: sqliteName(target, name)}
@@ -1063,7 +1069,8 @@ func (m *Manager) make(ctx context.Context, r Run, only []string) Run {
 					continue
 				}
 				up(&it, func(w io.Writer) error { return m.eng.DumpSQLite(ctx, s.ID, dv, file, w) }, func(rd io.Reader) error {
-					_, err := sqlitefile.Check(ctx, rd, m.tmpDir())
+					n, err := sqlitefile.Check(ctx, rd, m.tmpDir())
+					it.Unpacked = n.Bytes
 					return err
 				})
 			}
@@ -1195,27 +1202,61 @@ func (m *Manager) verifyDataArchive(r io.Reader) error {
 	return RestoreDataArchive(r, dir, false, func(path string) error { return store.CheckFile(context.Background(), path) })
 }
 
-// verifyTarGz reads a gzipped tar to the end.
+// databaseSize is what a database takes now, or 0.
+func (m *Manager) databaseSize(ctx context.Context, where string, d *spec.DB, db string) int64 {
+	e, ok := m.eng.(interface {
+		DatabaseSize(ctx context.Context, serviceID string, d *spec.DB, db string) (int64, error)
+	})
+	if !ok {
+		return 0
+	}
+	n, err := e.DatabaseSize(ctx, where, d, db)
+	if err != nil {
+		m.log.Debug("size of a database", "database", db, "err", err)
+	}
+	return n
+}
+
+// verifyTarGz reads a volume's archive to the end, and notes what it holds.
+func (it *Item) verifyTarGz(r io.Reader) (err error) {
+	it.Unpacked, err = tarGzSize(r)
+	return err
+}
+
 func verifyTarGz(r io.Reader) error {
+	_, err := tarGzSize(r)
+	return err
+}
+
+// tarGzSize reads a gzipped tar to the end, and says about how much disk its
+// files take.
+func tarGzSize(r io.Reader) (n int64, err error) {
+	const block = 4 << 10
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	tr := tar.NewReader(gz)
 	for {
-		_, err := tr.Next()
+		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := io.Copy(io.Discard, tr); err != nil {
-			return err
+			return 0, err
+		}
+		switch h.Typeflag {
+		case tar.TypeReg:
+			n += (h.Size + block - 1) / block * block
+		case tar.TypeDir:
+			n += block
 		}
 	}
 	_, err = io.Copy(io.Discard, gz)
-	return err
+	return n, err
 }
 
 // Loop starts scheduled runs until ctx ends: Boatyard's own at its hour,

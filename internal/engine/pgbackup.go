@@ -70,7 +70,7 @@ func dockerExec(ctx context.Context, ctr string, env map[string]string, stdin io
 		cmd.WaitDelay = 10 * time.Second
 	}
 	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		if cause := context.Cause(ctx); errors.Is(cause, errDrillGone) {
+		if cause := ownCause(ctx); cause != nil {
 			return cause
 		}
 		msg := strings.TrimSpace(stderr.String())

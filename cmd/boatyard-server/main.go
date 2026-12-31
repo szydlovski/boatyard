@@ -371,11 +371,16 @@ func run(log *slog.Logger) error {
 		}
 	}
 	backups.OnDrill = func(d backup.Drill) {
-		if d.State != "failed" {
+		if d.State != "failed" && d.Untried == 0 {
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
+		if d.State != "failed" {
+			_ = alerts.Send(ctx, alert.Alert{Kind: "drill_failed", Severity: "info",
+				Title: fmt.Sprintf("Restore drill %s left out %d of %d backups", d.ID, d.Untried, len(d.Checks)), Message: "This server has too little free disk space or memory to try them, so nothing shows that they can be restored. The drill says how much each needs.", Link: panelLink("/backups")}, "", 0)
+			return
+		}
 		_ = alerts.Send(ctx, alert.Alert{Kind: "drill_failed", Severity: "critical",
 			Title: "Restore drill " + d.ID + " failed", Message: d.Error + " Automatic updates wait until a drill passes.", Link: panelLink("/backups")}, "", 0)
 	}

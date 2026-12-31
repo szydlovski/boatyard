@@ -114,6 +114,7 @@ func Dump(ctx context.Context, path string, w io.Writer) error {
 type Contents struct {
 	Tables int
 	Rows   int64
+	Bytes  int64 // the file's size
 }
 
 // Check unpacks a dump to a temporary folder .snap-* in tmpDir, runs SQLite's integrity check
@@ -135,7 +136,7 @@ func Check(ctx context.Context, r io.Reader, tmpDir string) (Contents, error) {
 	if err != nil {
 		return c, err
 	}
-	if _, err := io.Copy(f, gz); err != nil {
+	if c.Bytes, err = io.Copy(f, gz); err != nil {
 		return c, err
 	}
 	if err := f.Close(); err != nil {

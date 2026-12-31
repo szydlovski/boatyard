@@ -77,6 +77,19 @@ func DrillMemory() int64 {
 	return int64(min(max(total/4, 512<<20), 4<<30))
 }
 
+// RestoreRoom is how much memory should be free before a restore into a
+// running database starts, and how much is: 0 when that isn't known. The
+// database's own memory is there already.
+func RestoreRoom() (need, free uint64) {
+	return spare(Memory()) + 128<<20, meminfo("MemAvailable")
+}
+
+// DrillRoom is the same for a restore drill, which starts a database of its
+// own: it can do with half of the most it may have.
+func DrillRoom() (need, free uint64) {
+	return spare(Memory()) + uint64(DrillMemory()/2), meminfo("MemAvailable")
+}
+
 // Box is the control group for what heavy jobs run. The zero Box is none:
 // not Linux, not root, or an old kind of control groups.
 type Box struct {

@@ -76,6 +76,7 @@ type Check struct {
 	// BackedUpAt is when the restored copy was made.
 	BackedUpAt time.Time `json:"backedUpAt"`
 	noMemory   bool      // the server had too little for it
+	noRoom     bool      // the same, or too little disk
 }
 
 // CopyCheck is what a drill found in one storage location.
@@ -100,6 +101,9 @@ type Drill struct {
 	StartedAt  time.Time `json:"startedAt"`
 	FinishedAt time.Time `json:"finishedAt,omitzero"`
 	Checks     []Check   `json:"checks"`
+	// Untried counts the files that this server hadn't the disk or the memory
+	// for. The drill proves nothing about them.
+	Untried int `json:"untried,omitempty"`
 	// Copies are the checks of the storage locations.
 	Copies []CopyCheck `json:"copies,omitempty"`
 	Error  string      `json:"error,omitempty"`
@@ -371,6 +375,9 @@ func (m *Manager) drill(ctx context.Context, d Drill) Drill {
 		}
 		d.Checks = append(d.Checks, c)
 		m.saveDrill(ctx, d)
+		if c.noRoom {
+			d.Untried++
+		}
 		if c.State == "failed" {
 			failed = append(failed, c.File+": "+c.Error)
 		}
@@ -402,6 +409,55 @@ func (m *Manager) finishDrill(ctx context.Context, d Drill, err error) Drill {
 	return d
 }
 
+// drillMemoryPatience is how long a drill waits for memory for one file.
+var drillMemoryPatience = 10 * time.Minute
+
+// drillRoom fails when the server hasn't the disk or the memory to try a
+// backup. Nothing has been read or started by then.
+func (m *Manager) drillRoom(ctx context.Context, it Item) error {
+	size := it.Unpacked
+	if size == 0 {
+		size = it.Size * 5 // compressed, as a rule to about a fifth
+	}
+	db := false
+	switch it.Kind {
+	case "bucket": // only read
+		return nil
+	case "data", "sqlite":
+		if free, ok := freeSpace(m.tmpDir()); ok && free < uint64(size)+safetyRoom {
+			return fmt.Errorf("%w: it needs about %s, and %s are free", engine.ErrDrillDisk, human(uint64(size)+safetyRoom), human(free))
+		}
+		return nil
+	case "volume":
+	default:
+		db = true
+	}
+	if e, ok := m.eng.(interface {
+		DrillRoom(ctx context.Context, n int64, db bool) error
+	}); ok {
+		if err := e.DrillRoom(ctx, size, db); err != nil {
+			return err
+		}
+	}
+	if !db {
+		return nil
+	}
+	for end := time.Now().Add(drillMemoryPatience); ; {
+		need, free := m.memory()
+		if free == 0 || free >= need {
+			return nil
+		}
+		if time.Now().After(end) {
+			return fmt.Errorf("%w: it needs about %s, and %s are free", engine.ErrDrillMemory, human(need), human(free))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(min(5*time.Second, drillMemoryPatience)):
+		}
+	}
+}
+
 func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 	c = Check{Kind: t.item.Kind, Backup: string(t.kind) + "/" + t.run.ID, File: t.item.Name, Service: t.item.Service,
 		BackedUpAt: t.run.StartedAt}
@@ -415,6 +471,10 @@ func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 			c.State = "passed"
 		}
 	}()
+	if err := m.drillRoom(ctx, t.item); err != nil {
+		c.State, c.Error, c.noRoom = "skipped", err.Error(), true
+		return c
+	}
 	var rc io.ReadCloser
 	if t.item.Kind == "data" || t.item.Kind == "sqlite" || t.item.Kind == "volume" || t.item.Kind == "bucket" {
 		r, src, err := m.openFor(ctx, t)
@@ -459,6 +519,9 @@ func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 		c.State, c.Error = "skipped", "this engine can't run drills"
 	case t.item.Kind == "volume":
 		res, err := de.DrillVolume(ctx, rc)
+		if errors.Is(err, engine.ErrDrillDisk) {
+			c.State, c.noRoom = "skipped", true
+		}
 		if err != nil {
 			c.Error = err.Error()
 			return c
@@ -474,7 +537,10 @@ func (m *Manager) drillOne(ctx context.Context, t drillTarget) (c Check) {
 		res, err := de.DrillDatabase(ctx, db, rc, &limitedWriter{w: &log, n: 8 << 10})
 		if err != nil {
 			if errors.Is(err, engine.ErrDrillMemory) {
-				c.State, c.noMemory = "skipped", true
+				c.State, c.noMemory, c.noRoom = "skipped", true, true
+			}
+			if errors.Is(err, engine.ErrDrillDisk) {
+				c.State, c.noRoom = "skipped", true
 			}
 			c.Error = err.Error()
 			return c

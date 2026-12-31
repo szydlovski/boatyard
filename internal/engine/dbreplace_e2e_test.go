@@ -157,7 +157,89 @@ func testReplace(t *testing.T, c replaceCase) (*Engine, func(string) string) {
 		t.Fatalf("undo: %v\n%s", err, log.String())
 	}
 	is("undone", c.now)
+	testRoom(t, e, c.d, dump.Bytes(), func(when string) { t.Helper(); is(when, c.now) })
 	return e, sh
+}
+
+// stalling gives half a dump, then waits, then gives the rest.
+type stalling struct {
+	b    []byte
+	half int
+}
+
+func (s *stalling) Read(p []byte) (int, error) {
+	if len(s.b) == 0 {
+		return 0, io.EOF
+	}
+	if len(s.b) <= s.half && s.half > 0 {
+		s.half = 0
+		time.Sleep(8 * time.Second)
+	}
+	n := copy(p[:min(len(p), 100)], s.b)
+	s.b = s.b[n:]
+	return n, nil
+}
+
+// testRoom restores without the room for it. same checks that nothing changed.
+func testRoom(t *testing.T, e *Engine, d *spec.DB, dump []byte, same func(when string)) {
+	t.Helper()
+	ctx := context.Background()
+	size, err := e.DatabaseSize(ctx, "x", d, d.Database)
+	if err != nil || size < 1000 {
+		t.Fatalf("size %d %v", size, err)
+	}
+	fits := func(n int64, over bool) error {
+		return e.CheckRestore(RestoringSize(ctx, n), nil, "x", d, d.Database, over)
+	}
+	if err := fits(size, false); err != nil {
+		t.Errorf("a backup that fits: %v", err)
+	}
+	if err := fits(1<<50, true); !errors.Is(err, ErrNoRoom) {
+		t.Errorf("a backup of 1 PB: %v", err)
+	}
+	if err := e.ReplaceDatabase(RestoringSize(ctx, 1<<50), "x", d, d.Database, opener(dump), keeping(new([]byte)), io.Discard); !errors.Is(err, ErrNoRoom) {
+		t.Errorf("replaced with 1 PB: %v", err)
+	}
+	same("after a restore without room")
+
+	if err := e.RestoreNew(ctx, "x", d, "appnew", bytes.NewReader(dump[:len(dump)/2]), io.Discard); err == nil {
+		t.Errorf("half a backup as a new database: %v", err)
+	}
+	same("after half a new database")
+	if err := e.RestoreNew(ctx, "x", d, d.Database, bytes.NewReader(dump), io.Discard); err == nil || !strings.Contains(err.Error(), "already") {
+		t.Errorf("new over what is there: %v", err)
+	}
+	same("after a new one of the same name")
+
+	// The disk fills up while it loads.
+	floor, every := restoreFloor, roomEvery
+	restoreFloor, roomEvery = 1<<50, time.Second
+	err = e.RestoreNew(ctx, "x", d, "appnew", &stalling{dump, len(dump) / 2}, io.Discard)
+	restoreFloor, roomEvery = floor, every
+	if !errors.Is(err, ErrNoRoom) {
+		t.Errorf("a disk that fills up: %v", err)
+	}
+	same("after the disk filled up")
+	if _, cctx, _, s, err := e.dbSide(ctx, "x", d, io.Discard); err != nil {
+		t.Error(err)
+	} else if there, err := s.has(cctx, "appnew"); err != nil || there {
+		t.Errorf("left behind: %v %v", there, err)
+	}
+
+	if err := e.RestoreNew(ctx, "x", d, "appnew", bytes.NewReader(dump), io.Discard); err != nil {
+		t.Fatalf("a new database: %v", err)
+	}
+	_, cctx, _, s, err := e.dbSide(ctx, "x", d, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if there, err := s.has(cctx, "appnew"); err != nil || !there {
+		t.Errorf("the new database: %v %v", there, err)
+	}
+	if err := s.drop(cctx, "appnew"); err != nil {
+		t.Error(err)
+	}
+	same("after the new one was dropped")
 }
 
 func TestE2EReplacePostgres(t *testing.T) {

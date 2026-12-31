@@ -51,6 +51,11 @@ func TestE2ERestoreAndUndo(t *testing.T) {
 	for _, it := range run.Items {
 		file[it.ServiceID] = it.Name
 	}
+	for _, it := range run.Items {
+		if it.Unpacked == 0 && it.ServiceID != bucket {
+			t.Errorf("%s doesn't say how much it takes restored", it.Name)
+		}
+	}
 	if len(file) != 3 {
 		t.Fatalf("%+v", run.Items)
 	}
@@ -89,10 +94,18 @@ func TestE2ERestoreAndUndo(t *testing.T) {
 		t.Fatalf("restored %q\n%s", got, log)
 	}
 	old := safety(db)
+	if old.Items[0].Unpacked == 0 {
+		t.Error("the copy doesn't say how big the database was")
+	}
 	time.Sleep(time.Second)
 	restore(old.ID, old.Items[0].Name, db, "succeeded", map[string]any{"database": "app"})
 	if got := sql("select body from notes"); got != "second" {
 		t.Fatalf("taken back: %q", got)
+	}
+
+	restore(run.ID, file[db], db, "succeeded", map[string]any{"database": "looked", "newDatabase": true})
+	if got := in(db, `psql -U "$POSTGRES_USER" -d looked -Atc "select body from notes"`); got != "first" {
+		t.Fatalf("new database: %q", got)
 	}
 
 	power := func(action, state string) {

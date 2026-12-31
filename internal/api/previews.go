@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"boatyard/internal/backup"
+	"boatyard/internal/engine"
 	"boatyard/internal/github"
 	"boatyard/internal/ops"
 	"boatyard/internal/spec"
@@ -531,6 +532,11 @@ func (s *Server) restorePreviewData(ctx context.Context, base store.Environment,
 		for _, db := range dbs {
 			run, item, ok := latestDump(runs, baseID[v.Name], db)
 			if !ok {
+				continue
+			}
+			sized := engine.RestoringSize(ctx, s.backups.RestoredSize(ctx, run, item))
+			if err := s.eng.CheckRestore(sized, nil, v.ID, full.Spec.Database, db, false); err != nil {
+				errs = append(errs, fmt.Errorf("%s/%s: %w", v.Name, db, err))
 				continue
 			}
 			rc, err := s.backups.Open(ctx, backup.Apps, run, item)

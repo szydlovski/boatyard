@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -55,23 +56,37 @@ func (r *roomWriter) Write(p []byte) (int, error) {
 // on Boatyard's disk, going by the backup's own size: some restores can only
 // make that copy when the backup is in place already.
 func (m *Manager) RoomToSave(ctx context.Context, run, file string) error {
-	r, err := m.st.BackupRun(ctx, string(Apps), run)
-	if err != nil {
-		return nil // the restore itself tells
-	}
-	var x Run
-	if json.Unmarshal(r, &x) != nil {
-		return nil
-	}
-	it := x.item(file)
+	it := m.itemOf(ctx, run, file)
 	if it == nil {
-		return nil
+		return nil // the restore itself tells
 	}
 	free, ok := freeSpace(m.dataDir)
 	if need := it.Size + safetyRoom; ok && free < uint64(need) {
 		return fmt.Errorf("not enough free disk space on Boatyard's server for a copy of what is there now: it needs about %d MiB, and %d are free", need>>20, free>>20)
 	}
 	return nil
+}
+
+func (m *Manager) itemOf(ctx context.Context, run, file string) *Item {
+	r, err := m.st.BackupRun(ctx, string(Apps), run)
+	if err != nil {
+		return nil
+	}
+	var x Run
+	if json.Unmarshal(r, &x) != nil {
+		return nil
+	}
+	return x.item(file)
+}
+
+// RestoredSize is how much disk an app backup takes at least once it is
+// restored; 0 when the history doesn't know the file.
+func (m *Manager) RestoredSize(ctx context.Context, run, file string) int64 {
+	it := m.itemOf(ctx, run, file)
+	if it == nil {
+		return 0
+	}
+	return cmp.Or(it.Unpacked, it.Size)
 }
 
 // Opener reads a backup again from its start.
@@ -94,6 +109,7 @@ func targetOf(s store.Service) string { return s.Project + "." + s.Environment +
 func (m *Manager) SaveDatabase(ctx context.Context, s store.Service, name, where string, d *spec.DB, dump func(io.Writer) error) (Opener, error) {
 	it := Item{ServiceID: s.ID, Service: targetOf(s), Database: name}
 	it.Kind, it.Name = d.Dump(it.Service, strings.ReplaceAll(name, "/", "."))
+	it.Unpacked = m.databaseSize(ctx, where, d, strings.TrimPrefix(name[strings.LastIndex(name, "/")+1:], "/"))
 	r, err := m.SaveReplaced(ctx, it, beforeRestore, dump, func(rd io.Reader) error { return m.eng.VerifyDatabaseDump(ctx, where, d, rd) })
 	return m.opener(ctx, r, it.Name), err
 }

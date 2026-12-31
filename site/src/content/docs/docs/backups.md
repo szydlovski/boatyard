@@ -119,7 +119,14 @@ write to it. The backup is loaded next to it and checked; if it doesn't load,
 nothing changes. Postgres then swaps the two and disconnects clients for a
 moment. MySQL, MariaDB and MongoDB are emptied and filled, and get their old data
 back if that fails. Both need room for a second copy of the database, and nothing
-is touched without it. A restore stays out of MySQL's binary log, so a replica or
+is touched without it.
+
+**A restore first looks whether the server can take it:** is there disk and
+memory for this backup? A big one is refused before anything is downloaded or
+changed, and the message says how much it needs and how much is free. While a
+database loads, Boatyard watches the disk and ends the restore before it is full.
+A restore into a new database that fails removes that database again. A restore
+stays out of MySQL's binary log, so a replica or
 another program that reads that log doesn't see it.
 
 When Postgres was swapped but the old data couldn't be saved, the restore fails
