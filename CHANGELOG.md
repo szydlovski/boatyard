@@ -4,6 +4,39 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.11.0 (2026-12-31)
+
+Heavy work can no longer take the server down. Restore drills give way to everything else, builds take turns, and SSH, Docker, the proxy and Boatyard always keep some memory and CPU. There is nothing to do by hand after the update.
+
+### Before you update
+
+- **The first build of each app** after the update builds everything once more, so it takes longer once.
+- **A build that only just fitted into memory** may now fail, with a message that says so. A memory limit on your largest app makes room.
+
+### New
+
+- **Heavy work takes turns.** Builds, restores, moves, database upgrades and backups run one at a time, or two at a time on servers from 8 CPUs and 15 GB. A deploy that waits says so in its log. Before, any number of them ran at once.
+- **Builds have limits.** They get the memory your apps leave free, less a small reserve, and never more than 60% of the server's. They get only the CPU time that nothing else wants. Before, Linux ended whatever it liked when memory ran out, such as the proxy or a database.
+- **SSH, Docker, the proxy and Boatyard keep some memory and CPU,** so that you can sign in and use the panel however busy the server is. The same goes for connected servers.
+- **Stop a restore drill at once:** on the Backups page, with `boatyard drill stop`, or with `backups.drills.stop` over MCP.
+- **Two settings** in `/etc/boatyard/boatyard.env` change the limits: `BOATYARD_HEAVY_JOBS` and `BOATYARD_BUILD_MEMORY_MB`.
+
+### Changed
+
+- **A restore drill gets a sliver of the CPU** and at most a quarter of the memory. It stands still while other heavy work runs or your apps are short of memory, and may take longer.
+- **A file that needs more memory than a drill may use is skipped,** with the reason, and doesn't fail the drill.
+- **A scheduled backup** waits up to 30 minutes for its turn, then runs anyway.
+
+### Fixed
+
+- **A restore drill could hang for good** after its container had ended.
+- **A drill that a restart cut off** is shown as **Stopped**, not as running for ever, also those of earlier versions. Boatyard ends the drill when it stops itself, so nothing of it stays behind.
+
+### Good to know
+
+- An app without a memory limit of its own can still use up a small server.
+- Builds of compose stacks on connected servers have no memory limit yet.
+
 ## 2.10.0 (2026-12-31)
 
 Boatyard now goes by its current name only, and the build cache stays within its limit. Read "Before you update" if you still use names from before 2.8.0.
