@@ -58,6 +58,7 @@ func checkJWT(t *testing.T, tok string, pub *rsa.PublicKey, appID string) {
 func TestManifestFlowTokensAndRepos(t *testing.T) {
 	key, pemKey := newKey(t)
 	minted := 0
+	app := map[string]any{"events": []string{"push"}}
 	hookURL, hookSecret := "https://example.invalid/boatyard", ""
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := r.Header.Get("Authorization")
@@ -82,7 +83,7 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 			hookURL, hookSecret = b["url"], b["secret"]
 			w.Write([]byte("{}"))
 		case r.Method == "GET" && r.URL.Path == "/app":
-			json.NewEncoder(w).Encode(map[string]any{"events": []string{"push"}})
+			json.NewEncoder(w).Encode(app)
 		case r.URL.Path == "/app/hook/deliveries":
 			w.Write([]byte("[]"))
 		case r.Method == "POST" && r.URL.Path == "/app/installations/7/access_tokens":
@@ -181,11 +182,24 @@ func TestManifestFlowTokensAndRepos(t *testing.T) {
 		t.Fatalf("repos %+v %v", repos, err)
 	}
 
+	// Its owner renames the App on GitHub: the name and every link follow, and
+	// the rest stays.
+	app = map[string]any{"slug": "harbour", "name": "Harbour", "html_url": "https://github.com/apps/harbour", "events": []string{"push"}}
+	c.ForgetHook()
+	info = c.Info(ctx)
+	if info.Slug != "harbour" || info.Name != "Harbour" || info.HTMLURL != "https://github.com/apps/harbour" || !info.Webhooks ||
+		info.InstallURL != "https://github.com/apps/harbour/installations/new" || info.Hook.SettingsURL != "https://github.com/settings/apps/harbour" {
+		t.Fatalf("after a rename: %+v hook %+v", info, info.Hook)
+	}
+
 	// The App survives a restart: it is stored sealed.
 	c2 := New(st)
 	c2.api = gh.URL
 	if c2.WebhookSecret(ctx) != "whsec" {
 		t.Fatal("app not persisted")
+	}
+	if a, err := c2.load(ctx); err != nil || a.Slug != "harbour" || a.PEM == "" {
+		t.Fatalf("the new name isn't kept: %v", err)
 	}
 	if err := c2.Disconnect(ctx); err != nil || New(st).Info(ctx).Connected {
 		t.Fatal("disconnect")

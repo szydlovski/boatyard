@@ -22,6 +22,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -300,14 +301,25 @@ func (c *Client) hookStatus(ctx context.Context, a *App, insts []Installation) *
 		return &h
 	}
 	c.mu.Unlock()
+	h := &Hook{}
+	var app struct {
+		Slug    string   `json:"slug"`
+		Name    string   `json:"name"`
+		HTMLURL string   `json:"html_url"`
+		Events  []string `json:"events"`
+	}
+	jwt, err := c.jwt(ctx)
+	if err == nil && c.do(ctx, "GET", "/app", "Bearer "+jwt, nil, &app) == nil {
+		h.Push = slices.Contains(app.Events, "push")
+		a = c.renamed(ctx, a, app.Slug, app.Name, app.HTMLURL)
+	}
 	base := "https://github.com/settings/apps/" + a.Slug
 	for _, in := range insts {
 		if in.Account == a.Owner && in.Type == "Organization" {
 			base = "https://github.com/organizations/" + a.Owner + "/settings/apps/" + a.Slug
 		}
 	}
-	h := &Hook{SettingsURL: base, EventsURL: base + "/permissions"}
-	jwt, err := c.jwt(ctx)
+	h.SettingsURL, h.EventsURL = base, base+"/permissions"
 	if err != nil {
 		h.Error = err.Error()
 		return h
@@ -321,16 +333,6 @@ func (c *Client) hookStatus(ctx context.Context, a *App, insts []Installation) *
 	}
 	if !strings.Contains(cfg.URL, placeholderHook) {
 		h.URL = cfg.URL
-	}
-	var app struct {
-		Events []string `json:"events"`
-	}
-	if err := c.do(ctx, "GET", "/app", "Bearer "+jwt, nil, &app); err == nil {
-		for _, ev := range app.Events {
-			if ev == "push" {
-				h.Push = true
-			}
-		}
 	}
 	var ds []struct {
 		DeliveredAt string `json:"delivered_at"`
@@ -346,6 +348,27 @@ func (c *Client) hookStatus(ctx context.Context, a *App, insts []Installation) *
 	c.mu.Unlock()
 	cp := *h
 	return &cp
+}
+
+// renamed keeps the App's name and links as GitHub has them now: its owner can
+// rename it there, which changes its links too. It returns the App to use.
+func (c *Client) renamed(ctx context.Context, a *App, slug, name, htmlURL string) *App {
+	if slug == "" || name == "" || htmlURL == "" || slug == a.Slug && name == a.Name && htmlURL == a.HTMLURL {
+		return a
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.app == nil || c.app.ID != a.ID {
+		return a // disconnected, or another one connected meanwhile
+	}
+	next := *c.app
+	next.Slug, next.Name, next.HTMLURL = slug, name, htmlURL
+	raw, _ := json.Marshal(next)
+	if c.st.SetSetting(ctx, settingKey, raw) != nil {
+		return a // the next look tries again
+	}
+	c.app = &next
+	return c.app
 }
 
 // ForgetHook drops the cached webhook status, so the next Info asks GitHub.
@@ -395,10 +418,11 @@ func (c *Client) SetWebhook(ctx context.Context, publicURL string) (Info, error)
 	next.Webhooks = true
 	next.HookSetAt = time.Now().UTC().Format(time.RFC3339)
 	raw, _ := json.Marshal(next)
+	c.mu.Lock()
 	if err := c.st.SetSetting(ctx, settingKey, raw); err != nil {
+		c.mu.Unlock()
 		return Info{}, err
 	}
-	c.mu.Lock()
 	c.app, c.hook = &next, nil
 	c.mu.Unlock()
 	return c.Info(ctx), nil
@@ -414,14 +438,16 @@ func (c *Client) Info(ctx context.Context) Info {
 	if a == nil {
 		return Info{Installations: []Installation{}}
 	}
-	inf := Info{Connected: true, Slug: a.Slug, Name: a.Name, HTMLURL: a.HTMLURL, Owner: a.Owner, Webhooks: a.Webhooks,
-		InstallURL: "https://github.com/apps/" + a.Slug + "/installations/new"}
-	insts, err := c.Installations(ctx, false)
-	if err != nil {
-		inf.Error = err.Error()
+	insts, instErr := c.Installations(ctx, false)
+	hook := c.hookStatus(ctx, a, insts)
+	if now, err := c.load(ctx); err == nil && now != nil {
+		a = now // it may have a new name
 	}
-	inf.Installations = insts
-	inf.Hook = c.hookStatus(ctx, a, insts)
+	inf := Info{Connected: true, Slug: a.Slug, Name: a.Name, HTMLURL: a.HTMLURL, Owner: a.Owner, Webhooks: a.Webhooks,
+		InstallURL: "https://github.com/apps/" + a.Slug + "/installations/new", Installations: insts, Hook: hook}
+	if instErr != nil {
+		inf.Error = instErr.Error()
+	}
 	inf.Webhooks = inf.Hook.Ready()
 	return inf
 }
