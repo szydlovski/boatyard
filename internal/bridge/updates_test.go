@@ -91,6 +91,54 @@ func TestUpdates(t *testing.T) {
 	}
 }
 
+// An address shared with others can be refused by GitHub's API all the time.
+// Then the update is found without the API; if that fails too, it says why.
+func TestUpdatesWithoutAPI(t *testing.T) {
+	rs := releases{"0.2.0": "b", "0.3.0": "c", "0.4.0": ""}
+	gone := false
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/repos/"):
+			w.Header().Set("X-RateLimit-Remaining", "0")
+			w.Header().Set("X-RateLimit-Reset", "1798761600") // 2027-01-01 00:00 UTC
+			w.WriteHeader(403)
+		case gone:
+			w.WriteHeader(503)
+		case r.URL.Path == "/me/fork.git/info/refs":
+			for _, ref := range []string{"heads/main", "tags/v9.0.0", "tags/bridge-v0.1.0", "tags/bridge-v0.2.0", "tags/bridge-v0.2.0^{}", "tags/bridge-v0.3.0", "tags/bridge-v0.4.0", "tags/bridge-v0.5.0-try.1"} {
+				fmt.Fprintf(w, "0042%040d refs/%s\n", 7, ref)
+			}
+		case r.URL.Path == "/me/fork/bridge-v0.3.0/cmd/boatyard-bridge/CHANGELOG.md":
+			_, _ = io.WriteString(w, "# New\n\n## 0.3.0 (2027-01-02)\n\nThree.\n\n## 0.2.0 (2027-01-01)\n\nTwo.\n")
+		case strings.Contains(r.URL.Path, "/bridge-v0.4.0/"):
+			http.NotFound(w, r)
+		default:
+			rs.ServeHTTP(w, r)
+		}
+	}))
+	defer gh.Close()
+	x := newBench(t)
+	t.Setenv("BRIDGE_STARTED_BY", "")
+	me, err := self.Start(x.dir, "0.1.0", x.b.log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := NewUpdates(x.b, me, "0.1.0", "me/fork", gh.URL, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := u.Check(context.Background(), 0)
+	if in.Error != "" || in.Latest != "0.3.0" || len(in.Versions) != 2 || in.Versions[0].Notes != "Three." || in.Versions[1].Notes != "Two." ||
+		in.Published != "2027-01-02" || in.URL != gh.URL+"/me/fork/releases/tag/bridge-v0.3.0" {
+		t.Fatalf("on offer: %+v", in)
+	}
+	gone = true
+	in = u.Check(context.Background(), 0)
+	if !strings.Contains(in.Error, "shares the address. Try again after 00:01 UTC") || in.Latest != "0.3.0" {
+		t.Errorf("when nothing answers: %+v", in)
+	}
+}
+
 func TestUpdateWithWrongDownload(t *testing.T) {
 	gh := httptest.NewServer(releases{"0.2.0": "#!/bin/sh\necho something else\n"})
 	defer gh.Close()

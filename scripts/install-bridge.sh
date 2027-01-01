@@ -49,9 +49,10 @@ else
   VERSION="${BRIDGE_VERSION:-}"; VERSION="${VERSION#v}"
   if [ -z "$VERSION" ]; then
     # Bridge's releases sit among Boatyard's, as bridge-v…, and "latest" is
-    # always a Boatyard.
-    fetch "https://api.github.com/repos/$REPO/releases?per_page=100" > "$TMP/releases" || die "Couldn't ask GitHub for the newest version."
-    VERSION="$(grep -o '"tag_name": *"bridge-v[0-9.]*"' "$TMP/releases" | sed 's/.*bridge-v//; s/"//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+    # always a Boatyard. Git's list of tags, not GitHub's API: the API refuses an
+    # address that many machines share.
+    fetch "https://github.com/$REPO.git/info/refs?service=git-upload-pack" > "$TMP/refs" || die "Couldn't ask GitHub for the newest version."
+    VERSION="$(grep -a -o 'refs/tags/bridge-v[0-9][0-9.]*$' "$TMP/refs" | sed 's/.*bridge-v//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
     [ -n "$VERSION" ] || die "No release of Boatyard Bridge found in $REPO."
   fi
   BASE="https://github.com/$REPO/releases/download/bridge-v$VERSION"

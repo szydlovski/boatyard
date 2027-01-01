@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -58,6 +59,7 @@ type Updates struct {
 	repo    string // owner/name
 	api     string
 	web     string
+	raw     string // files of the repository
 	restart func()
 	b       *Bridge
 
@@ -77,9 +79,9 @@ func NewUpdates(b *Bridge, me *self.Self, version, repo, github string, restart 
 	if !repoRe.MatchString(repo) {
 		return nil, fmt.Errorf("%q isn't a GitHub repository, write it as owner/name", repo)
 	}
-	u := &Updates{self: me, version: version, repo: repo, api: "https://api.github.com", web: "https://github.com", restart: restart, b: b}
+	u := &Updates{self: me, version: version, repo: repo, api: "https://api.github.com", web: "https://github.com", raw: "https://raw.githubusercontent.com", restart: restart, b: b}
 	if github != "" {
-		u.api, u.web = github, github
+		u.api, u.web, u.raw = github, github, github
 	}
 	u.info = UpdateInfo{Current: version, DevBuild: !changelog.Released(version)}
 	return u, nil
@@ -117,6 +119,14 @@ func (u *Updates) Check(ctx context.Context, maxAge time.Duration) UpdateInfo {
 	}
 	in := UpdateInfo{Current: u.version, DevBuild: !changelog.Released(u.version), CheckedAt: time.Now().UTC()}
 	found, err := u.newer(ctx)
+	if no := (refused{}); errors.As(err, &no) {
+		var err2 error
+		if found, err2 = u.newerWithoutAPI(ctx); err2 == nil {
+			err = nil
+		} else {
+			u.b.log.Warn("look for a newer Bridge without GitHub's API", "err", err2)
+		}
+	}
 	if ctx.Err() != nil {
 		return u.Info() // nobody waits for it any more
 	}
@@ -161,23 +171,12 @@ func (u *Updates) newer(ctx context.Context) ([]versionNotes, error) {
 	if _, err := u.ask(ctx, "/git/matching-refs/tags/"+tagPrefix, &refs); err != nil {
 		return nil, err
 	}
-	var versions []string
+	var tags []string
 	for _, r := range refs {
-		if v := strings.TrimPrefix(r.Ref, "refs/tags/"+tagPrefix); changelog.Offer(v, u.version) {
-			versions = append(versions, v)
-		}
+		tags = append(tags, strings.TrimPrefix(r.Ref, "refs/tags/"+tagPrefix))
 	}
-	slices.SortFunc(versions, func(a, b string) int {
-		switch {
-		case changelog.Newer(a, b):
-			return -1
-		case changelog.Newer(b, a):
-			return 1
-		}
-		return 0
-	})
 	var out []versionNotes
-	for _, v := range versions[:min(len(versions), 15)] { // GitHub answers 60 questions an hour
+	for _, v := range u.offered(tags) { // GitHub answers 60 questions an hour
 		var rel struct {
 			URL        string `json:"html_url"`
 			Published  string `json:"published_at"`
@@ -206,6 +205,102 @@ func (u *Updates) newer(ctx context.Context) ([]versionNotes, error) {
 	return out, nil
 }
 
+// offered picks the versions worth moving to, newest first, 15 at most.
+func (u *Updates) offered(tags []string) []string {
+	var versions []string
+	for _, v := range tags {
+		if changelog.Offer(v, u.version) && !slices.Contains(versions, v) {
+			versions = append(versions, v)
+		}
+	}
+	slices.SortFunc(versions, func(a, b string) int {
+		switch {
+		case changelog.Newer(a, b):
+			return -1
+		case changelog.Newer(b, a):
+			return 1
+		}
+		return 0
+	})
+	return versions[:min(len(versions), 15)]
+}
+
+// newerWithoutAPI is newer for when GitHub's API refuses. The API counts
+// questions by address, so a machine that shares its address with others can
+// be refused all the time. What Git and the downloads use isn't counted: the
+// repository's tags, the release's files, and the notes in the changelog.
+func (u *Updates) newerWithoutAPI(ctx context.Context) ([]versionNotes, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	refs, err := read(ctx, u.web+"/"+u.repo+".git/info/refs?service=git-upload-pack")
+	if err != nil {
+		return nil, err
+	}
+	var tags []string
+	for _, m := range tagRe.FindAllStringSubmatch(refs, -1) {
+		tags = append(tags, m[1])
+	}
+	var out []versionNotes
+	for _, v := range u.offered(tags) {
+		_, err := read(ctx, u.web+"/"+u.repo+"/releases/download/"+tagPrefix+v+"/"+asset+".sha256")
+		if no := (refused{}); errors.As(err, &no) && no.status == 404 {
+			continue // a tag without a release, or not for this machine
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, versionNotes{Version: v, url: u.web + "/" + u.repo + "/releases/tag/" + tagPrefix + v})
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	md, err := read(ctx, u.raw+"/"+u.repo+"/"+tagPrefix+out[0].Version+"/cmd/boatyard-bridge/CHANGELOG.md")
+	if err != nil {
+		u.b.log.Warn("read what the newer Bridge changes", "err", err) // the update works without
+	}
+	for _, c := range changelog.Parse(md) {
+		for i := range out {
+			if out[i].Version == c.Version {
+				out[i].Notes, out[i].Published = c.Notes, c.Date
+			}
+		}
+	}
+	return out, nil
+}
+
+var tagRe = regexp.MustCompile(`refs/tags/` + tagPrefix + `(\d+\.\d+\.\d+)\n`)
+
+// read returns a small file, or refused.
+func read(ctx context.Context, url string) (string, error) {
+	res, err := get(ctx, url)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return "", refused{status: res.StatusCode}
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	return string(raw), err
+}
+
+// refused is an answer of GitHub's that isn't one.
+type refused struct {
+	status int
+	until  time.Time // when it answers this address again, if it said so
+}
+
+func (r refused) Error() string {
+	if r.status != 403 && r.status != 429 {
+		return fmt.Sprintf("GitHub answered HTTP %d", r.status)
+	}
+	when := "Try again later"
+	if !r.until.IsZero() {
+		when = "Try again after " + r.until.UTC().Format("15:04") + " UTC"
+	}
+	return fmt.Sprintf("GitHub takes no more questions from this server's address for now (HTTP %d). It counts them together with everyone who shares the address. %s", r.status, when)
+}
+
 // ask reads one answer of GitHub's API into v; false when there is none.
 func (u *Updates) ask(ctx context.Context, path string, v any) (bool, error) {
 	res, err := get(ctx, u.api+"/repos/"+u.repo+path)
@@ -217,7 +312,11 @@ func (u *Updates) ask(ctx context.Context, path string, v any) (bool, error) {
 		return false, nil
 	}
 	if res.StatusCode != 200 {
-		return false, fmt.Errorf("GitHub answered HTTP %d", res.StatusCode)
+		no := refused{status: res.StatusCode}
+		if n, err := strconv.ParseInt(res.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil && res.Header.Get("X-RateLimit-Remaining") == "0" {
+			no.until = time.Unix(n, 0).Add(time.Minute)
+		}
+		return false, no
 	}
 	return true, json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(v)
 }

@@ -3,6 +3,17 @@
 One section per version, newest first. A release (tag `bridge-v…`) can't be
 published without its section.
 
+## 0.2.1 (2027-01-01)
+
+Bridge finds its updates on servers that share their address with others.
+
+- **Updates on shared addresses.** GitHub answers only so many questions an hour from one address. Where many servers share one, Bridge was told "HTTP 403" and never offered an update. It now finds new versions another way, and so does `scripts/install-bridge.sh`.
+- **A message that says what happened.** If GitHub still doesn't answer, Bridge says why and when to try again.
+
+**To do by hand**
+
+- If your Bridge 0.2.0 shows this error, run `scripts/install-bridge.sh` once. Later updates work with the button again.
+
 ## 0.2.0 (2026-12-31)
 
 Bridge now carries the name Boatyard everywhere, and one busy instance can no longer fill its storage.
