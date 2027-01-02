@@ -149,6 +149,9 @@ Everyday:
   tokens                     deploy tokens for CI
   tokens create <name> <service>…
                              a token that can only deploy these services
+  tokens create-preview <name> <file id> <project>…
+                             a key that can only preview that apps file, with
+                             apps in these projects
   tokens remove <name or id>
   vars <project>             variables per environment (values never shown)
   vars set <project> <env> NAME=value…
@@ -178,6 +181,22 @@ Folders and stack files:
   new <template> <project> [NAME=value…]
                              start a project from a template
 
+Several apps from one file:
+  plan <file>                what an apps file changes on its server, with the
+                             preview's number (--adopt <app>: that app may take
+                             over services that run already; --markdown for a
+                             pull request). Changes nothing; fails when the
+                             file can't be applied
+  apply <file>               show the preview, ask, apply it and follow the
+                             deploys (--preview <number>: one you saw before,
+                             --adopt <app>, --yes, --no-wait)
+  apps                       what the apps files manage here
+  apps history [file id]     who applied what, and when
+  apps show <number>         how an apply went, or goes
+  apps export <file id> <app>=<service>,<service>…
+                             write an apps file from what runs (or
+                             <app>=<project>[.<environment>]; -o <file>)
+
 Everything else:
   update [version]           update Boatyard on the server (the latest release by
                              default; --file <boatyard-server> uploads a build) and wait
@@ -190,7 +209,7 @@ Everything else:
 
 A service is project.environment.name, e.g. acme.production.api.
 Flags before the command: --server <url>, --json. BOATYARD_SERVER and
-BOATYARD_TOKEN (an API or deploy token) work without login, e.g. in CI.
+BOATYARD_TOKEN (an API or deploy token, or a preview key) work without login, e.g. in CI.
 `
 
 // serverVersion says which Boatyard the server runs, and whether a newer
@@ -275,6 +294,10 @@ func (a *app) main(ctx context.Context, args []string) error {
 		return a.cmdServers()
 	case "use":
 		return a.cmdUse(rest)
+	case "plan": // the file says which server
+		return a.cmdPlan(ctx, rest)
+	case "apply":
+		return a.cmdApply(ctx, rest)
 	}
 	c, err := a.client(ctx)
 	if err != nil {
@@ -317,6 +340,8 @@ func (a *app) main(ctx context.Context, args []string) error {
 		return a.cmdDomains(ctx, c, rest)
 	case "registries":
 		return a.cmdRegistries(ctx, c, rest)
+	case "apps":
+		return a.cmdApps(ctx, c, rest)
 	case "tokens":
 		return a.cmdTokens(ctx, c, rest)
 	case "vars":

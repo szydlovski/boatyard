@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -100,6 +101,9 @@ func (s *Server) createUploadURL(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := s.checkServiceLock(r.Context(), v, "change its source in the file (boatyard up sends a folder together with its boatyard.json)", false); err != nil {
 		return err
+	}
+	if x, _, ok := s.appSaid(r.Context(), v); ok && !x.Uploaded() {
+		return checkAppLock(v, `add "source": "upload" there, in place of its image or repository, so that folders can be sent`)
 	}
 	var body struct {
 		Context *string `json:"context"`
@@ -235,9 +239,28 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return errf(404, "not_found", "", "the service this URL was for is gone")
 	}
+	x, fields, managed := s.appSaid(ctx, v)
+	if managed && !x.Uploaded() {
+		used = true
+		return checkAppLock(v, `add "source": "upload" there, so that folders can be sent`)
+	}
 	next, err := uploadSpec(v.Spec, id, sl)
 	if err != nil {
 		return err
+	}
+	if managed { // how to build it is the file's to say
+		if slices.Contains(fields, "build") && v.Spec.Build != nil {
+			if sl.Context != nil && strings.Trim(strings.TrimSpace(*sl.Context), "/.") != strings.Trim(v.Spec.Build.Context, "/.") {
+				return checkAppLock(v, "change build.context there, or leave it out of the upload")
+			}
+			next.Build = v.Spec.Build
+		}
+		if slices.Contains(fields, "static") {
+			if sl.Output != nil && (v.Spec.Static == nil || strings.TrimSpace(*sl.Output) != v.Spec.Static.Output) {
+				return checkAppLock(v, "change static.output there, or leave it out of the upload")
+			}
+			next.Static = v.Spec.Static
+		}
 	}
 	if err := s.validSpec(ctx, next, v.Name); err != nil {
 		return err

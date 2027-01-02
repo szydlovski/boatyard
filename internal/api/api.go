@@ -93,6 +93,7 @@ type Server struct {
 	bridge        *report.Sender
 	tailnet       *tailnet.Manager
 	reported      reportCache
+	applying      appsTurn
 }
 
 // Options are the panel-facing settings of the API server.
@@ -124,7 +125,7 @@ type Options struct {
 
 func New(st *store.Store, eng *engine.Engine, runner *ops.Runner, hub *ops.Hub, gh *github.Client, log *slog.Logger, token, hookKey string) *Server {
 	s := &Server{st: st, eng: eng, runner: runner, hub: hub, gh: gh, log: log, token: token, hookKey: hookKey,
-		limit: httpx.NewLimiter(), previews: newPreviewState(), redeployTurn: map[string]int{}}
+		limit: httpx.NewLimiter(), previews: newPreviewState(), redeployTurn: map[string]int{}, applying: newAppsTurn()}
 	if st != nil {
 		s.sessions = st
 		s.intake = s.newIntake()
@@ -313,6 +314,17 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			rw.finish()
 			return
 		}
+		// So are preview keys.
+		if id, ok := s.previewKeyIdentity(r.Context(), bearer(r)); ok {
+			if err := previewKeyAllowed(r); err != nil {
+				writeJSON(w, err.Status, map[string]any{"error": err})
+				return
+			}
+			rw := &redactWriter{ResponseWriter: w}
+			next.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), identityKey{}, id)))
+			rw.finish()
+			return
+		}
 		if id, ok := s.identify(r, r.Context().Value(internalKey{}) != nil); ok {
 			r = r.WithContext(context.WithValue(r.Context(), identityKey{}, id))
 			if !id.ReadOnly {
@@ -422,6 +434,9 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) error {
 	}
 	svcs, err := s.st.Services(r.Context(), store.ServiceFilter{ProjectID: p.ID})
 	if err != nil {
+		return err
+	}
+	if err := checkAppsGone(svcs); err != nil {
 		return err
 	}
 	q := r.URL.Query()
@@ -1227,6 +1242,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 		mine = fresh
 	}
 	sameEnv, _ := ctx.Value(stackEnvKey{}).(string)
+	together, _ := ctx.Value(appsKey{}).(map[string]bool)
 	all, err := s.st.OtherServices(ctx, selfID)
 	if err != nil {
 		return err
@@ -1260,7 +1276,7 @@ func (s *Server) hostClash(ctx context.Context, selfID string, sp *spec.Service,
 				}
 			}
 		}
-		if o.DeployedRevision == 0 || o.DeployedRevision == o.Revision || o.EnvID == sameEnv {
+		if o.DeployedRevision == 0 || o.DeployedRevision == o.Revision || o.EnvID == sameEnv || together[o.ID] {
 			continue
 		}
 		// What runs may still have a host its saved settings gave up.
@@ -1388,6 +1404,9 @@ func (s *Server) putSpec(w http.ResponseWriter, r *http.Request) error {
 		return errf(422, "invalid_spec", "create a new service instead", "kind cannot change from %s to %s", v.Kind, body.Spec.Kind)
 	}
 	keepSecrets(v.Spec, body.Spec)
+	if err := s.checkAppEdit(r.Context(), v, body.Spec); err != nil {
+		return err
+	}
 	if !onlyTailscale(v.Spec, body.Spec) {
 		if err := s.checkServiceLock(r.Context(), v, "change its settings in the file", false); err != nil {
 			return err
@@ -1552,17 +1571,7 @@ func (s *Server) startDeployReuse(r *http.Request, v store.Service, rev int, kin
 
 // startRoutesOnly applies a domain-only change without touching containers.
 func (s *Server) startRoutesOnly(r *http.Request, v store.Service) (store.Operation, error) {
-	return s.runner.Start(r.Context(), ops.Request{
-		ServiceID: v.ID, ProjectID: v.ProjectID, Target: target(v), Kind: "update routes", Actor: actor(r), Revision: v.Revision,
-		Steps: []string{"Update routes"}, IdemKey: r.Header.Get("Idempotency-Key"),
-	}, func(ctx context.Context, rep *ops.Reporter) error {
-		rep.Step("Update routes")
-		if err := s.st.MarkDeployed(ctx, v.ID, v.Revision, v.LiveImage); err != nil {
-			return err
-		}
-		_ = s.st.SetOpImage(ctx, rep.OpID(), v.LiveImage)
-		return s.eng.SyncRoutes(ctx)
-	})
+	return s.startRoutes(r.Context(), v, actor(r), r.Header.Get("Idempotency-Key"))
 }
 
 func (s *Server) deploy(w http.ResponseWriter, r *http.Request) error {
@@ -1617,6 +1626,9 @@ func (s *Server) setImage(r *http.Request, v store.Service, image string) (store
 	}
 	if err := s.checkServiceLock(r.Context(), v, "change its image in the file", false); err != nil {
 		return v, err
+	}
+	if x, _, ok := s.appSaid(r.Context(), v); ok && (!x.DeploysPickTag() || !sameImage(sp.Image, image)) {
+		return v, checkAppLock(v, `change its image there, or add "imageTag": "deploy" so that deploys choose the tag`)
 	}
 	sp.Image = image
 	if err := s.validSpec(r.Context(), sp, v.Name); err != nil {
@@ -1700,6 +1712,20 @@ func (s *Server) rollback(w http.ResponseWriter, r *http.Request) error {
 					return err
 				}
 			}
+		}
+	}
+	if x, fields, ok := s.appSaid(r.Context(), v); ok {
+		// An earlier image or folder is what a rollback is for; the rest of
+		// what the file sets stays as it says.
+		image, git := old.Image, old.Git
+		if old, err = keepFields(old, v.Spec, fields); err != nil {
+			return err
+		}
+		if image != "" && v.Spec.Image != "" && sameImage(image, v.Spec.Image) {
+			old.Image = image
+		}
+		if x.Uploaded() && git != nil && strings.HasPrefix(git.Repo, engine.UploadPrefix) {
+			old.Git = git
 		}
 	}
 	old.KeepAccess(v.Spec)
@@ -1846,6 +1872,9 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := s.checkServiceLock(r.Context(), v, "to delete it, take it out of the file and apply, then delete it here", true); err != nil {
+		return err
+	}
+	if err := checkAppLock(v, "take it out of the file and apply first, then delete it here"); err != nil {
 		return err
 	}
 	purge, force := r.URL.Query().Get("purge") == "1", r.URL.Query().Get("force") == "1"

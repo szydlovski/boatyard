@@ -78,7 +78,7 @@ func (a *app) cmdRegistries(ctx context.Context, c *mcp.Client, args []string) e
 	return nil
 }
 
-// cmdTokens manages deploy tokens for CI.
+// cmdTokens manages deploy tokens and preview keys for CI.
 func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error {
 	type token struct {
 		ID       string    `json:"id"`
@@ -86,13 +86,22 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 		Names    []string  `json:"names"`
 		LastUsed time.Time `json:"lastUsed"`
 		Token    string    `json:"token,omitempty"`
+		// A preview key has these instead of services.
+		File     string   `json:"file,omitempty"`
+		Projects []string `json:"projects,omitempty"`
 	}
-	const use = "usage: boatyard tokens | tokens create <name> <service>… | tokens remove <name or id>"
+	const use = "usage: boatyard tokens | tokens create <name> <service>… | tokens create-preview <name> <file id> <project>… | tokens remove <name or id>"
 	var ts []token
 	if len(args) == 0 || args[0] == "remove" || args[0] == "rm" {
 		if err := c.JSON(ctx, "GET", "/deploy-tokens", nil, nil, &ts); err != nil {
 			return err
 		}
+		var ks []token
+		var ae *mcp.APIError // a server from before preview keys has none
+		if err := c.JSON(ctx, "GET", "/preview-keys", nil, nil, &ks); err != nil && !(errors.As(err, &ae) && ae.Status == 404) {
+			return err
+		}
+		ts = append(ts, ks...)
 	}
 	switch {
 	case len(args) == 0:
@@ -100,17 +109,21 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 			return a.printJSON(ts)
 		}
 		if len(ts) == 0 {
-			fmt.Fprintln(a.out, "No deploy tokens. Make one: boatyard tokens create \"GitHub Actions\" <service>…")
+			fmt.Fprintln(a.out, "No tokens for CI. Make one: boatyard tokens create \"GitHub Actions\" <service>…")
 			return nil
 		}
 		w := a.table()
-		fmt.Fprintln(w, "NAME\tID\tSERVICES\tLAST USED")
+		fmt.Fprintln(w, "NAME\tID\tMAY\tLAST USED")
 		for _, t := range ts {
 			used := "never"
 			if !t.LastUsed.IsZero() {
 				used = t.LastUsed.Local().Format("2006-01-02 15:04")
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", t.Name, t.ID, strings.Join(t.Names, ", "), used)
+			may := "deploy " + strings.Join(t.Names, ", ")
+			if t.File != "" {
+				may = "preview " + t.File + " in " + strings.Join(t.Projects, ", ")
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", t.Name, t.ID, may, used)
 		}
 		return w.Flush()
 	case args[0] == "create" && len(args) >= 3:
@@ -124,17 +137,32 @@ func (a *app) cmdTokens(ctx context.Context, c *mcp.Client, args []string) error
 		fmt.Fprintf(a.err, "%s may deploy %s. The token is shown once; save it as BOATYARD_TOKEN where CI runs:\n", t.Name, strings.Join(t.Names, ", "))
 		fmt.Fprintln(a.out, t.Token)
 		return nil
+	case args[0] == "create-preview" && len(args) >= 4:
+		var t token
+		if err := c.JSON(ctx, "POST", "/preview-keys", nil, map[string]any{"name": args[1], "file": args[2], "projects": args[3:]}, &t); err != nil {
+			return err
+		}
+		if a.json {
+			return a.printJSON(t)
+		}
+		fmt.Fprintf(a.err, "%s may preview the apps file %s, with apps in %s. The key is shown once; save it as BOATYARD_TOKEN where CI runs:\n", t.Name, t.File, strings.Join(t.Projects, ", "))
+		fmt.Fprintln(a.out, t.Token)
+		return nil
 	case (args[0] == "remove" || args[0] == "rm") && len(args) == 2:
 		var ids []string
+		path := "/deploy-tokens/"
 		for _, t := range ts {
 			if t.ID == args[1] || t.Name == args[1] {
 				ids = append(ids, t.ID)
+				if t.File != "" {
+					path = "/preview-keys/"
+				}
 			}
 		}
 		if len(ids) != 1 {
-			return fmt.Errorf("%d deploy tokens are called %s; boatyard tokens lists them with their ids", len(ids), args[1])
+			return fmt.Errorf("%d tokens are called %s; boatyard tokens lists them with their ids", len(ids), args[1])
 		}
-		if err := c.JSON(ctx, "DELETE", "/deploy-tokens/"+url.PathEscape(ids[0]), nil, nil, nil); err != nil {
+		if err := c.JSON(ctx, "DELETE", path+url.PathEscape(ids[0]), nil, nil, nil); err != nil {
 			return err
 		}
 		fmt.Fprintln(a.out, "Removed", args[1])

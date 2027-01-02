@@ -46,6 +46,10 @@ type identity struct {
 	ReadOnly bool
 	// Services, when set, is all a deploy token may deploy (service ids).
 	Services []string
+	// AppsFile, when set, is the only apps file a preview key may preview,
+	// with apps in these projects.
+	AppsFile string
+	Projects []string
 }
 
 type identityKey struct{}

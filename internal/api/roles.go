@@ -50,6 +50,8 @@ var viewerReadDenied = map[string]bool{
 var viewerWrites = map[string]bool{
 	"POST /api/v1/services/{id}/plan":                           true,
 	"POST /api/v1/projects/{ref}/environments/{env}/stack/plan": true,
+	"POST /api/v1/apps/plan":                                    true,
+	"POST /api/v1/apps/export":                                  true,
 	"POST /api/v1/oauth/authorize":                              true,
 	"POST /api/v1/system/whats-new/seen":                        true,
 }

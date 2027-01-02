@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -14,6 +15,7 @@ import (
 	"boatyard/internal/engine"
 	"boatyard/internal/github"
 	"boatyard/internal/mcp"
+	"boatyard/internal/secret"
 	"boatyard/internal/spec"
 	"boatyard/internal/stack"
 	"boatyard/internal/store"
@@ -153,6 +155,10 @@ func (s *Server) planStack(ctx context.Context, p store.Project, env store.Envir
 		var cur *spec.Service
 		if v != nil {
 			cur = v.Spec
+			if err := checkAppLock(*v, "a stack file can't manage it too"); err != nil {
+				c.Action, c.Error = "error", errorText(err)
+				return c
+			}
 		}
 		sp, fields, err := stack.Overlay(cur, f.Services[name], source, mapHost)
 		if err == nil {
@@ -289,11 +295,11 @@ func (s *Server) applyStack(ctx context.Context, p store.Project, env store.Envi
 		if v := values[in.Name]; v != "" {
 			set[in.Name] = v
 		} else if in.Generate && !in.Set {
-			v, err := plan.file.Inputs[in.Name].Value()
+			vals, err := plan.file.Inputs[in.Name].Values(in.Name)
 			if err != nil {
-				return nil, errf(422, "invalid_stack", "use format token, hex, base64 or alphanumeric and a length from 8 to 512", "inputs.%s: %s", in.Name, err)
+				return nil, errf(422, "invalid_stack", secret.RecipeHelp, "inputs.%s: %s", in.Name, err)
 			}
-			set[in.Name] = v
+			maps.Copy(set, vals)
 		}
 	}
 	for k, v := range values {
@@ -432,6 +438,13 @@ func (s *Server) putStack(w http.ResponseWriter, r *http.Request) error {
 		s.notify("services")
 		writeJSON(w, 200, stackView{Environment: env.Name})
 		return nil
+	}
+	svcs, err := s.st.Services(r.Context(), store.ServiceFilter{EnvID: env.ID})
+	if err != nil {
+		return err
+	}
+	if err := checkAppsGone(svcs); err != nil {
+		return errf(409, fileLockCode, "take its services out of the apps file and apply first", "%s can't follow a stack file: %s", env.Name, errorText(err))
 	}
 	st := env.Stack
 	if st == nil {

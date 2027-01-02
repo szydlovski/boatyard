@@ -486,6 +486,9 @@ func (s *Server) deleteEnvironment(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
+	if err := checkAppsGone(svcs); err != nil {
+		return err
+	}
 	if err := s.checkReachable(r.Context(), svcs, force); err != nil {
 		return err
 	}

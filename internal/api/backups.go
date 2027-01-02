@@ -434,6 +434,22 @@ func (s *Server) putBackupPolicy(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
+	if x, _, ok := s.appSaid(r.Context(), v); ok && x.Backups != nil {
+		now, err := s.backups.AppConfig(r.Context())
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(now.Policies, func(p backup.Policy) bool { return p.ServiceID == v.ID })
+		same := i >= 0 && req.NotNeeded == now.Policies[i].NotNeeded
+		if same && !req.NotNeeded {
+			p := now.Policies[i]
+			same = req.Enabled == p.Enabled && req.Hour == p.Hour && req.All == p.All &&
+				slices.Equal(req.SkipDatabases, p.SkipDatabases) && slices.Equal(req.SkipVolumes, p.SkipVolumes)
+		}
+		if !same { // where the copies go stays a choice made here
+			return checkAppLock(v, "change its backups there, or take backups out of it to choose them here")
+		}
+	}
 	if _, err := s.backups.SetPolicy(r.Context(), req); err != nil {
 		return errf(400, "invalid", "", "%s", err)
 	}

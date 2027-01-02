@@ -50,14 +50,39 @@ type Input struct {
 	// Generate fills a random secret when no value is given.
 	Generate bool `json:"generate,omitempty"`
 	// Format of the generated value: token (default, URL-safe letters),
-	// hex, base64 or alphanumeric. Length in characters (bytes for
-	// base64), default 32.
+	// hex, base64 or alphanumeric; or a key pair: ed25519 (ed25519:base64),
+	// p256, rsa (rsa:4096), whose public key goes into NAME_PUBLIC. Length
+	// in characters (bytes for base64), default 32; not for key pairs.
 	Format string `json:"format,omitempty"`
 	Length int    `json:"length,omitempty"`
 }
 
-// Value generates the input's value.
-func (in Input) Value() (string, error) { return secret.Generate(in.Format, in.Length) }
+// Values generates what the input called name stands for: one value, or
+// NAME and NAME_PUBLIC for a key pair.
+func (in Input) Values(name string) (map[string]string, error) {
+	if err := in.check(); err != nil {
+		return nil, err
+	}
+	if secret.IsKeyPair(in.Format) {
+		return secret.GenerateNamed(name, in.Format)
+	}
+	v, err := secret.Generate(in.Format, in.Length)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{name: v}, nil
+}
+
+func (in Input) check() error {
+	if !secret.IsKeyPair(in.Format) {
+		_, err := secret.Generate(in.Format, in.Length)
+		return err
+	}
+	if in.Length != 0 {
+		return errors.New("a key pair takes no length; write rsa:4096 for a longer RSA key")
+	}
+	return secret.CheckKeyPair(in.Format)
+}
 
 func (in *Input) UnmarshalJSON(b []byte) error {
 	var s string
@@ -116,63 +141,71 @@ func Parse(b []byte) (*File, error) {
 	if len(f.Services) == 0 {
 		errs = append(errs, errors.New("services: name at least one service"))
 	}
-	for k := range f.Inputs {
-		if !varName.MatchString(k) {
-			errs = append(errs, fmt.Errorf("inputs: %q is not a variable name", k))
-		}
-		if in := f.Inputs[k]; in.Format != "" || in.Length != 0 {
-			if !in.Generate {
-				errs = append(errs, fmt.Errorf("inputs.%s: format and length need generate: true", k))
-			} else if _, err := in.Value(); err != nil {
-				errs = append(errs, fmt.Errorf("inputs.%s: %w", k, err))
-			}
-		}
-	}
+	errs = append(errs, checkInputs(f.Inputs)...)
 	for _, name := range f.Names() {
-		if !spec.ValidName(name) {
-			errs = append(errs, fmt.Errorf("services: %q: use lowercase letters, digits and dashes", name))
-			continue
-		}
-		var m map[string]json.RawMessage
-		if err := json.Unmarshal(f.Services[name], &m); err != nil {
-			errs = append(errs, fmt.Errorf("services.%s: %w", name, err))
-			continue
-		}
-		for k := range m {
-			if !specKeys[k] {
-				errs = append(errs, fmt.Errorf("services.%s: unknown field %q", name, k))
-			}
-		}
-		// A misspelled setting must not be left out in silence: without its
-		// "access", say, a domain is open to everyone.
-		var wrong []error
-		for _, k := range slices.Sorted(maps.Keys(m)) {
-			if !specKeys[k] {
-				continue
-			}
-			one, _ := json.Marshal(map[string]json.RawMessage{k: m[k]})
-			if err := strictUnmarshal(one, &spec.Service{}); err != nil {
-				wrong = append(wrong, fmt.Errorf("services.%s: %s: %w", name, k, err))
-			}
-		}
-		if len(wrong) > 0 {
-			errs = append(errs, wrong...)
-			continue
-		}
-		sp, _, err := Overlay(nil, f.Services[name], Source{Repo: "placeholder/repo", Branch: "main"}, nil)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("services.%s: %w", name, err))
-			continue
-		}
-		sp.Normalize(name)
-		if err := sp.Validate(); err != nil {
-			errs = append(errs, fmt.Errorf("services.%s: %w", name, err))
-		}
+		errs = append(errs, checkService("services."+name, name, f.Services[name], Source{Repo: "placeholder/repo", Branch: "main"})...)
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 	return &f, nil
+}
+
+func checkInputs(inputs map[string]Input) (errs []error) {
+	for _, k := range slices.Sorted(maps.Keys(inputs)) {
+		if !varName.MatchString(k) {
+			errs = append(errs, fmt.Errorf("inputs: %q is not a variable name", k))
+		}
+		if in := inputs[k]; in.Format != "" || in.Length != 0 {
+			if !in.Generate {
+				errs = append(errs, fmt.Errorf("inputs.%s: format and length need generate: true", k))
+			} else if err := in.check(); err != nil {
+				errs = append(errs, fmt.Errorf("inputs.%s: %w", k, err))
+			}
+		}
+	}
+	return errs
+}
+
+// checkService checks the shape of one service of a file; at says where in
+// the file it is.
+func checkService(at, name string, raw json.RawMessage, src Source) (errs []error) {
+	if !spec.ValidName(name) {
+		return []error{fmt.Errorf("%s: %q: use lowercase letters, digits and dashes", strings.TrimSuffix(at, "."+name), name)}
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return []error{fmt.Errorf("%s: %w", at, err)}
+	}
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if !specKeys[k] {
+			errs = append(errs, fmt.Errorf("%s: unknown field %q", at, k))
+		}
+	}
+	// A misspelled setting must not be left out in silence: without its
+	// "access", say, a domain is open to everyone.
+	var wrong []error
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if !specKeys[k] {
+			continue
+		}
+		one, _ := json.Marshal(map[string]json.RawMessage{k: m[k]})
+		if err := strictUnmarshal(one, &spec.Service{}); err != nil {
+			wrong = append(wrong, fmt.Errorf("%s: %s: %w", at, k, err))
+		}
+	}
+	if len(wrong) > 0 {
+		return append(errs, wrong...)
+	}
+	sp, _, err := Overlay(nil, raw, src, nil)
+	if err != nil {
+		return append(errs, fmt.Errorf("%s: %w", at, err))
+	}
+	sp.Normalize(name)
+	if err := sp.Validate(); err != nil {
+		errs = append(errs, fmt.Errorf("%s: %w", at, err))
+	}
+	return errs
 }
 
 // Names lists the services, databases first (others reference them), then
@@ -213,6 +246,8 @@ type Source struct {
 	Repo   string
 	Branch string
 }
+
+var errNoSource = errors.New("builds from source, but there is no repository: link one, or deploy the folder with boatyard up")
 
 // Overlay applies one service of the file onto its current spec (nil for
 // a new service) and returns the result and the fields the file set. The
@@ -318,7 +353,7 @@ func Overlay(cur *spec.Service, raw json.RawMessage, src Source, mapHost func(st
 		}
 		if _, set := gitRepoSet(file); !set {
 			if src.Repo == "" {
-				return nil, nil, errors.New("builds from source, but there is no repository: link one, or deploy the folder with boatyard up")
+				return nil, nil, errNoSource
 			}
 			sp.Git.Repo, sp.Git.Branch = src.Repo, src.Branch
 			if !slices.Contains(fields, "git") {
@@ -523,7 +558,13 @@ func Export(name string, svcs []Named, inputs map[string]string) (*File, []strin
 			f.Inputs[k] = Input{Description: d}
 		}
 	}
-	primary := primaryRepo(svcs)
+	return export(f, svcs, primaryRepo(svcs))
+}
+
+func export(f *File, svcs []Named, primary string) (*File, []string) {
+	if f.Services == nil {
+		f.Services = map[string]json.RawMessage{}
+	}
 	var notes []string
 	for _, n := range svcs {
 		if n.Spec == nil {

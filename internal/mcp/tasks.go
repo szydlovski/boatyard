@@ -73,7 +73,12 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 	}
 	services := make([]map[string]any, 0, len(svcs))
 	for _, v := range svcs {
-		services = append(services, summary(v))
+		sm := summary(v)
+		if m, ok := v["managed"].(map[string]any); ok {
+			// An apps file on someone's computer or in a repository.
+			sm["managedByFile"] = str(m, "file") + " (apps file), app " + str(m, "app")
+		}
+		services = append(services, sm)
 	}
 	ps := make([]map[string]any, 0, len(projects))
 	for _, p := range projects {
@@ -86,7 +91,7 @@ func (t *tools) overview(ctx context.Context, _ *sdk.CallToolRequest, in overvie
 			for _, e := range es {
 				if em, ok := e.(map[string]any); ok {
 					envs = append(envs, str(em, "name"))
-					if st, ok := em["stack"].(map[string]any); ok && em["preview"] == nil {
+					if st, ok := em["stack"].(map[string]any); ok && em["preview"] == nil && str(st, "repo") != "" {
 						managed[str(em, "name")] = stackWhere(st)
 					}
 				}

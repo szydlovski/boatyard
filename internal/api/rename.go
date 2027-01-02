@@ -45,6 +45,9 @@ func (s *Server) renameService(w http.ResponseWriter, r *http.Request) error {
 	if err := s.checkServiceLock(ctx, v, "rename it in the file", false); err != nil {
 		return err
 	}
+	if err := checkAppLock(v, `rename it there, with "renamedFrom": "`+v.Name+`"`); err != nil {
+		return err
+	}
 	if v.Kind == spec.KindCompose {
 		return errf(409, "compose_rename", "create a new service with the new name and the same compose file, then delete this one",
 			"a compose service's stack and its volumes are named after it, so it can't be renamed in place")

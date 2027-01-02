@@ -563,6 +563,11 @@ func (s *Server) transferVars(w http.ResponseWriter, r *http.Request) error {
 			if err := s.checkServiceLock(ctx, *b.svc, "change its variables in the file, or use project variables (${{env.NAME}}), which still change here", false); err != nil {
 				return err
 			}
+			sp := copySpec(b.svc.Spec)
+			sp.Env = b.vars
+			if err := s.checkAppEdit(ctx, *b.svc, sp); err != nil {
+				return err
+			}
 		}
 	}
 	// The target first: a move never loses a value if the second write fails.

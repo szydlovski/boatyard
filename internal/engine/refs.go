@@ -33,6 +33,15 @@ import (
 // the reference and every service picks up a change on its next deploy.
 var refRe = regexp.MustCompile(`\$\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}`)
 
+// RefsIn lists the references in a value: db.url of ${{db.url}}.
+func RefsIn(v string) []string {
+	var out []string
+	for _, m := range refRe.FindAllStringSubmatch(v, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
 // Ref is one reference found in a service's variables.
 type Ref struct {
 	Var string `json:"var"`           // the variable that uses it

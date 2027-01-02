@@ -65,6 +65,15 @@ func GenerateNamed(name, recipe string) (map[string]string, error) {
 	return map[string]string{name: v}, nil
 }
 
+// CheckKeyPair says whether KeyPair knows a recipe, without making a key.
+func CheckKeyPair(recipe string) error {
+	switch strings.ToLower(strings.TrimSpace(recipe)) {
+	case "ed25519", "ed25519:", "ed25519:pem", "ed25519:base64", "p256", "p256:", "p256:pem", "rsa", "rsa:", "rsa:2048", "rsa:3072", "rsa:4096":
+		return nil
+	}
+	return fmt.Errorf("unknown key pair %q: use ed25519, ed25519:base64, p256, rsa, rsa:3072 or rsa:4096", recipe)
+}
+
 // KeyPair makes a key pair: "ed25519" (PEM; "ed25519:base64" gives the
 // raw 32-byte seed and public key in base64), "p256" or "rsa[:bits]".
 func KeyPair(recipe string) (priv, pub string, err error) {

@@ -77,6 +77,9 @@ func (s *Server) moveComposeDatabase(w http.ResponseWriter, r *http.Request) err
 	if err := s.checkEnvLock(r.Context(), v.EnvID, v.Project+"."+v.Environment); err != nil {
 		return err
 	}
+	if err := checkAppLock(v, "take it out of the file first; its database can be moved out then"); err != nil {
+		return err
+	}
 	have, err := s.st.Services(r.Context(), store.ServiceFilter{ProjectID: v.ProjectID})
 	if err != nil {
 		return err

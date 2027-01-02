@@ -78,7 +78,7 @@ func Open(path string, box *secret.Box) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("migrate metrics: %w", err)
 	}
-	if _, err := db.Exec(schema + sessionsSchema + oauthSchema + metricsSchema + serversSchema + backupRunsSchema); err != nil {
+	if _, err := db.Exec(schema + sessionsSchema + oauthSchema + metricsSchema + serversSchema + backupRunsSchema + appsSchema); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	if err := copyMetrics(); err != nil {
@@ -127,6 +127,8 @@ func Open(path string, box *secret.Box) (*Store, error) {
 	                WHERE state IN ('queued','running')`, interrupted, now()); err != nil {
 		s.endLater()
 	}
+	// So can an apply that was still deploying.
+	_, _ = db.Exec(`UPDATE app_runs SET state=?, finished_at=? WHERE state=?`, RunFailed, now(), RunDeploying)
 	return s, nil
 }
 
@@ -463,66 +465,48 @@ func (s *Store) Previews(ctx context.Context) ([]Environment, error) {
 // ---- services ----
 
 type Service struct {
-	ID               string        `json:"id"`
-	EnvID            string        `json:"environmentId"`
-	ProjectID        string        `json:"projectId"`
-	Project          string        `json:"project"`
-	Environment      string        `json:"environment"`
-	Name             string        `json:"name"`
-	Kind             spec.Kind     `json:"kind"`
-	Revision         int           `json:"revision"`
-	DeployedRevision int           `json:"deployedRevision"`
-	LiveImage        string        `json:"liveImage,omitempty"`
-	Desired          string        `json:"desired"` // running | stopped
-	CreatedAt        string        `json:"createdAt"`
-	UpdatedAt        string        `json:"updatedAt"`
-	Spec             *spec.Service `json:"spec,omitempty"`
+	ID               string    `json:"id"`
+	EnvID            string    `json:"environmentId"`
+	ProjectID        string    `json:"projectId"`
+	Project          string    `json:"project"`
+	Environment      string    `json:"environment"`
+	Name             string    `json:"name"`
+	Kind             spec.Kind `json:"kind"`
+	Revision         int       `json:"revision"`
+	DeployedRevision int       `json:"deployedRevision"`
+	LiveImage        string    `json:"liveImage,omitempty"`
+	Desired          string    `json:"desired"` // running | stopped
+	CreatedAt        string    `json:"createdAt"`
+	UpdatedAt        string    `json:"updatedAt"`
+	// Managed is set when an apps file (boatyard apply) manages it.
+	Managed *Managed      `json:"managed,omitempty"`
+	Spec    *spec.Service `json:"spec,omitempty"`
 }
 
 const serviceCols = `s.id,s.env_id,e.project_id,p.name,e.name,s.name,s.kind,s.revision,s.deployed_revision,
-	s.live_image,s.desired,s.created_at,s.updated_at`
-const serviceFrom = ` FROM services s JOIN environments e ON e.id=s.env_id JOIN projects p ON p.id=e.project_id`
+	s.live_image,s.desired,s.created_at,s.updated_at,COALESCE(m.file,''),COALESCE(m.app,'')`
+const serviceFrom = ` FROM services s JOIN environments e ON e.id=s.env_id JOIN projects p ON p.id=e.project_id
+	LEFT JOIN managed_services m ON m.service_id=s.id`
 
 func scanService(r interface{ Scan(...any) error }) (Service, error) {
 	var v Service
+	var m Managed
 	err := r.Scan(&v.ID, &v.EnvID, &v.ProjectID, &v.Project, &v.Environment, &v.Name, &v.Kind, &v.Revision,
-		&v.DeployedRevision, &v.LiveImage, &v.Desired, &v.CreatedAt, &v.UpdatedAt)
+		&v.DeployedRevision, &v.LiveImage, &v.Desired, &v.CreatedAt, &v.UpdatedAt, &m.File, &m.App)
+	if m.File != "" {
+		v.Managed = &m
+	}
 	return v, err
 }
 
 func (s *Store) CreateService(ctx context.Context, envID, name, actor string, sp *spec.Service) (Service, error) {
-	ts := now()
 	id := NewID("svc")
-	if sp.IsShared() {
-		// A shared database's name and login are unique on the shared
-		// server, whatever the spec was copied from.
-		cp := *sp
-		db := *sp.Database
-		db.Database = spec.SharedName(name, id)
-		db.User = db.Database
-		cp.Database = &db
-		sp = &cp
-	}
-	if sp.IsSharedBucket() {
-		// So are a shared bucket's name and key.
-		cp, b := *sp, *sp.Bucket
-		b.Name = spec.SharedBucketName(name, id)
-		b.AccessKey, b.SecretKey = "GK"+secret.Hex(12), secret.Hex(32)
-		cp.Bucket, sp = &b, &cp
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Service{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO services(id,env_id,name,kind,created_at,updated_at) VALUES(?,?,?,?,?,?)`,
-		id, envID, name, sp.Kind, ts, ts); err != nil {
-		if isUnique(err) {
-			return Service{}, ErrConflict
-		}
-		return Service{}, err
-	}
-	if err := s.putSpec(tx, id, 1, actor, sp); err != nil {
+	if err := s.insertService(ctx, tx, id, envID, name, actor, sp); err != nil {
 		return Service{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -615,7 +599,7 @@ func (s *Store) OtherServices(ctx context.Context, selfID string) ([]Service, er
 	plan, _ := ctx.Value(planned{}).([]Service)
 	for _, p := range plan {
 		if i := slices.IndexFunc(all, func(v Service) bool { return v.ID == p.ID }); i >= 0 {
-			all[i].Spec = p.Spec
+			all[i].Name, all[i].Spec = p.Name, p.Spec
 		} else {
 			all = append(all, p)
 		}
