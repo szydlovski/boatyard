@@ -243,6 +243,7 @@ func TestClientsCLI(t *testing.T) {
 	c.ok(words("drill"))
 	c.ok(words("drill run"), "passed")
 
+	testAppsCLI(t, c, d)
 	testBridgeCLI(t, c, d)
 	testTailscaleCLI(c, net)
 
@@ -316,4 +317,47 @@ func testBridgeCLI(t *testing.T, c *cliRun, d *daemon) {
 	c.ok(words("bridge alerts off"), "Notifications: this Boatyard sends them")
 	c.no(words("bridge leave"), "--yes")
 	c.ok(words("bridge leave --yes"), "Not connected")
+}
+
+// boatyard plan, apply, apps and a preview key. More of it, such as failed
+// deploys and a restart halfway: scripts/e2e-fleet/apps.sh.
+func testAppsCLI(t *testing.T, c *cliRun, d *daemon) {
+	t.Helper()
+	host := strings.TrimPrefix(d.url, "http://")
+	c.ok([]string{"api", "POST", "/projects", "--body", `{"name":"e2e-apps"}`})
+	c.ok([]string{"api", "POST", "/services", "--body", `{"project":"e2e-apps","name":"old","spec":{"kind":"app","image":"nginx:alpine"}}`})
+	c.ok(words("deploy e2e-apps.production.old"))
+
+	// From what runs, with a service added.
+	c.ok([]string{"apps", "export", "main", "--panel", host, "first=e2e-apps.production.old", "-o", "apps.json"}, "--adopt first")
+	c.no(words("plan apps.json"), "adopt")
+	c.ok(words("apply apps.json --adopt first --yes"), "managed by the file from now on", "Applied.")
+	c.ok(words("plan apps.json"), "Nothing to change")
+	write(t, c.dir, map[string]string{"apps.json": `{"id":"main","panel":"` + host + `","apps":{
+		"first":{"project":"e2e-apps","services":{"old":{"image":"nginx:alpine"}}},
+		"second":{"project":"e2e-apps","inputs":{"KEY":{"generate":true}},"services":{"new":{"image":"nginx:alpine","env":{"KEY":"${{env.KEY}}"}}}}}}`})
+	c.ok(words("plan apps.json"), "second (e2e-apps.production)", "new, deploys")
+	c.no(words("apply apps.json"), "--yes") // nobody there to ask
+	c.ok(words("apply apps.json --yes"), "e2e-apps.production.new", "deployed", "Applied.")
+	c.ok(words("apps"), "second", "e2e-apps.production.new")
+	c.ok(words("apps history"), "main", "done")
+	c.no(words("domains add e2e-apps.production.new new.e2e.localhost --port 80"), "apps file main")
+
+	// A key that can only preview.
+	lines := strings.Fields(c.ok(words("tokens create-preview CI main e2e-apps"), "pfp_"))
+	ci := newCLI(t, c.bin, d.url, lines[len(lines)-1])
+	ci.dir = c.dir
+	ci.ok(words("plan apps.json --markdown"), "Nothing to change")
+	ci.no(words("apply apps.json --preview 1"), "")
+	ci.no(words("vars e2e-apps"), "")
+	c.ok(words("tokens remove CI"))
+	ci.no(words("plan apps.json"), "401")
+
+	// Out of the file: it keeps running, by hand.
+	write(t, c.dir, map[string]string{"apps.json": `{"id":"main","panel":"` + host + `","apps":{}}`})
+	c.ok(words("apply apps.json --yes"), "keeps running", "Applied.")
+	c.ok(words("apps"), "manages nothing now")
+	for _, n := range []string{"old", "new"} {
+		c.ok([]string{"op", "services.delete", "id=e2e-apps.production." + n, "purge=1", "--yes"})
+	}
 }

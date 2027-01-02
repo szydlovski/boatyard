@@ -659,6 +659,9 @@ func (a *app) cmdApps(ctx context.Context, c *mcp.Client, args []string) error {
 				fmt.Fprintf(a.out, ", applied %s by %s", ago(f.Last.AppliedAt), f.Last.AppliedBy)
 			}
 			fmt.Fprintln(a.out)
+			if len(f.Apps) == 0 {
+				fmt.Fprintln(a.out, "  manages nothing now")
+			}
 			w := a.table()
 			for _, ap := range f.Apps {
 				fmt.Fprintf(w, "  %s\t%s\n", ap.App, strings.Join(ap.Services, ", "))

@@ -1,6 +1,6 @@
 # About how long each end-to-end test takes, in seconds (tests.sh). Only the
 # longer ones matter; a test that isn't here counts as 20.
-TestClientsCLI 66
+TestClientsCLI 88
 TestClientsMCP 53
 TestClientsReadOnly 10
 TestDrillMariaDB 12
