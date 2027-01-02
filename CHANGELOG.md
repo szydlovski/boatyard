@@ -4,6 +4,24 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.13.1 (2027-01-02)
+
+An exported file could hold a password. This version keeps it out. If you exported an apps file or a `boatyard.json` before, look through it once, as described below.
+
+### Fixed
+
+- **A password written next to a reference no longer goes into an exported file.** A value like `postgres://app:password@${{db.host}}` was exported as it is. Now only variables and build arguments that are one reference and nothing else go in. The others stay in Boatyard, and the export names them.
+- **Assistants can export apps whose name sounds like a secret.** An app or service with "secret", "token" or "password" in its name came back hidden whole.
+- **A copy made before a restore is listed as soon as the restore ends.** On a Backups page that was already open, it could take 30 seconds. The copy itself was always made.
+
+### Changed
+
+- **Assistants and read-only sign-ins see plain references,** such as `${{db.url}}`. Every other value stays hidden.
+
+### To do by hand
+
+- Look through files you exported with an older version: in `env` and `build.args`, a password may stand next to a reference. If such a file was shared, change that password. Files exported through an assistant had these values hidden.
+
 ## 2.13.0 (2027-01-02)
 
 Describe several apps in one file, see what would change, and apply it in one go. Nothing changes on your server until you apply a file, and there is nothing to do by hand after the update.
