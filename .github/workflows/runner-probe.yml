@@ -1,25 +1,24 @@
-# Temporary: the end-to-end tests on the self-hosted runner.
+# Temporary: clears what this branch's trial left on the runner.
 name: runner-probe
 on:
   push:
     branches: [claude/project-thread-ohour0]
-concurrency:
-  group: probe
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: [self-hosted, balto]
-    timeout-minutes: 90
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - run: scripts/e2e-docker/all.sh
-        env:
-          AT_ONCE: 2
-          LOGS: ${{ runner.temp }}/e2e
-      - if: always()
-        run: |
+      - run: |
           df -h / | tail -1
-          grep -h -- '^--- \(FAIL\|SKIP\)' "$RUNNER_TEMP"/e2e/*.log || true
-          docker rmi alpine >/dev/null 2>&1 || true
+          docker ps -aq --filter label=boatyard-e2e=1 | xargs -r docker rm -f -v
+          docker system df -v --format '{{range .Volumes}}{{.Name}} {{.Size}}{{"\n"}}{{end}}' | grep '^boatyard-e2e' || true
+          docker volume ls -q | grep '^boatyard-e2e' | xargs -r docker volume rm
+          df -h / | tail -1
+          docker ps --format '{{.Status}}'
+          free -m | sed -n 2,3p
+          for f in "$RUNNER_TEMP"/e2e/*.log; do [ -e "$f" ] || continue; echo "== ${f##*/}"; grep -aE '^--- |image store|^ok|^FAIL|o space' "$f" | tail -50; done
+          cat "$RUNNER_TEMP/e2e/memory" || true
+          du -xsh /opt/actions-runner/* /var/lib/incus 2>/dev/null || true
+          docker system df
