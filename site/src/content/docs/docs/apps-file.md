@@ -79,7 +79,17 @@ boatyard plan boatyard/main-server.json --adopt shop,blog
 boatyard apply boatyard/main-server.json --adopt shop,blog
 ```
 
-The export holds no secrets. A variable that is one reference, such as `${{db.url}}`, goes in. It names what stays in Boatyard, such as variables with a value or with text around a reference: write into the file the ones that are no secret, or leave them where they are. A file never takes over running services by itself: `--adopt` names the apps that may. Nothing restarts when their settings stay the same.
+The export holds no secrets. A variable that is one reference, such as `${{db.url}}`, goes in. It names what stays in Boatyard, such as variables with a value or with text around a reference: write into the file the ones that are no secret, or leave them where they are.
+
+To have the plain settings written for you, name them. The file then has all it needs to set the app up again elsewhere:
+
+```sh
+boatyard apps export main-server shop=acme --values LOG_LEVEL,api.PORT -o boatyard/main-server.json
+```
+
+`LOG_LEVEL` counts for every service in the export, `api.PORT` only for `api`. Name only what anyone who reads the repository may know. Build secrets and passwords of databases never go in, and an assistant that runs the export sees `<hidden>` instead of the values.
+
+A file never takes over running services by itself: `--adopt` names the apps that may. Nothing restarts when their settings stay the same.
 
 ## While a file manages a service
 

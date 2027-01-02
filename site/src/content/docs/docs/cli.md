@@ -59,7 +59,7 @@ boatyard update 1.6.4 --older        # go back; asks for --older because old ver
 boatyard plan boatyard/main-server.json            # what an apps file would change
 boatyard apply boatyard/main-server.json           # shows it, asks, applies it; --preview <number>, --yes, --no-wait
 boatyard apps                                      # what apps files manage here; apps history, apps show <number>
-boatyard apps export main-server shop=acme -o boatyard/main-server.json   # from what runs
+boatyard apps export main-server shop=acme -o boatyard/main-server.json   # from what runs; --values LOG_LEVEL,api.PORT adds plain settings
 ```
 
 See [Several apps from one file](/docs/apps-file/).

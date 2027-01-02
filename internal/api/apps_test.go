@@ -294,6 +294,46 @@ func TestAppsAdopt(t *testing.T) {
 	}
 }
 
+// Plain settings a person names go into an export; nothing else does, and an
+// assistant's placeholder can't come back as a value.
+func TestAppsExportValues(t *testing.T) {
+	a := newAppsT(t)
+	a.f.want(201, "POST", "/api/v1/projects", map[string]any{"name": "acme"}, nil)
+	env := func(port string) map[string]string {
+		return map[string]string{"LEVEL": "debug", "PORT": port, "TOKEN": "s3cret-value"}
+	}
+	createService(t, a.f, "web", map[string]any{"kind": "app", "image": "nginx:1", "env": env("8080")})
+	createService(t, a.f, "api", map[string]any{"kind": "app", "git": map[string]any{"repo": "acme/api", "branch": "main"}, "env": env("9090"),
+		"build": map[string]any{"args": map[string]string{"MODE": "fast"}, "secrets": map[string]string{"NPM": "s3cret-npm"}}})
+	export := func(status int, values ...string) (text, notes string) {
+		var ex struct {
+			Text  string
+			Notes []string
+		}
+		a.f.want(status, "POST", "/api/v1/apps/export", map[string]any{"id": "main", "panel": "example.com", "values": values,
+			"apps": map[string][]string{"shop": {"acme.production.web", "acme.production.api"}}}, &ex)
+		return ex.Text, strings.Join(ex.Notes, "\n")
+	}
+	text, notes := export(200, "LEVEL", "web.PORT", "MODE")
+	if strings.Count(text, `"LEVEL": "debug"`) != 2 || !strings.Contains(text, "8080") || strings.Contains(text, "9090") || !strings.Contains(text, `"MODE": "fast"`) ||
+		strings.Contains(text, "s3cret") || strings.Contains(notes, "LEVEL") || !strings.Contains(notes, "api: PORT, TOKEN hold") {
+		t.Fatalf("%s\n%s", text, notes)
+	}
+	var file struct{ Apps map[string]json.RawMessage }
+	_ = json.Unmarshal([]byte(text), &file)
+	app := `"shop":` + string(file.Apps["shop"])
+	p := a.good(app, "shop")
+	for _, n := range []string{"web", "api"} {
+		if c := action(t, p, "acme.production."+n, "adopt"); len(c.Changes) != 0 {
+			t.Errorf("%s: %+v", n, c.Changes)
+		}
+	}
+	for _, bad := range []string{"NOPE", "web.MODE", "other.LEVEL", "NPM", "api.NPM"} {
+		export(400, bad)
+	}
+	a.f.want(422, "POST", "/api/v1/apps/plan", map[string]any{"file": appsText(strings.Replace(app, `"debug"`, `"<hidden>"`, 1))}, nil)
+}
+
 func TestAppsRename(t *testing.T) {
 	a := newAppsT(t)
 	a.apply(shop)

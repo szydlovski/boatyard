@@ -325,16 +325,19 @@ func testAppsCLI(t *testing.T, c *cliRun, d *daemon) {
 	t.Helper()
 	host := strings.TrimPrefix(d.url, "http://")
 	c.ok([]string{"api", "POST", "/projects", "--body", `{"name":"e2e-apps"}`})
-	c.ok([]string{"api", "POST", "/services", "--body", `{"project":"e2e-apps","name":"old","spec":{"kind":"app","image":"nginx:alpine"}}`})
+	c.ok([]string{"api", "POST", "/services", "--body", `{"project":"e2e-apps","name":"old","spec":{"kind":"app","image":"nginx:alpine","env":{"LEVEL":"debug","PW":"s3cret"}}}`})
 	c.ok(words("deploy e2e-apps.production.old"))
 
 	// From what runs, with a service added.
-	c.ok([]string{"apps", "export", "main", "--panel", host, "first=e2e-apps.production.old", "-o", "apps.json"}, "--adopt first")
+	c.ok([]string{"apps", "export", "main", "--panel", host, "first=e2e-apps.production.old", "--values", "old.LEVEL", "-o", "apps.json"}, "--adopt first")
+	if b, _ := os.ReadFile(filepath.Join(c.dir, "apps.json")); !strings.Contains(string(b), `"LEVEL": "debug"`) || strings.Contains(string(b), "s3cret") {
+		t.Fatalf("exported %s", b)
+	}
 	c.no(words("plan apps.json"), "adopt")
 	c.ok(words("apply apps.json --adopt first --yes"), "managed by the file from now on", "Applied.")
 	c.ok(words("plan apps.json"), "Nothing to change")
 	write(t, c.dir, map[string]string{"apps.json": `{"id":"main","panel":"` + host + `","apps":{
-		"first":{"project":"e2e-apps","services":{"old":{"image":"nginx:alpine"}}},
+		"first":{"project":"e2e-apps","services":{"old":{"image":"nginx:alpine","env":{"LEVEL":"debug"}}}},
 		"second":{"project":"e2e-apps","inputs":{"KEY":{"generate":true}},"services":{"new":{"image":"nginx:alpine","env":{"KEY":"${{env.KEY}}"}}}}}}`})
 	c.ok(words("plan apps.json"), "second (e2e-apps.production)", "new, deploys")
 	c.no(words("apply apps.json"), "--yes") // nobody there to ask

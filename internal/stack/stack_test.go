@@ -114,7 +114,7 @@ func TestExport(t *testing.T) {
 		if n == "db" {
 			sp.Database.Password = "hunter2"
 		}
-		svcs = append(svcs, Named{n, sp})
+		svcs = append(svcs, Named{Name: n, Spec: sp})
 	}
 	out, notes := Export("acme", svcs, map[string]string{"STRIPE_KEY": "Stripe"})
 	b := string(out.Marshal())

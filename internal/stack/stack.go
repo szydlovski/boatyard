@@ -543,6 +543,9 @@ func needsSource(sp *spec.Service) bool {
 type Named struct {
 	Name string
 	Spec *spec.Service
+	// Values are the variables and build arguments whose value a person
+	// wants in the file: they are no secret.
+	Values map[string]bool
 }
 
 // Export writes a stack file from what an environment runs. The
@@ -574,7 +577,7 @@ func export(f *File, svcs []Named, primary string) (*File, []string) {
 		var sp spec.Service
 		_ = json.Unmarshal(b, &sp) // a deep copy
 		var kept []string
-		sp.Env, kept = refsOnly(sp.Env)
+		sp.Env, kept = refsOnly(sp.Env, n.Values)
 		if len(kept) > 0 {
 			notes = append(notes, fmt.Sprintf("%s: %s hold values, or text around a reference; they stay in Boatyard. Write the ones that are no secret into the file", n.Name, strings.Join(kept, ", ")))
 		}
@@ -595,7 +598,7 @@ func export(f *File, svcs []Named, primary string) (*File, []string) {
 				b.Context = ""
 			}
 			var args []string
-			b.Args, args = refsOnly(b.Args)
+			b.Args, args = refsOnly(b.Args, n.Values)
 			if len(args) > 0 {
 				notes = append(notes, fmt.Sprintf("%s: build arguments %s hold values, or text around a reference; they stay in Boatyard", n.Name, strings.Join(args, ", ")))
 			}
@@ -741,11 +744,12 @@ func (f *File) Marshal() []byte {
 
 // refsOnly keeps the variables that are a reference and nothing else. Text
 // around one may hold a password, as in postgres://app:pw@${{db.host}}/app.
-func refsOnly(env map[string]string) (map[string]string, []string) {
+// Those in values stay as well.
+func refsOnly(env map[string]string, values map[string]bool) (map[string]string, []string) {
 	var kept []string
 	out := map[string]string{}
 	for k, v := range env {
-		if spec.IsReference(v) {
+		if spec.IsReference(v) || values[k] {
 			out[k] = v
 		} else {
 			kept = append(kept, k)

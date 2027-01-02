@@ -213,7 +213,35 @@ func ParseApps(b []byte) (*AppsFile, error) {
 	return &f, nil
 }
 
+// hiddenValue is what assistants and read-only sign-ins see instead of a
+// secret. In a file it would replace the value it stands for.
+const hiddenValue = "<hidden>"
+
+func hiddenIn(at string, v any) (errs []error) {
+	switch t := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(t)) {
+			errs = append(errs, hiddenIn(at+"."+k, t[k])...)
+		}
+	case []any:
+		for i, x := range t {
+			errs = append(errs, hiddenIn(fmt.Sprintf("%s[%d]", at, i), x)...)
+		}
+	case string:
+		if t == hiddenValue {
+			errs = append(errs, fmt.Errorf("%s: %s only stands for a value; write the value, or leave it out and it stays as it is in Boatyard", at, hiddenValue))
+		}
+	}
+	return errs
+}
+
 func checkAppService(at, name string, raw json.RawMessage) []error {
+	var all any
+	if json.Unmarshal(raw, &all) == nil {
+		if errs := hiddenIn(at, all); len(errs) > 0 {
+			return errs
+		}
+	}
 	x, rest, err := SplitExtra(raw)
 	if err != nil {
 		return []error{fmt.Errorf("%s: %w", at, err)}

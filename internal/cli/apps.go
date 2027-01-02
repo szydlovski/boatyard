@@ -626,11 +626,12 @@ func (a *app) cmdApps(ctx context.Context, c *mcp.Client, args []string) error {
 	fs := flag.NewFlagSet("apps", flag.ContinueOnError)
 	out := fs.String("o", "", "")
 	panel := fs.String("panel", "", "")
+	values := fs.String("values", "", "")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	const use = "usage: boatyard apps | apps history [file id] | apps show <number> | apps export <file id> <app>=<service>,<service>… | <app>=<project>[.<environment>] [-o <file>]"
+	const use = "usage: boatyard apps | apps history [file id] | apps show <number> | apps export <file id> <app>=<service>,<service>… | <app>=<project>[.<environment>] [--values <NAME>,<service>.<NAME>…] [-o <file>]"
 	switch {
 	case len(pos) == 0:
 		var v struct {
@@ -727,6 +728,15 @@ func (a *app) cmdApps(ctx context.Context, c *mcp.Client, args []string) error {
 		body := map[string]any{"id": pos[1], "apps": apps}
 		if *panel != "" {
 			body["panel"] = *panel
+		}
+		if *values != "" {
+			var names []string
+			for _, n := range strings.Split(*values, ",") {
+				if n = strings.TrimSpace(n); n != "" {
+					names = append(names, n)
+				}
+			}
+			body["values"] = names
 		}
 		var v struct {
 			Text  string   `json:"text"`

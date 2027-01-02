@@ -195,7 +195,10 @@ Several apps from one file:
   apps show <number>         how an apply went, or goes
   apps export <file id> <app>=<service>,<service>…
                              write an apps file from what runs (or
-                             <app>=<project>[.<environment>]; -o <file>)
+                             <app>=<project>[.<environment>]; -o <file>).
+                             Variables with a value stay out, unless you
+                             name the ones that are no secret:
+                             --values LOG_LEVEL,api.PORT
 
 Everything else:
   update [version]           update Boatyard on the server (the latest release by

@@ -513,11 +513,14 @@ func (s *Server) getAppRun(w http.ResponseWriter, r *http.Request) error {
 
 // exportApps writes an apps file from services that run: POST
 // /api/v1/apps/export {"id","apps":{"shop":["acme.production.api"]}}.
+// "values" names variables and build arguments that are no secret (LOG_LEVEL,
+// or api.LOG_LEVEL for one service): those go in with their value.
 func (s *Server) exportApps(w http.ResponseWriter, r *http.Request) error {
 	var req struct {
-		ID    string              `json:"id"`
-		Panel string              `json:"panel"`
-		Apps  map[string][]string `json:"apps"`
+		ID     string              `json:"id"`
+		Panel  string              `json:"panel"`
+		Apps   map[string][]string `json:"apps"`
+		Values []string            `json:"values"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		return err
@@ -553,6 +556,7 @@ func (s *Server) exportApps(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	seen := map[string]string{}
+	found := map[string]bool{}
 	for app, refs := range req.Apps {
 		if !spec.ValidName(app) {
 			return errf(400, "bad_request", "lowercase letters, digits and dashes", "%q can't name an app", app)
@@ -586,6 +590,7 @@ func (s *Server) exportApps(w http.ResponseWriter, r *http.Request) error {
 				return errf(403, "read_only", "ask an admin to export it", "%s has an inline compose file, which read-only access can't see", target(v))
 			}
 			n := stack.AppNamed{Named: stack.Named{Name: v.Name, Spec: sp}, Backups: policies[v.ID]}
+			n.Values = wantedValues(v.Name, sp, req.Values, found)
 			if byHand[v.ID] {
 				notes = append(notes, v.Name+": its backups cover a part of its data, which the file can't say; they stay as they are")
 			}
@@ -614,6 +619,11 @@ func (s *Server) exportApps(w http.ResponseWriter, r *http.Request) error {
 		notes = append(notes, more...)
 		f.Apps[app] = a
 	}
+	for _, name := range req.Values {
+		if !found[name] {
+			return errf(400, "bad_request", "name it as LOG_LEVEL, or api.LOG_LEVEL for one service; build secrets never go in", "values: no service in the file has a variable or build argument %q", name)
+		}
+	}
 	slices.Sort(notes)
 	text := f.Marshal()
 	if _, err := stack.ParseApps(text); err != nil {
@@ -621,6 +631,29 @@ func (s *Server) exportApps(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, 200, map[string]any{"file": json.RawMessage(text), "text": string(text), "notes": notes})
 	return nil
+}
+
+// wantedValues are the variables and build arguments of a service that names
+// ask for, and marks those names as found.
+func wantedValues(service string, sp *spec.Service, names []string, found map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for _, name := range names {
+		k := name
+		if s, rest, ok := strings.Cut(name, "."); ok {
+			if s != service {
+				continue
+			}
+			k = rest
+		}
+		_, has := sp.Env[k]
+		if !has && sp.Build != nil {
+			_, has = sp.Build.Args[k]
+		}
+		if has {
+			out[k], found[name] = true, true
+		}
+	}
+	return out
 }
 
 // tagFromDeploys: deploys with an image of their own chose the tag before.

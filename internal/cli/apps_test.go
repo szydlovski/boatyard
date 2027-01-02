@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -137,9 +138,12 @@ func TestAppsExportCommand(t *testing.T) {
 	f.on("GET /projects/acme", `{"services":[{"project":"acme","environment":"production","name":"web"},{"project":"acme","environment":"dev","name":"web"}]}`)
 	f.on("POST /apps/export", `{"text":"{}\n","notes":["web: TOKEN stays"]}`)
 	to := filepath.Join(t.TempDir(), "out.json")
-	code, out, err := run("", "apps", "export", "main", "shop=acme", "db=x.y.z", "-o", to)
+	code, out, err := run("", "apps", "export", "main", "shop=acme", "db=x.y.z", "--values", "LOG_LEVEL, web.PORT", "-o", to)
 	if code != 0 || !strings.Contains(err, "TOKEN stays") || !strings.Contains(out, "--adopt db,shop") {
 		t.Fatalf("%d %s %s", code, out, err)
+	}
+	if got := fmt.Sprint(f.body("POST /apps/export")["values"]); got != "[LOG_LEVEL web.PORT]" {
+		t.Fatal(got)
 	}
 	apps := f.body("POST /apps/export")["apps"].(map[string]any)
 	if got := apps["shop"].([]any); len(got) != 1 || got[0] != "acme.production.web" {
