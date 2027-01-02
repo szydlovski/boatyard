@@ -1,0 +1,32 @@
+# Temporary: what the self-hosted runner has, before the workflows move to it.
+name: runner-probe
+on:
+  push:
+    branches: [claude/project-thread-ohour0]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: self-hosted
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "runner=$RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH"
+          . /etc/os-release; echo "$PRETTY_NAME, cpus $(nproc)"
+          free -g | sed -n 1,2p
+          df -h --output=size,avail,pcent / "$HOME" /var/lib/docker 2>/dev/null
+          for c in docker incus gh jq gcc make git curl zstd node go sg xz unzip; do printf '%s: ' $c; command -v $c >/dev/null && echo yes || echo no; done
+          docker version --format 'docker {{.Server.Version}}' || echo "no docker access"
+          docker info --format 'driver {{.Driver}} {{.DriverStatus}}' || true
+          docker ps -q | wc -l
+          docker ps --format '{{.Label "dev.passify.managed"}}{{.Names}}' | grep -ci 'passify\|boatyard' || true
+          docker volume ls -q | grep -c 'passify\|boatyard' || true
+          docker system df || true
+          sudo -n true 2>/dev/null && echo sudo=yes || echo sudo=no
+          id -nG | tr ' ' '\n' | grep -x 'docker\|incus-admin\|sudo' || true
+          incus list -f csv -c s 2>&1 | head -3 || true
+          for u in docker passify boatyard boatyard-e2e-forward passify-e2e-forward; do echo "$u: $(systemctl is-active $u 2>/dev/null)"; done
+          lsmod | grep -c ^wireguard || true
+          ls "$RUNNER_TOOL_CACHE" 2>/dev/null
+          du -sh ~/go ~/.cache/go-build 2>/dev/null | cut -f1
+          for p in 80 443 2019 7171; do (exec 3<>/dev/tcp/127.0.0.1/$p) 2>/dev/null && echo "port $p in use" || echo "port $p free"; done
