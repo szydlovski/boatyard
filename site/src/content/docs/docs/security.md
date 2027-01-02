@@ -38,6 +38,10 @@ In GitHub Actions, after the job that pushes the image:
 
 The step follows the deploy and fails when it fails. An image that can't be pulled always fails it, even when the server has an older copy. [The action's page](https://github.com/szydlovski/boatyard-actions) lists its other settings.
 
+## Preview keys
+
+A preview key (`pfp_…`) lets CI preview one [apps file](/docs/apps-file/) for the projects you name. It changes nothing and never gets a variable's value. Make one with `boatyard tokens create-preview`; it's shown once. Remove it under **Settings → Access → Deploy tokens** or with `boatyard tokens remove`.
+
 ## Sessions
 
 Sessions are stored server-side. **Settings → Access → Signed-in browsers** signs out one browser, the others, or everyone. Sign-in attempts back off per real client address, so someone else's wrong tokens don't lock you out.

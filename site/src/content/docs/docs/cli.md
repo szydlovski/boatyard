@@ -17,7 +17,7 @@ boatyard login https://boatyard.example.com
 
 This opens the same OAuth consent page assistants use, with a one-off listener on `127.0.0.1` to catch the answer. The CLI's token opens the whole API, like the panel, and the consent page says so.
 
-In CI, set `BOATYARD_SERVER` and `BOATYARD_TOKEN` (a [deploy token](/docs/security/#deploy-tokens), or the API token) instead of signing in. Add `--json` to any command for machine-readable output.
+In CI, set `BOATYARD_SERVER` and `BOATYARD_TOKEN` (a [deploy token](/docs/security/#deploy-tokens), a [preview key](/docs/apps-file/#previews-in-ci), or the API token) instead of signing in. Add `--json` to any command for machine-readable output.
 
 In GitHub Actions, `szydlovski/boatyard-actions@v1` [deploys a service](/docs/security/#deploy-tokens), and `szydlovski/boatyard-actions/setup@v1` installs `boatyard` for the steps after it.
 
@@ -52,6 +52,17 @@ boatyard tailscale                   # your private network: tailscale on|off, k
 boatyard update --check              # what a newer Boatyard changes
 boatyard update 1.6.4 --older        # go back; asks for --older because old versions ignore new settings
 ```
+
+## Several apps from one file
+
+```sh
+boatyard plan boatyard/main-server.json            # what an apps file would change
+boatyard apply boatyard/main-server.json           # shows it, asks, applies it; --preview <number>, --yes, --no-wait
+boatyard apps                                      # what apps files manage here; apps history, apps show <number>
+boatyard apps export main-server shop=acme -o boatyard/main-server.json   # from what runs
+```
+
+See [Several apps from one file](/docs/apps-file/).
 
 ## Anything in the API
 

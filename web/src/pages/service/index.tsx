@@ -110,6 +110,9 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
   // Read-only sign-ins see the same settings, greyed out.
   const readOnly = useReadOnly();
   const locked = !!lock || readOnly;
+  // An apps file manages single services. What it can't say (secrets and
+  // the like) stays editable: on Variables, Volumes & files and as JSON.
+  const fromFile = locked || !!s.managed;
   const edit: Edit = { draft, set: (fn) => setDraft((d) => fn(d)), locked, dirty };
 
   const hasBackups = s.kind === "compose" || !!backups.data?.apps.services.some((x) => x.serviceId === s.id);
@@ -241,7 +244,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
               ))}
             </nav>
             <div className="section-body">
-              <fieldset className="lock-set" disabled={locked}>
+              <fieldset className="lock-set" disabled={section === "volumes" ? locked : fromFile}>
                 {section === "general" && <SettingsTab s={s} e={edit} />}
                 {section === "domains" && <DomainsTab s={s} e={edit} />}
                 {section === "volumes" && <VolumesTab s={s} e={edit} />}
@@ -252,7 +255,7 @@ function ServiceView({ s, tab }: { s: Service; tab: string }) {
               {section === "compose" && <StackDatabaseMoves s={s} />}
               {section === "domains" && <TailscaleCard s={s} e={edit} locked={readOnly} />}
               {section === "domains" && <AccessCard s={s} domains={draft.domains} />}
-              {section === "cron" && <CronTab s={s} locked={locked} value={draft.cron ?? []} onChange={(cron) => edit.set((d) => ({ ...d, cron }))} />}
+              {section === "cron" && <CronTab s={s} locked={fromFile} value={draft.cron ?? []} onChange={(cron) => edit.set((d) => ({ ...d, cron }))} />}
               <fieldset className="lock-set" disabled={readOnly}>
                 {section === "backups" && <ServiceBackups s={s} />}
                 {section === "advanced" && <AdvancedTab s={s} e={edit} lock={lock} />}

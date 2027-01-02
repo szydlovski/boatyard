@@ -74,6 +74,7 @@ export interface Service {
   privateUrl?: string; // its address on the Tailscale network
   privateDomains?: PrivateDomainState[]; // its deployed domains there
   connection?: string;
+  managed?: { file: string; app: string }; // by an apps file (boatyard apply)
 }
 
 export interface Step { name: string; state: "pending" | "running" | "done" | "failed" | "skipped"; startedAt?: string; finishedAt?: string }

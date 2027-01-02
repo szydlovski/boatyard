@@ -135,7 +135,10 @@ func (e *Engine) storageNetwork(ctx context.Context) (netip.Addr, error) {
 	// picks a free one first.
 	probe := sharedStorageNetwork + "-probe"
 	_, _ = e.docker.NetworkRemove(ctx, probe, client.NetworkRemoveOptions{})
-	if err := e.ensureNetwork(ctx, probe); err != nil {
+	// Nobody else may take its addresses between removing it and using them.
+	e.main.netMu.Lock()
+	defer e.main.netMu.Unlock()
+	if err := e.makeNetwork(ctx, probe); err != nil {
 		return netip.Addr{}, err
 	}
 	in, err = e.docker.NetworkInspect(ctx, probe, client.NetworkInspectOptions{})

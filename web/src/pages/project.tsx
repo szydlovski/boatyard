@@ -217,7 +217,7 @@ export function ProjectPage() {
                             <span className="svc-badge">{kindBadge(s)}</span>
                             <div>
                               <Link to={to} className="svc-name">{s.name}</Link>
-                              <div className="svc-sub">{sourceLine(s)}{lock?.syncedAt && !lock.managed?.[s.name] && <span className="faint" title="boatyard.json doesn't name it: add it to the file to change it, or delete it"> · not in boatyard.json</span>}</div>
+                              <div className="svc-sub">{sourceLine(s)}{lock?.syncedAt && !lock.managed?.[s.name] && <span className="faint" title="boatyard.json doesn't name it: add it to the file to change it, or delete it"> · not in boatyard.json</span>}{s.managed && <span className="faint" title={`The apps file ${s.managed.file} manages it: change it there and run boatyard apply`}> · app {s.managed.app}</span>}</div>
                             </div>
                           </div>
                         </td>

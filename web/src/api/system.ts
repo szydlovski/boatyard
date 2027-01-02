@@ -43,6 +43,7 @@ export interface AuthorizeRequest {
   clientId: string; redirectUri: string; state: string; codeChallenge: string; codeChallengeMethod: string; resource: string; approve: boolean; readOnly?: boolean;
 }
 
+export interface PreviewKey { id: string; name: string; file: string; projects: string[]; createdAt: string; lastUsed?: string }
 export interface DeployToken { id: string; name: string; services: string[]; names: string[]; createdAt: string; createdBy?: string; lastUsed?: string }
 export interface ViewerToken { exists: boolean; createdAt?: string }
 
@@ -120,6 +121,8 @@ export const systemApi = {
   removeViewerToken: () => call<ViewerToken>("DELETE", "/auth/viewer-token"),
   deployTokens: () => call<DeployToken[]>("GET", "/deploy-tokens"),
   createDeployToken: (body: { name: string; services: string[] }) => call<DeployToken & { token: string }>("POST", "/deploy-tokens", body),
+  previewKeys: () => call<PreviewKey[]>("GET", "/preview-keys"),
+  removePreviewKey: (id: string) => call<void>("DELETE", `/preview-keys/${id}`),
   removeDeployToken: (id: string) => call<void>("DELETE", `/deploy-tokens/${id}`),
   revokeSession: (id: string) => call<void>("DELETE", `/auth/sessions/${id}`),
   revokeSessions: (keepCurrent: boolean) => call<{ revoked: number; appsDisconnected?: number }>("POST", "/auth/sessions/revoke", { keepCurrent }),

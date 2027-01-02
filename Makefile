@@ -90,6 +90,7 @@ e2e-fleet: panel
 	scripts/e2e-fleet/run.sh dist/boatyard-server-fleet dist/boatyard-fleet
 	scripts/e2e-fleet/update.py dist/boatyard-server-fleet dist/boatyard-fleet --from $(OLD)
 	scripts/e2e-fleet/move.sh dist/boatyard-server-fleet dist/boatyard-fleet
+	scripts/e2e-fleet/apps.sh dist/boatyard-server-fleet dist/boatyard-fleet
 
 # The panel in a real browser against a real Boatyard (web/e2e).
 .PHONY: e2e-panel

@@ -10,6 +10,7 @@ type Copy = (p: { label: string; value: string; hint?: string }) => ReactNode;
 // nothing else.
 export function DeployTokensCard({ CopyField }: { CopyField: Copy }) {
   const q = useQuery({ queryKey: ["deploy-tokens"], queryFn: api.deployTokens });
+  const keys = useQuery({ queryKey: ["preview-keys"], queryFn: api.previewKeys });
   const qc = useQueryClient();
   const toast = useToast();
   const ask = useConfirm();
@@ -20,6 +21,14 @@ export function DeployTokensCard({ CopyField }: { CopyField: Copy }) {
       title: `Remove ${name}?`, confirmLabel: "Remove", busyLabel: "Removing", danger: true,
       body: <>Deploys that use it fail from now on.</>,
       run: async () => { await api.removeDeployToken(id); await qc.invalidateQueries({ queryKey: ["deploy-tokens"] }); },
+    });
+    if (ok) toast({ title: `${name} removed` });
+  };
+  const removeKey = async (id: string, name: string) => {
+    const ok = await ask({
+      title: `Remove ${name}?`, confirmLabel: "Remove", busyLabel: "Removing", danger: true,
+      body: <>Previews that use it fail from now on.</>,
+      run: async () => { await api.removePreviewKey(id); await qc.invalidateQueries({ queryKey: ["preview-keys"] }); },
     });
     if (ok) toast({ title: `${name} removed` });
   };
@@ -38,6 +47,15 @@ export function DeployTokensCard({ CopyField }: { CopyField: Copy }) {
             <span style={{ fontWeight: 600 }}>{t.name}</span>
             <span className="muted" style={{ fontSize: 13, flex: 1 }}>{t.names.join(", ") || "its services were deleted"} · {t.lastUsed ? `used ${ago(t.lastUsed)}` : "never used"}</span>
             <button type="button" className="btn sm danger" onClick={() => remove(t.id, t.name)}>Remove…</button>
+          </div>
+        </div>
+      ))}
+      {(keys.data ?? []).map((k) => (
+        <div className="op-row" key={k.id}>
+          <div className="top">
+            <span style={{ fontWeight: 600 }}>{k.name}</span>
+            <span className="muted" style={{ fontSize: 13, flex: 1 }}>previews the apps file {k.file} in {k.projects.join(", ")} · {k.lastUsed ? `used ${ago(k.lastUsed)}` : "never used"}</span>
+            <button type="button" className="btn sm danger" onClick={() => removeKey(k.id, k.name)}>Remove…</button>
           </div>
         </div>
       ))}

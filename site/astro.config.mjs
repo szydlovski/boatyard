@@ -76,6 +76,7 @@ export default defineConfig({
 					{ label: 'Domain options', slug: 'docs/domain-options' },
 					{ label: 'Environments and previews', slug: 'docs/previews' },
 					{ label: 'Stack file (boatyard.json)', slug: 'docs/stack-file' },
+					{ label: 'Several apps from one file', slug: 'docs/apps-file' },
 					{ label: 'GitHub and Cloudflare', slug: 'docs/integrations' },
 				] },
 				{ label: 'Operate', items: [

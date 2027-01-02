@@ -304,10 +304,10 @@ func (a *app) followApply(ctx context.Context, c *mcp.Client, run appsRun) error
 	lost := time.Now()
 	for {
 		for _, r := range run.Result {
-			if shown[r.Service] == r.State+r.OperationID || r.State == "kept" && r.Action != "release" {
+			if shown[r.Service] == r.State || r.State == "kept" && r.Action != "release" {
 				continue
 			}
-			shown[r.Service] = r.State + r.OperationID
+			shown[r.Service] = r.State
 			line := r.State
 			if r.Action == "release" {
 				line = "let go"

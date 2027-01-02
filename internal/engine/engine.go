@@ -166,6 +166,7 @@ type shared struct {
 	dbLists    sync.Map     // service id → *dbList: the databases its server holds
 	websites   sync.Map     // service id → what its bucket's website was last set to
 	upgradeMu  sync.Mutex   // serializes changes to the stored database upgrades
+	netMu      sync.Mutex   // one new Docker network at a time: see storageNetwork
 	addrMu     sync.Mutex   // serializes picking addresses in the mesh
 	keptMu     sync.Mutex   // serializes changes to the stored old copies
 	leftoverMu sync.Mutex   // serializes changes to the stored leftovers
@@ -236,6 +237,13 @@ func (e *Engine) Boot(ctx context.Context) error {
 }
 
 func (e *Engine) ensureNetwork(ctx context.Context, name string) error {
+	e.main.netMu.Lock()
+	defer e.main.netMu.Unlock()
+	return e.makeNetwork(ctx, name)
+}
+
+// makeNetwork is ensureNetwork for a caller that holds netMu.
+func (e *Engine) makeNetwork(ctx context.Context, name string) error {
 	if _, err := e.docker.NetworkInspect(ctx, name, client.NetworkInspectOptions{}); err == nil {
 		return nil
 	}

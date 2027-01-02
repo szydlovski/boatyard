@@ -127,7 +127,6 @@ type appsWorld struct {
 	byKey    map[string]store.Service
 	byID     map[string]store.Service
 	projects map[string]store.Project
-	specs    map[string]*spec.Service
 }
 
 func (s *Server) appsWorld(ctx context.Context) (*appsWorld, error) {

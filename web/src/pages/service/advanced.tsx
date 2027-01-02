@@ -9,12 +9,14 @@ import { toDraft, fromDraft, type Edit } from "./draft";
 export function AdvancedTab({ s, e, lock }: { s: Service; e: Edit; lock: ReturnType<typeof useFileLock> }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 860 }}>
-      <fieldset className="lock-set" disabled={!!lock} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <fieldset className="lock-set" disabled={!!lock || !!s.managed}>
         <RenameCard s={s} />
+      </fieldset>
+      <fieldset className="lock-set" disabled={!!lock}>
         <JsonCard e={e} />
       </fieldset>
       {/* A service the file doesn't name can still be deleted; one it names leaves the file first. */}
-      <fieldset className="lock-set" disabled={!!lock?.named}>
+      <fieldset className="lock-set" disabled={!!lock?.named || !!s.managed}>
         <DangerZone s={s} />
       </fieldset>
     </div>

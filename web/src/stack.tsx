@@ -303,9 +303,24 @@ export function ManagedBadge({ env }: { env?: Environment }) {
   );
 }
 
+// AppsFileNotice: an apps file (boatyard apply) manages this one service.
+// What such a file can't say, like secrets, is still set here.
+function AppsFileNotice({ s, file, app }: { s: Service; file: string; app: string }) {
+  return (
+    <div className="stack-from">
+      <span className="pill info" style={{ height: 20 }}>apps file</span>
+      <span className="muted">
+        {s.name} is part of the app <strong>{app}</strong> in the apps file <span className="mono">{file}</span>: change it there and run <span className="mono">boatyard apply</span>.
+        {" "}Variables the file doesn't name, secret files, folders of the server and Tailscale are still set here. Deploys, restarts, rollbacks, logs and backups work as usual.
+      </span>
+    </div>
+  );
+}
+
 /** FromRepoNotice tells a service's settings that the stack file manages them. */
 export function FromRepoNotice({ s }: { s: Service }) {
   const lock = useFileLock(s);
+  if (s.managed) return <AppsFileNotice s={s} file={s.managed.file} app={s.managed.app} />;
   if (!lock) return null;
   const how = lock.stack.repo.startsWith("upload:") ? "edit the file and run boatyard up again" : "commit the change and push";
   return (
