@@ -109,6 +109,8 @@ function onOp(qc: QueryClient, op: Operation) {
   }
   // Anything that shows status or activity may have changed.
   refresh(qc, [["attention"], ["services"], ["service"], ["project"], ["ops"], ["routes"], ["servers"], ["dns"], ["activity"], ["system"]]);
+  // A restore first saves what it replaces, which is a new entry to list.
+  if (op.kind === "restore") refresh(qc, [["backups"]]);
 }
 
 export type Connection = "connecting" | "live" | "offline";
