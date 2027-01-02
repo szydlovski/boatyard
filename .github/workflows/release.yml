@@ -6,7 +6,7 @@
 #
 # Nothing is published unless the commit passed every test (tests.yml). When
 # ci.yml has seen it pass already they don't run again; otherwise they run
-# here, next to the build.
+# here first. Everything runs on balto, one job at a time.
 #
 # Run by hand (Actions → release → Run workflow), it is a rehearsal: every
 # step for the version given, but nothing is published.
@@ -28,62 +28,31 @@ env:
   TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
-  passed:
-    name: Tested already?
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      tested: ${{ steps.passed.outputs.tested }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: passed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-passed.sh
-
-  tests:
-    needs: passed
-    if: needs.passed.outputs.tested != 'true'
-    uses: ./.github/workflows/tests.yml
-
+  # Notes, build and fresh machines. Before the tests, as it is the shorter.
   build:
-    name: Build (${{ matrix.os }}, ${{ matrix.arch }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      matrix:
-        include:
-          - { os: linux, arch: amd64 }
-          - { os: linux, arch: arm64 }
-          - { os: others, arch: both }
+    name: Build, then fresh machines
+    runs-on: [self-hosted, balto]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false # a release is built from nothing
+          cache: false # the machine keeps Go's caches itself
 
       # Without its section in CHANGELOG.md there is no release: find out now.
       - name: Release notes
-        if: matrix.arch == 'amd64'
         run: go run ./scripts/release-notes "$TAG"
 
-      - if: matrix.os == 'linux'
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 10
-      - if: matrix.os == 'linux'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Build the panel
-        if: matrix.os == 'linux'
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
@@ -91,79 +60,63 @@ jobs:
 
       - name: Build binaries
         env:
-          OS: ${{ matrix.os }}
-          ARCH: ${{ matrix.arch }}
           CGO_ENABLED: 0
         run: |
           VERSION="${TAG#v}"
           # One version for the server, the MCP server and the CLI.
           X="-X main.version=$VERSION -X boatyard/internal/mcp.Version=$VERSION"
           mkdir -p dist
-          if [ "$OS" = linux ]; then
+          for ARCH in amd64 arm64; do
             export GOOS=linux GOARCH="$ARCH"
             go build -trimpath -tags embedpanel -ldflags "-s -w $X" -o "dist/boatyard-server-linux-$ARCH" ./cmd/boatyard-server
             go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-mcp-linux-$ARCH" ./cmd/boatyard-mcp
             go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-linux-$ARCH" ./cmd/boatyard
-          else
-            for OS in darwin windows; do
-              for ARCH in amd64 arm64; do
-                EXT=""; [ "$OS" = windows ] && EXT=".exe"
-                GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-$OS-$ARCH$EXT" ./cmd/boatyard
-              done
+          done
+          for OS in darwin windows; do
+            for ARCH in amd64 arm64; do
+              EXT=""; [ "$OS" = windows ] && EXT=".exe"
+              GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags "-s -w $X" -o "dist/boatyard-$OS-$ARCH$EXT" ./cmd/boatyard
             done
-          fi
-          if [ "$OS-$ARCH" = linux-amd64 ]; then ./dist/boatyard-server-linux-amd64 --version; fi
+          done
+          ./dist/boatyard-server-linux-amd64 --version
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ matrix.os }}-${{ matrix.arch }}
+          name: dist
           path: dist/
           if-no-files-found: error
           retention-days: 5
 
-  # Release gate: on clean Ubuntu machines (Incus), the latest release
-  # installs with this install.sh, deploys, updates to this build and keeps
-  # running, and a second server joins over WireGuard.
-  fresh:
-    name: Fresh machines (install, deploy, update, second server)
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist-linux-amd64
-          path: dist
-
-      - name: Set up Incus
-        run: |
-          chmod +x dist/*
-          sudo bash scripts/e2e-fresh/setup-host.sh "$USER"
-
-      - name: Install, deploy, update, second server
+      # Release gate: on clean Ubuntu machines (Incus), the latest release
+      # installs with this install.sh, deploys, updates to this build and
+      # keeps running, and a second server joins over WireGuard.
+      - name: Fresh machines (install, deploy, update, second server)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # sg: this shell is from before the user could use Incus.
-        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64"
+          E2E_NAME: boatyard-ci
+        run: |
+          # What a cancelled run left. Only one runs at a time here.
+          incus delete -f "$E2E_NAME-main" "$E2E_NAME-node2" 2>/dev/null || true
+          scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64
+
+  tests:
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/tests.yml
 
   # In a rehearsal it does everything but publish.
   publish:
     name: Publish
-    needs: [passed, tests, build, fresh]
-    # tests is skipped when the commit has passed them already, and a skipped
-    # job would skip this one too without !cancelled().
-    if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && needs.fresh.result == 'success' &&
-      (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.passed.outputs.tested == 'true')) }}
-    runs-on: ubuntu-24.04
+    needs: [build, tests]
+    runs-on: [self-hosted, balto]
     timeout-minutes: 15
     permissions:
       contents: write
       actions: write # start the pages workflow after publishing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4 # also clears dist/
 
       - uses: actions/setup-go@v5
         with:
@@ -177,9 +130,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: dist-*
+          name: dist
           path: dist
-          merge-multiple: true
 
       - name: Checksums
         run: |

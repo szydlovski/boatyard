@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, balto]
     timeout-minutes: 60
     env:
       TAG: ${{ startsWith(github.ref, 'refs/tags/bridge-v') && github.ref_name || format('bridge-v{0}', inputs.version) }}
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false # a release is built from nothing
+          cache: false # the machine keeps Go's caches itself
 
       - name: Release notes
         run: go run ./scripts/release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
@@ -45,8 +45,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Test
         run: go test ./...
@@ -82,24 +80,32 @@ jobs:
       - name: With two Boatyard servers
         run: scripts/e2e-bridge/run.sh build/boatyard-server build/boatyard dist/boatyard-bridge-linux-amd64
 
+      # The runner has no gh, so an action publishes, and curl checks.
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/bridge-v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$TAG" dist/* --verify-tag --latest=false \
-            --title "Boatyard Bridge $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+        id: publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Boatyard Bridge ${{ env.VERSION }}
+          files: dist/*
+          body_path: ${{ runner.temp }}/release-notes.md
+          make_latest: "false"
+          fail_on_unmatched_files: true
 
       # A pre-release can't be the latest one, so that takes it back.
       - name: Check that the latest release is still a Boatyard
         if: startsWith(github.ref, 'refs/tags/bridge-v')
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.publish.outputs.id }}
         run: |
-          LATEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          REPO="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          LATEST="$(api "$REPO/releases/latest" | jq -r .tag_name)"
           case "$LATEST" in
             v[0-9]*) echo "Latest is $LATEST" ;;
-            *) gh release edit "$TAG" --prerelease
+            *) api -X PATCH -d '{"prerelease": true}' "$REPO/releases/$RELEASE" >/dev/null
                echo "::error::GitHub made $LATEST the latest release; $TAG is a pre-release now"
                exit 1 ;;
           esac

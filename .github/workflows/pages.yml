@@ -1,7 +1,6 @@
 # Builds the landing page and docs in site/ and publishes them to GitHub
-# Pages at https://szydlovski.github.io/boatyard/. Runs on GitHub's hosted
-# runners. release.yml starts it after
-# each release, so the docs never describe a version that isn't out yet; for
+# Pages at https://szydlovski.github.io/boatyard/. release.yml starts it
+# after each release, so the docs never describe a version that isn't out yet; for
 # a correction in between, run it by hand on a branch that holds only that.
 name: pages
 
@@ -19,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, balto]
     defaults:
       run:
         working-directory: site
@@ -33,8 +32,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: site/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
@@ -44,8 +41,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
-          test -n "$v"
+          v=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/latest" | jq -r .tag_name)
+          [[ "$v" == v* ]]
           echo "BOATYARD_VERSION=${v#v}" >> "$GITHUB_ENV"
 
       - name: Build
@@ -60,7 +57,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, balto]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

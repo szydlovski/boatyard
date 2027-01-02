@@ -2,6 +2,11 @@
 # request, unless the very same commit has passed them already, as when dev
 # is merged into main for a release. Started by hand, it always runs them.
 # Releases go through release.yml on v* tags.
+#
+# Everything runs on balto, Kamil's own machine, which does one job at a
+# time. The repository is public, so nobody else's code may run there: only
+# collaborators can open pull requests (Settings → General → Pull requests),
+# and one from a fork runs nothing here. Keep both.
 name: ci
 
 on:
@@ -16,26 +21,11 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  passed:
-    name: Tested already?
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      tested: ${{ steps.passed.outputs.tested }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: passed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-passed.sh
-
   tests:
-    needs: passed
-    # Only that answer skips them, not a check that failed or didn't run.
-    if: ${{ !cancelled() && needs.passed.outputs.tested != 'true' }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/tests.yml
+    with:
+      always: ${{ github.event_name != 'push' }}

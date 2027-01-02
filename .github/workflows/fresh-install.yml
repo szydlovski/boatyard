@@ -2,7 +2,8 @@
 # latest release on a clean Ubuntu machine, deploy, update to this build,
 # join a second server over WireGuard and move a service there. Runs on
 # demand (Actions → fresh-install → Run workflow), when the installer or
-# the test changes, and as a gate in release.yml.
+# the test changes, and as a gate in release.yml. balto is set up for it once
+# with scripts/e2e-fresh/setup-host.sh (Incus).
 name: fresh-install
 
 on:
@@ -28,7 +29,7 @@ permissions:
 
 jobs:
   fresh:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, balto]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +37,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: false # the machine keeps Go's caches itself
 
       - uses: pnpm/action-setup@v4
         with:
@@ -43,8 +45,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Build boatyard-server (panel inside) and the CLI
         run: |
@@ -56,12 +56,12 @@ jobs:
             -o dist/boatyard-server-linux-amd64 ./cmd/boatyard-server
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X boatyard/internal/mcp.Version=$VERSION" -o dist/boatyard-linux-amd64 ./cmd/boatyard
 
-      - name: Set up Incus
-        run: sudo bash scripts/e2e-fresh/setup-host.sh "$USER"
-
       - name: Fresh machines (install, deploy, update, second server)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          E2E_NAME: boatyard-ci
           FROM_VERSION: ${{ inputs.from_version }}
-        # sg: this shell is from before the user could use Incus.
-        run: sg incus-admin -c "scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64"
+        run: |
+          # What a cancelled run left. Only one runs at a time here.
+          incus delete -f "$E2E_NAME-main" "$E2E_NAME-node2" 2>/dev/null || true
+          scripts/e2e-fresh/run.sh dist/boatyard-server-linux-amd64 dist/boatyard-linux-amd64
