@@ -103,7 +103,7 @@ func TestApplyCommand(t *testing.T) {
 		t.Fatalf("%d %s %s", code, out, err)
 	}
 	f.on("GET /apps/runs/7", `{"number":7,"file":"main","actor":"CI","state":"failed","result":[{"service":"acme.production.web","action":"update","state":"failed","note":"it crashed"}]}`)
-	code, out, err = run("", "apply", path, "--preview", "7", "--yes")
+	code, out, err = run("", "apply", path, "--preview", "7")
 	if code != 1 || !strings.Contains(out, "it crashed") || !strings.Contains(err, "not deployed: acme.production.web") {
 		t.Fatalf("%d %s %s", code, out, err)
 	}

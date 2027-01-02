@@ -249,7 +249,10 @@ func (a *app) cmdApply(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *number == 0 {
+	// A preview named by its number was looked at already, and the server
+	// refuses it when something else would happen now.
+	seen := *number != 0
+	if !seen {
 		p, _, err := a.askPlan(ctx, c, f, adopt)
 		if err != nil {
 			return err
@@ -274,7 +277,7 @@ func (a *app) cmdApply(ctx context.Context, args []string) error {
 		}
 		fmt.Fprintf(a.err, "Preview %d of %s, made by %s%s, %s.\n", run.Number, run.File, run.Actor, from, ago(run.CreatedAt.Format(time.RFC3339)))
 	}
-	if !*yes {
+	if !*yes && !seen {
 		fmt.Fprintf(a.err, "\nApply preview %d to %s? [y/N] ", *number, f.panel)
 		line, err := bufio.NewReader(a.in).ReadString('\n')
 		if err != nil && line == "" {

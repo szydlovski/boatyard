@@ -63,7 +63,7 @@ boatyard apply boatyard/main-server.json
 
 `plan` changes nothing. It lists each service with its changes, what restarts, inputs that still need a value, and a number. `apply` shows the same preview and asks first. Then it saves everything together, or nothing, and deploys what changed, databases first.
 
-`apply --preview 12` applies a preview you saw before. If the file or the server changed since then, so that something else would happen, Boatyard refuses and you look at a new preview.
+`apply --preview 12` applies a preview you saw before, without asking again. If the file or the server changed since then, so that something else would happen, Boatyard refuses and you look at a new preview.
 
 - A service whose input has no value waits: fill it in on the project's **Variables** tab and deploy it.
 - When a deploy fails, the version before keeps running. Apply the file again to try once more.
@@ -115,6 +115,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: szydlovski/boatyard-actions/plan@v1
         with:
+          server: https://boatyard.example.com
           file: boatyard/main-server.json
           token: ${{ secrets.BOATYARD_TOKEN }}
 ```

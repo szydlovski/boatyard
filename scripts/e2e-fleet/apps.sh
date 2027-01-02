@@ -47,6 +47,7 @@ before="$(started acme-production-old)"
 has "$("$by" plan "$f")" "Nothing to change"
 
 step "new apps, with a shared database and a shared bucket"
+# shellcheck disable=SC2016 # ${{…}} is Boatyard's
 edit '.apps.shop = {project:"acme", inputs:{KEY:{generate:true}, PASTE:"from a person"}, services:{
   db:{database:{engine:"postgres",shared:true},backups:{hour:3}},
   files:{bucket:{shared:true}},
