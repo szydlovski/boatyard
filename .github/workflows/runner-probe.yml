@@ -1,20 +1,25 @@
-# Temporary: what the self-hosted runner has, before the workflows move to it.
+# Temporary: the end-to-end tests on the self-hosted runner.
 name: runner-probe
 on:
   push:
     branches: [claude/project-thread-ohour0]
+concurrency:
+  group: probe
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   probe:
-    runs-on: self-hosted
-    timeout-minutes: 5
+    runs-on: [self-hosted, balto]
+    timeout-minutes: 90
     steps:
-      - run: |
-          incus list -f csv -c n,s,c,m || true
-          docker volume ls -q | grep 'passify\|boatyard' || true
-          docker volume ls -q -f name=e2e | while read -r v; do docker run --rm -v "$v:/v:ro" alpine du -sh /v | cut -f1; done
-          docker ps --format '{{.Names}}' | grep -i 'passify\|boatyard' || true
-          docker ps --format '{{.RunningFor}}'
-          free -m | sed -n 2,3p
-          uptime
+      - uses: actions/checkout@v4
+      - run: scripts/e2e-docker/all.sh
+        env:
+          AT_ONCE: 2
+          LOGS: ${{ runner.temp }}/e2e
+      - if: always()
+        run: |
+          df -h / | tail -1
+          grep -h -- '^--- \(FAIL\|SKIP\)' "$RUNNER_TEMP"/e2e/*.log || true
+          docker rmi alpine >/dev/null 2>&1 || true
