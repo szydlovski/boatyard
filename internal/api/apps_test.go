@@ -256,7 +256,7 @@ func TestAppsImageFromDeploys(t *testing.T) {
 func TestAppsAdopt(t *testing.T) {
 	a := newAppsT(t)
 	a.f.want(201, "POST", "/api/v1/projects", map[string]any{"name": "acme"}, nil)
-	createService(t, a.f, "web", map[string]any{"kind": "app", "image": "nginx:1", "env": map[string]string{"TOKEN": "s3cret-value", "URL": "${{db.url}}"}, "domains": []any{map[string]any{"host": "a.test", "port": 80}}})
+	createService(t, a.f, "web", map[string]any{"kind": "app", "image": "nginx:1", "env": map[string]string{"TOKEN": "s3cret-value", "URL": "${{db.url}}", "MIXED": "https://x:s3cret-too@${{db.host}}"}, "domains": []any{map[string]any{"host": "a.test", "port": 80}}})
 	db := createService(t, a.f, "db", map[string]any{"kind": "database", "database": map[string]any{"engine": "postgres", "version": "17", "database": "orders"}})
 	up := createService(t, a.f, "site", map[string]any{"kind": "static", "git": map[string]any{"repo": "upload:waiting"}, "build": map[string]any{"builder": "none"}})
 	password := db.Spec.Database.Password

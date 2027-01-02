@@ -17,7 +17,7 @@ App tokens work only at `/mcp`, last an hour, and refresh for 30 days after last
 
 ## Secrets stay secret
 
-Variables, build secrets, build args and passwords come back as `<hidden>`. Leaving `<hidden>` in a spec keeps the stored value. Copying, moving and promoting variables works without revealing them.
+Variables, build secrets, build args and passwords come back as `<hidden>`. A variable that is one reference and nothing else, such as `${{db.url}}`, is shown. Leaving `<hidden>` in a spec keeps the stored value. Copying, moving and promoting variables works without revealing them.
 
 ## Tools
 

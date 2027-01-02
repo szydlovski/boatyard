@@ -576,7 +576,7 @@ func export(f *File, svcs []Named, primary string) (*File, []string) {
 		var kept []string
 		sp.Env, kept = refsOnly(sp.Env)
 		if len(kept) > 0 {
-			notes = append(notes, fmt.Sprintf("%s: %s hold values, not references; they stay in Boatyard", n.Name, strings.Join(kept, ", ")))
+			notes = append(notes, fmt.Sprintf("%s: %s hold values, or text around a reference; they stay in Boatyard. Write the ones that are no secret into the file", n.Name, strings.Join(kept, ", ")))
 		}
 		if sp.Git != nil {
 			if sameRepo(sp.Git.Repo, primary) {
@@ -597,7 +597,7 @@ func export(f *File, svcs []Named, primary string) (*File, []string) {
 			var args []string
 			b.Args, args = refsOnly(b.Args)
 			if len(args) > 0 {
-				notes = append(notes, fmt.Sprintf("%s: build arguments %s stay in Boatyard", n.Name, strings.Join(args, ", ")))
+				notes = append(notes, fmt.Sprintf("%s: build arguments %s hold values, or text around a reference; they stay in Boatyard", n.Name, strings.Join(args, ", ")))
 			}
 			if len(b.Secrets) > 0 {
 				notes = append(notes, fmt.Sprintf("%s: build secrets %s stay in Boatyard", n.Name, strings.Join(slices.Sorted(maps.Keys(b.Secrets)), ", ")))
@@ -739,11 +739,13 @@ func (f *File) Marshal() []byte {
 	return buf.Bytes()
 }
 
+// refsOnly keeps the variables that are a reference and nothing else. Text
+// around one may hold a password, as in postgres://app:pw@${{db.host}}/app.
 func refsOnly(env map[string]string) (map[string]string, []string) {
 	var kept []string
 	out := map[string]string{}
 	for k, v := range env {
-		if strings.Contains(v, "${{") {
+		if spec.IsReference(v) {
 			out[k] = v
 		} else {
 			kept = append(kept, k)

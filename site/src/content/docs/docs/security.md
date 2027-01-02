@@ -13,7 +13,7 @@ There's one secret: the API token in `data/api-token`. Keep it in your password 
 
 ## Read-only access
 
-Every sign-in has a role: full access, or read-only. Read-only sign-ins see everything except secret values (they show as `<hidden>`) and can't change anything: deploys, edits, deletes, restarts, terminals, backup keys and downloads are refused with `403 read_only`. The check is in the API, so the panel, the CLI and the MCP all follow it.
+Every sign-in has a role: full access, or read-only. Read-only sign-ins see everything except secret values (they show as `<hidden>`; a plain reference such as `${{db.url}}` is shown) and can't change anything: deploys, edits, deletes, restarts, terminals, backup keys and downloads are refused with `403 read_only`. The check is in the API, so the panel, the CLI and the MCP all follow it.
 
 You get read-only access by:
 

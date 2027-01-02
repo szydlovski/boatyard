@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"boatyard/internal/spec"
 )
 
 // Hidden replaces every secret value this server shows. Sending it back in
@@ -36,9 +38,17 @@ func secretKey(key string) bool {
 var urlPassword = regexp.MustCompile(`(://[^:/@\s]+:)[^@\s]+@`)
 
 // Redact returns a copy of decoded JSON with secret values replaced by
-// Hidden. Keys stay visible: an agent may know DATABASE_URL is set, never
-// what it is.
+// Hidden. Keys and plain references stay visible: an agent may know that
+// DATABASE_URL is ${{db.url}}, never what it is.
 func Redact(v any) any { return redact("", v) }
+
+// inNames is the parent of what a name stands for: its keys are settings
+// again, whatever the name was.
+const inNames = "*"
+
+// nameMap are the maps of a stack or apps file that are keyed by names a
+// person picks: a service called token-api is no secret.
+func nameMap(key string) bool { return key == "apps" || key == "services" || key == "inputs" }
 
 func redact(parent string, v any) any {
 	switch t := v.(type) {
@@ -50,9 +60,11 @@ func redact(parent string, v any) any {
 			case secretFile && k == "content":
 				out[k] = hideScalar(val)
 			case k == "vars" && t["environmentId"] != nil:
-				out[k] = hideAll(val)
+				out[k] = hideAll(val, hideScalar)
 			case secretMap(parent, k):
-				out[k] = hideAll(val)
+				out[k] = hideAll(val, hideValue)
+			case nameMap(parent) && isNamed(parent, val):
+				out[k] = redact(inNames, val)
 			case parent != "headers" && secretKey(k): // every visitor gets the headers
 				out[k] = hideScalar(val)
 			case k == "connection":
@@ -81,6 +93,9 @@ func redact(parent string, v any) any {
 		return out
 	case []any:
 		out := make([]any, len(t))
+		if nameMap(parent) {
+			parent = inNames // a list of them has no names for keys
+		}
 		for i, val := range t {
 			out[i] = redact(parent, val)
 		}
@@ -89,16 +104,38 @@ func redact(parent string, v any) any {
 	return v
 }
 
-func hideAll(v any) any {
+// isNamed: what a name stands for is an object; an input may also be just
+// the text that says where its value comes from.
+func isNamed(parent string, v any) bool {
+	switch v.(type) {
+	case map[string]any:
+		return true
+	case string:
+		return parent == "inputs"
+	}
+	return false
+}
+
+func hideAll(v any, hide func(any) any) any {
 	m, ok := v.(map[string]any)
 	if !ok {
 		return hideScalar(v)
 	}
 	out := make(map[string]any, len(m))
 	for k, val := range m {
-		out[k] = hideScalar(val)
+		out[k] = hide(val)
 	}
 	return out
+}
+
+// hideValue hides a variable's value, but not one that is a reference and
+// nothing else: ${{db.url}} says where the value is, not what it is. Text
+// around a reference may be a secret, so that hides the whole value.
+func hideValue(v any) any {
+	if s, ok := v.(string); ok && spec.IsReference(s) {
+		return s
+	}
+	return hideScalar(v)
 }
 
 func hideScalar(v any) any {

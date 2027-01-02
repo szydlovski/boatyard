@@ -108,6 +108,7 @@ func TestExport(t *testing.T) {
 		sp.Normalize(n)
 		if n == "api" {
 			sp.Env["LOG_LEVEL"] = "debug"
+			sp.Env["MIXED_URL"] = "postgres://app:pa55@${{db.host}}/app"
 			sp.Build.Secrets = map[string]string{"NPM_TOKEN": "s3cret"}
 		}
 		if n == "db" {
@@ -117,7 +118,7 @@ func TestExport(t *testing.T) {
 	}
 	out, notes := Export("acme", svcs, map[string]string{"STRIPE_KEY": "Stripe"})
 	b := string(out.Marshal())
-	for _, leak := range []string{"hunter2", "s3cret", "debug", "Acme/App", "acme/app"} {
+	for _, leak := range []string{"hunter2", "s3cret", "debug", "pa55", "Acme/App", "acme/app"} {
 		if strings.Contains(b, leak) {
 			t.Errorf("export leaks %q:\n%s", leak, b)
 		}
