@@ -4,6 +4,36 @@ One section per version, newest first. Boatyard shows these notes before and
 after an update, and a release can't be published without its section. Pieces
 of work that aren't released yet are in `changes/`.
 
+## 2.13.0 (2027-01-02)
+
+Describe several apps in one file, see what would change, and apply it in one go. Nothing changes on your server until you apply a file, and there is nothing to do by hand after the update.
+
+### New
+
+- **Several apps from one file.** `boatyard plan <file>` shows what would change, `boatyard apply <file>` asks and does it. An app is a named group of services in a project, so one project can hold several. See [Several apps from one file](https://szydlovski.github.io/boatyard/docs/apps-file/).
+- **Only what the file names.** Every other service stays as it is, and you still change it by hand.
+- **Start from what runs.** `boatyard apps export` writes the file, and `--adopt` hands the services over to it. Nothing restarts when their settings stay the same.
+- **One file covers** apps, databases and buckets (also shared ones), domains, cron jobs, daily backups and the secrets a person fills in. Deploys from CI can keep choosing an image's tag.
+- **Previews for pull requests.** A preview key can preview one file and nothing else: `boatyard tokens create-preview`.
+- **Who applied what.** `boatyard apps` shows what the files manage, `boatyard apps history` every apply.
+
+### Changed
+
+- **The panel names the file** on a service that an apps file manages, and its settings are read-only there.
+- **A `boatyard.json` can ask for key pairs** (`ed25519`, `p256`, `rsa`) among its generated inputs.
+- **Rename your GitHub App** on GitHub and Boatyard follows: its name and links in Settings update by themselves.
+- **The assistants' overview** no longer calls an environment locked by its file when that file was applied by hand.
+
+### Fixed
+
+- The first shared bucket on a server could fail to deploy when another service started at the same moment.
+
+### Good to know
+
+- An apply never deletes anything. A service taken out of the file keeps running, and you change it by hand again.
+- Applying needs full access, so it runs from your computer. CI only previews.
+- An apply that would do something else than its preview showed is refused.
+
 ## 2.12.0 (2026-12-31)
 
 A restore now checks first whether the server can take it, and stops before it fills the disk. There is nothing to do by hand after the update.
